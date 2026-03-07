@@ -13,12 +13,12 @@ Use this file as the fast execution guide for this repo.
 ## 1.1) Delivery Mode (Spec-Driven)
 Work in spec-first mode for any non-trivial change.
 
-- Shared spec file: `SPECS.md`
+- Shared spec file: `docs/SPECS.md`
 - Rule: plan -> implement -> verify -> update spec evidence
-- If scope changes, update `SPECS.md` first, then code
+- If scope changes, update `docs/SPECS.md` first, then code
 
 Minimum agent behavior:
-1. Map request to an existing spec or create a new `SPEC-*` entry in `SPECS.md`.
+1. Map request to an existing spec or create a new `SPEC-*` entry in `docs/SPECS.md`.
 2. Confirm files/routes/tables impacted before editing.
 3. Implement only what is in scope for that spec.
 4. Verify against spec acceptance criteria.
@@ -66,7 +66,8 @@ Minimum agent behavior:
   - `engine.py`: shared SQL engine for raw SQL features
   - `example_crud.py`: feature table bootstrap helper (no `dummydata.py`; that table is expected to exist)
 - `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `dummydata_crud.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
-- `static/css/`: Modular stylesheets. `base.css` is the entry point that imports `variables.css`, `reset.css`, `navbar.css`, `home.css`, `footer.css`, `showcase.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`. See `FRAMEWORK_REFERENCE.md` Part II — Design System.
+- `static/css/`: Modular stylesheets. `base.css` is the entry point that imports `variables.css`, `reset.css`, `navbar.css`, `home.css`, `footer.css`, `showcase.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`. See `docs/FRAMEWORK_REFERENCE.md` Part II — Design System and `static/css/RULE.md` for CSS contribution guidelines.
+- `static/images/`: Static assets (logos, images). Referenced from templates.
 - `dashboard_pages/`: Streamlit page modules (e.g. `home.py`, `example/*.py`). Registered in `dashboard_app.py` via `st.Page(...)` and `st.navigation(...)`.
 - `scripts/`: `manage_admin.py`, `kill_ports.py`, `docs_attachments_housekeeping.py`
 - Root entrypoints:
@@ -88,7 +89,8 @@ Read these in order when starting a task:
 7. `flask_app/routes/docs.py`
 8. `templates/base.html`
 9. `run.py`
-10. `FRAMEWORK_REFERENCE.md` (when adding or changing templates/CSS — Part II Design System, Part III § Base CSS)
+10. `docs/FRAMEWORK_REFERENCE.md` (when adding or changing templates/CSS — Part II Design System, Part III Base CSS)
+11. `static/css/RULE.md` (when adding or changing CSS — contribution guidelines)
 
 ---
 
@@ -202,7 +204,7 @@ Also:
 1. Create `flask_app/routes/<feature>.py` with a dedicated blueprint.
 2. Put DB logic in `app_db/<feature>.py`.
 3. ORM for core entities; raw SQL for reporting/complex queries.
-4. Add template(s) in `templates/<feature>/...`.
+4. Add template(s) in `templates/` (e.g. `templates/<feature>.html` or `templates/<feature>/` for multi-file features).
 5. Add nav link in `templates/base.html` if user-facing.
 
 ### Add a Streamlit page
@@ -214,7 +216,7 @@ Also:
 - **Loaded in**: `templates/base.html` (CDN, v0.460.0); `lucide.createIcons()` runs on `DOMContentLoaded`.
 - **Usage**: `<i data-lucide="icon-name" aria-hidden="true"></i>` where `icon-name` is the Lucide identifier (e.g. `arrow-left`, `pencil`, `trash-2`).
 - **Browse**: [lucide.dev/icons](https://lucide.dev/icons)
-- **Sizing**: For inline icons, use parent classes `.docs-back` or `.docs-inline-action` (styled in `docs.css`). For modals, use `.app-modal-danger-icon` (in `components.css`). See `FRAMEWORK_REFERENCE.md` §10.7.
+- **Sizing**: For inline icons, use parent classes `.docs-back` or `.docs-inline-action` (styled in `docs.css`). For modals, use `.app-modal-danger-icon` (in `components.css`). See `docs/FRAMEWORK_REFERENCE.md` §10.7.
 
 ---
 
@@ -290,9 +292,12 @@ python3 -m compileall -q app_db flask_app auth_server.py scripts models.py
 Recommended if available:
 - `pytest`
 
-When changing templates/CSS, follow `FRAMEWORK_REFERENCE.md` (Design System & Base CSS):
-- Modular CSS (`base.css` imports feature modules); add new styles to the appropriate module in `static/css/`; no inline `<style>` in templates
-- Use standard classes (`btn`, `form-control`, `crud-panel-title`, etc.); no duplicate flash blocks
+When changing templates/CSS, follow `docs/FRAMEWORK_REFERENCE.md` (Design System & Base CSS) and `static/css/RULE.md`:
+- **Design tokens**: Use tokens from `variables.css`; avoid hardcoded colors, shadows, radii; use `var(--transition)` for transitions
+- **Utilities and reuse**: Prefer shared utilities (e.g. `.scrollbar-thin`); reuse existing classes (`btn`, `form-control`, `crud-panel-title`, etc.); extract repeated patterns into base classes when structure appears 3+ times
+- **File organization**: Add styles to the appropriate module in `static/css/`; create new modules only when feature-scoped; add new imports in `base.css` if needed; keep one media query block per breakpoint at end of each file
+- **Module rules**: `variables.css` — tokens only; `utilities.css` — reusable utilities only; feature files (`home.css`, `docs.css`, etc.) — use `home-*`, `docs-*` prefixes
+- **No inline styles**: No inline `<style>` blocks in templates; no `style="..."` on elements — use classes from the design system
 
 When changing docs/routing/features, verify:
 - Route names + blueprint names match all `url_for(...)`
@@ -300,7 +305,7 @@ When changing docs/routing/features, verify:
 - Protected routes enforce login
 - POST forms include CSRF token
 
-Also verify against `SPECS.md`:
+Also verify against `docs/SPECS.md`:
 - Every delivered item maps to a `SPEC-*`.
 - Acceptance criteria checkboxes are satisfied.
 - Verification evidence is recorded before marking spec `Done`.
