@@ -1,0 +1,32 @@
+# CSS Contribution Guidelines
+
+Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE.md` Part II (Design System) and `docs/AGENTS.md` §13.
+
+## Design Tokens
+
+- Use design tokens from `variables.css`; avoid hardcoded colors, shadows, or radii.
+- Add new tokens for repeated values (e.g. `--shadow-*`, `--status-*`, `--brand-*`).
+- Use `var(--transition)` for transitions instead of `0.15s ease` or similar literals.
+
+## Utilities and Reuse
+
+- Prefer shared utilities over feature-specific duplicates (e.g. `.scrollbar-thin` for scrollable areas).
+- Reuse existing classes (`btn`, `form-control`, `crud-panel-title`, etc.) before creating new ones.
+- Extract repeated patterns into base classes (e.g. `.home-panel`) when the same structure appears 3+ times.
+
+## File Organization
+
+- Add new styles to the appropriate module in `static/css/`; create a new module only when feature-scoped.
+- `base.css` imports all modules in cascade order; add new imports there if needed.
+- Keep one media query block per breakpoint at the end of each file.
+
+## Module-Specific Rules
+
+- **variables.css**: Design tokens only; no component styles.
+- **utilities.css**: Reusable utilities (flex, spacing, scrollbar, etc.); no feature-specific selectors.
+- **home.css**, **docs.css**, etc.**: Feature-scoped styles; use `home-*`, `docs-*` prefixes.
+
+## No Inline Styles
+
+- Do not add inline `<style>` blocks in templates.
+- Do not use `style="..."` on elements; use classes from the design system.

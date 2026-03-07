@@ -76,7 +76,7 @@
                     <i data-lucide="ticket-plus" aria-hidden="true"></i>
                     <span>New ticket</span>
                 </a>
-                <a href="/#" class="home-dashboard-action-btn">
+                <a href="/docs/editor/0" class="home-dashboard-action-btn">
                     <i data-lucide="file" aria-hidden="true"></i>
                     <span>New Document</span>
                 </a>
@@ -90,34 +90,31 @@
 
     <!-- My work today -->
     <section class="home-section home-mystats">
-        <div class="home-mystats-inner">
+        <div class="home-mystats-inner home-panel">
             <header class="home-mystats-header">
                 <span class="home-mystats-header-accent" aria-hidden="true"></span>
                 <h2 class="home-mystats-title">My work today</h2>
             </header>
-            <div class="home-mystats-grid">
-                <a href="/#" class="home-mystats-card">
-                    <span class="home-mystats-card-icon" aria-hidden="true">
-                        <i data-lucide="ticket"></i>
-                    </span>
-                    <span class="home-mystats-card-value">3</span>
-                    <span class="home-mystats-card-label">Open tickets assigned</span>
+            <div class="home-mystats-grid home-mystats-grid-compact">
+                <a href="/#" class="home-mystats-card home-mystats-card-compact">
+                    <div class="home-mystats-card-top">
+                        <span class="home-mystats-card-value">3</span>
+                        <span class="home-mystats-card-label">Open tickets assigned</span>
+                    </div>
                     <span class="home-mystats-card-link">Service Desk <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
                 </a>
-                <a href="/#" class="home-mystats-card">
-                    <span class="home-mystats-card-icon" aria-hidden="true">
-                        <i data-lucide="circle-check"></i>
-                    </span>
-                    <span class="home-mystats-card-value">2</span>
-                    <span class="home-mystats-card-label">Pending approvals</span>
+                <a href="/#" class="home-mystats-card home-mystats-card-compact">
+                    <div class="home-mystats-card-top">
+                        <span class="home-mystats-card-value">2</span>
+                        <span class="home-mystats-card-label">Pending approvals</span>
+                    </div>
                     <span class="home-mystats-card-link">Approvals <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
                 </a>
-                <a href="/#" class="home-mystats-card">
-                    <span class="home-mystats-card-icon" aria-hidden="true">
-                        <i data-lucide="calendar"></i>
-                    </span>
-                    <span class="home-mystats-card-value">Mar 10</span>
-                    <span class="home-mystats-card-label">Next maintenance 02:00 UTC</span>
+                <a href="/#" class="home-mystats-card home-mystats-card-compact">
+                    <div class="home-mystats-card-top">
+                        <span class="home-mystats-card-value">Mar 10</span>
+                        <span class="home-mystats-card-label">Next maintenance 02:00 UTC</span>
+                    </div>
                     <span class="home-mystats-card-link">Status Page <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
                 </a>
             </div>
@@ -127,12 +124,12 @@
     <div class="home-two-col">
         <!-- News & announcements -->
         <div class="home-col home-col-news">
-            <section class="home-section home-section-panel">
+            <section class="home-section home-section-panel home-panel">
                 <header class="home-section-header">
                     <h2 class="home-section-title">News &amp; announcements</h2>
                     <span class="home-section-meta">Latest updates</span>
                 </header>
-                <div class="home-news-list">
+                <div class="home-news-list scrollbar-thin">
                     <a href="{{ url_for('docs.docs_index') }}" class="home-news-item">
                         <span class="home-news-item-date">Mar 4, 2025</span>
                         <span class="home-news-item-title">New documentation hub live</span>
@@ -153,6 +150,26 @@
                         <span class="home-news-item-title">Portal quick actions available</span>
                         <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
                     </div>
+                    <div class="home-news-item home-news-item-static">
+                        <span class="home-news-item-date">Feb 25, 2025</span>
+                        <span class="home-news-item-title">Portal quick actions available</span>
+                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
+                    </div>
+                    <div class="home-news-item home-news-item-static">
+                        <span class="home-news-item-date">Feb 25, 2025</span>
+                        <span class="home-news-item-title">Portal quick actions available</span>
+                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
+                    </div>
+                    <div class="home-news-item home-news-item-static">
+                        <span class="home-news-item-date">Feb 25, 2025</span>
+                        <span class="home-news-item-title">Portal quick actions available</span>
+                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
+                    </div>
+                    <div class="home-news-item home-news-item-static">
+                        <span class="home-news-item-date">Feb 25, 2025</span>
+                        <span class="home-news-item-title">Portal quick actions available</span>
+                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
+                    </div>
                 </div>
                 <footer class="home-news-footer">
                     <a href="/#" class="home-news-footer-link">
@@ -165,12 +182,12 @@
 
         <!-- Apps -->
         <div class="home-col home-col-apps">
-            <section class="home-section home-section-panel">
+            <section class="home-section home-section-panel home-panel">
                 <header class="home-section-header">
                     <h2 class="home-section-title">Apps</h2>
                     <span class="home-section-meta">25 apps</span>
                 </header>
-                <div class="home-apps-scroll">
+                <div class="home-apps-scroll scrollbar-thin">
                 <div class="home-apps-grid">
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Service delivery, infra &amp; ops</div>
                     <a href="/#" class="home-app-card">
@@ -382,7 +399,7 @@
 
     <!-- Upcoming (CAB, maintenance, key dates) -->
     <section class="home-section home-upcoming mt-5">
-        <div class="home-upcoming-panel">
+        <div class="home-upcoming-panel home-panel">
             <header class="home-upcoming-header">
                 <h2 class="home-upcoming-title">Upcoming</h2>
                 <a href="/#" class="home-upcoming-viewall">
@@ -420,7 +437,7 @@
     </section>
 
     <section class="home-section mt-5">
-        <div class="home-workspace-panel">
+        <div class="home-workspace-panel home-panel">
             <header class="home-workspace-header">
                 <div class="home-workspace-header-left">
                     <span class="home-workspace-header-accent" aria-hidden="true"></span>
