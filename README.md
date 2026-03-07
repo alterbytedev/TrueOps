@@ -222,7 +222,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | `python3 scripts/manage_admin.py list` | List users |
 | `python3 scripts/kill_ports.py` | Free Flask/Streamlit ports (Linux/macOS) |
 | `python3 scripts/docs_attachments_housekeeping.py --include-legacy` | Docs attachments dry-run |
-| `python3 -m compileall -q app_db flask_app flask_server.py scripts` | Syntax check |
+| `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` | Syntax check |
 
 ---
 
@@ -231,7 +231,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | Document | Purpose |
 |----------|---------|
 | **[docs/PROMPTING_GUIDE.md](docs/PROMPTING_GUIDE.md)** | Prompt templates and placeholders for adding new features (follow AGENTS.md). |
-| **[docs/CLEAN_FRAMEWORK.md](docs/CLEAN_FRAMEWORK.md)** | Remove all demo features (example/dummydata CRUD, docs, iframe-app-streamlit, Streamlit example pages) for a minimal framework. |
+| **[docs/CLEAN_FRAMEWORK.md](docs/CLEAN_FRAMEWORK.md)** | Remove all demo features (example CRUD, docs, iframe-app-streamlit, Streamlit example pages) for a minimal framework. |
 | **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** | **Production only:** server setup, systemd, Nginx, env file, troubleshooting. |
 | **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)** | Architecture diagrams, design system (HTML/CSS), and user guide: auth, roles, protecting pages, adding Flask/Streamlit pages, CSRF, nav by role, CRUD pattern, DB patterns, CSS reference. |
 | **[docs/AGENTS.md](docs/AGENTS.md)** | Repo map, route/blueprint inventory, playbooks (add route, CRUD, Streamlit page), security rules, for contributors and automation. |

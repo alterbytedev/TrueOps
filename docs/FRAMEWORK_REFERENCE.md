@@ -213,9 +213,8 @@ flowchart TB
         nav["st.navigation()"]
         home_p["Home"]
         basic["Basic Page"]
-        map_p["Map Page"]
         components["Streamlit Components"]
-        sales["Sales Dashboard"]
+        chat_ui["Chat UI"]
         table["PSQL Dummydata"]
         table_pag["PSQL Pagination Table"]
     end
@@ -226,8 +225,7 @@ flowchart TB
     Main --> home_p
     Example --> basic
     Example --> components
-    Example --> map_p
-    Example --> sales
+    Example --> chat_ui
     Example --> table
     Example --> table_pag
 

@@ -7,7 +7,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 | **Flask demo CRUD** | `/example-crud` (blueprints, routes, templates, `app_db/example_crud.py`) |
 | **Docs** | `/docs` and all docs routes (blueprint, templates, `app_db/docs.py`, `app_db/docs_attachments.py`, `DocumentationPage` model) |
 | **Streamlit iframe page** | `/iframe-app-streamlit` (blueprint, template) |
-| **Streamlit example pages** | Entire `streamlit_pages/example/` (Basic Page, Map, Components, Sales Dashboard, PSQL Dummydata, PSQL Pagination, Form and API Call) and `streamlit_pages/pages/` (e.g. overview.py) |
+| **Streamlit example pages** | Entire `streamlit_pages/example/` (Basic Page, Streamlit Components, Chat UI, PSQL Dummydata, PSQL Pagination, Form and API Call) and `streamlit_pages/pages/` (e.g. overview.py) |
 
 **After cleanup you keep:** Flask (home, auth, admin), Streamlit (single “Home” page that renders README), app_db (User, roles, app_settings, engine), and a minimal nav/home so you can add your own features.
 
@@ -155,7 +155,7 @@ st.set_page_config(page_title="App Name", page_icon=":material/home:")
 pg.run()
 ```
 
-Remove all references to: `basic_page`, `map_page`, `streamlit_components_page`, `sales_dashboard_page`, `table_postgresql_page`, `table_pagination_postgresql_page`, and the "Example" group.
+Remove all references to: `basic_page`, `streamlit_components_page`, `chat_ui_page`, `table_postgresql_page`, `table_pagination_postgresql_page`, and the "Example" group.
 
 ---
 
@@ -196,7 +196,7 @@ Run these only if you are sure you don’t need the data.
 ## 10. Verify
 
 1. **Compile:**  
-   `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+   `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
 
 2. **Run:**  
    `python3 run.py`
