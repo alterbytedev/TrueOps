@@ -12,6 +12,8 @@ map_page = st.Page("dashboard_pages/example/map.py", title="Map Page", icon=":ma
 
 streamlit_components_page = st.Page("dashboard_pages/example/streamlit-components.py", title="Streamlit Components", icon=":material/dashboard:")
 
+chat_ui_page = st.Page("dashboard_pages/example/chat-ui.py", title="Chat UI", icon=":material/chat:")
+
 sales_dashboard_page = st.Page("dashboard_pages/example/sales-dashboard.py", title="Sales Dashboard", icon=":material/monitoring:")
 
 table_postgresql_page = st.Page("dashboard_pages/example/table-postgresql-page.py", title="PSQL Dummydata Display Page", icon=":material/database:")
@@ -22,7 +24,7 @@ table_pagination_postgresql_page = st.Page("dashboard_pages/example/table-pagina
 pg = st.navigation(
     {
         "Main Menu": [home_page],
-        "Example": [basic_page,streamlit_components_page, map_page, sales_dashboard_page, table_postgresql_page, table_pagination_postgresql_page],
+        "Example": [basic_page, streamlit_components_page, chat_ui_page, map_page, sales_dashboard_page, table_postgresql_page, table_pagination_postgresql_page],
     }
 )
 
