@@ -7,7 +7,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 | **Flask demo CRUD** | `/example-crud`, `/dummydata-crud` (blueprints, routes, templates, `app_db/example_crud.py`) |
 | **Docs** | `/docs` and all docs routes (blueprint, templates, `app_db/docs.py`, `app_db/docs_attachments.py`, `DocumentationPage` model) |
 | **Streamlit iframe page** | `/iframe-app-streamlit` (blueprint, template) |
-| **Streamlit example pages** | Entire `dashboard_pages/example/` (Basic Page, Map, Components, Sales Dashboard, PSQL Dummydata, PSQL Pagination, Form and API Call) and `dashboard_pages/pages/` (e.g. overview.py) |
+| **Streamlit example pages** | Entire `streamlit_pages/example/` (Basic Page, Map, Components, Sales Dashboard, PSQL Dummydata, PSQL Pagination, Form and API Call) and `streamlit_pages/pages/` (e.g. overview.py) |
 
 **After cleanup you keep:** Flask (home, auth, admin), Streamlit (single “Home” page that renders README), app_db (User, roles, app_settings, engine), and a minimal nav/home so you can add your own features.
 
@@ -20,7 +20,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 3. [Delete Flask route files](#3-delete-flask-route-files) — example_crud, dummydata_crud, docs, iframe_app_streamlit.
 4. [Delete Flask templates](#4-delete-flask-templates) — example_crud, dummydata_crud, docs_*, iframe_app_streamlit.
 5. [app_db](#5-app_db) — Remove example_crud, docs, docs_attachments; remove `DocumentationPage` from models and `app_db/__init__.py`.
-6. [Streamlit](#6-streamlit) — Remove `dashboard_pages/example/` and `dashboard_pages/pages/`; simplify `streamlit_app.py` to only the Home page.
+6. [Streamlit](#6-streamlit) — Remove `streamlit_pages/example/` and `streamlit_pages/pages/`; simplify `streamlit_app.py` to only the Home page.
 7. [Scripts](#7-scripts) — Remove or keep `docs_attachments_housekeeping.py` (optional).
 8. [Documentation](#8-documentation) — Update README, docs/AGENTS, docs/FRAMEWORK_REFERENCE, docs/PROMPTING_GUIDE.
 9. [Optional DB cleanup](#9-optional-database-cleanup) — Drop tables that are no longer used.
@@ -131,10 +131,10 @@ Keep: `User` and any other models you add.
 
 ### 6.1 Delete example and unused pages
 
-- Delete the entire directory **`dashboard_pages/example/`** (all files inside it).
-- Delete the directory **`dashboard_pages/pages/`** if it exists (e.g. `overview.py` is not in the nav; removing it keeps the framework clean).
+- Delete the entire directory **`streamlit_pages/example/`** (all files inside it).
+- Delete the directory **`streamlit_pages/pages/`** if it exists (e.g. `overview.py` is not in the nav; removing it keeps the framework clean).
 
-Keep: **`dashboard_pages/home.py`** (minimal page, e.g. rendering README).
+Keep: **`streamlit_pages/home.py`** (minimal page, e.g. rendering README).
 
 ### 6.2 Simplify `streamlit_app.py`
 
@@ -146,7 +146,7 @@ import streamlit as st
 st.set_page_config(layout="wide", initial_sidebar_state="expanded")
 
 # Page Definitions — add your own st.Page(...) here
-home_page = st.Page("dashboard_pages/home.py", title="Home", icon=":material/home:")
+home_page = st.Page("streamlit_pages/home.py", title="Home", icon=":material/home:")
 
 # Navigation — add your own groups and pages
 pg = st.navigation(
@@ -218,7 +218,7 @@ Run these only if you are sure you don’t need the data.
 | Layer | Kept |
 |-------|------|
 | **Flask** | home (`/`), auth (login, signup, logout, change-password, auth-check), admin |
-| **Streamlit** | One “Home” page (e.g. `dashboard_pages/home.py`) |
+| **Streamlit** | One “Home” page (e.g. `streamlit_pages/home.py`) |
 | **app_db** | `User`, `db`, `get_sql_engine`, `build_database_uri`, `user_roles`, `app_settings`, `engine`, `config`, `base`, `models` (without `DocumentationPage`) |
 | **Templates** | base, home, login, signup, admin, change_password, components/modal |
 | **Scripts** | manage_admin, kill_ports |

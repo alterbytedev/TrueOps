@@ -5,9 +5,9 @@ import pandas as pd
 import numpy as np
 import time
 import matplotlib.pyplot as plt
-
+st.sidebar.title("My App Title")
 # Note: set_page_config is called by the main streamlit_app.py - do not call it here in multipage apps
-st.title("Streamlit All-in-One Playground")
+st.title("Streamlit Components Demo")
 
 # ---- UI SAFETY: show toast once per session ----
 if "boot_toast" not in st.session_state:
@@ -56,6 +56,20 @@ def stream_generator():
 if st.button("Run write_stream demo", key="btn_write_stream"):
     st.write_stream(stream_generator())
 
+# session state demo
+st.header("Session State Demo")
+st.write(
+    "Session state is a dictionary that stores the state of the application. "
+)
+if "session_state_demo" not in st.session_state:
+    st.session_state.session_state_demo = "Hello, World!"
+if st.button("Change session state", key="btn_change_session_state"):
+    st.session_state.session_state_demo = "Hello, World! Changed"
+    # rerun the page to update the session state
+    st.rerun()
+st.write(st.session_state.session_state_demo)
+
+
 # =========================
 # STATUS & FEEDBACK (on-demand)
 # =========================
@@ -92,6 +106,12 @@ st.subheader("Sidebar")
 st.sidebar.write("st.sidebar - widgets go here")
 st.sidebar.slider("Sidebar slider", 0, 10, 5, key="sidebar_slider")
 st.sidebar.selectbox("Sidebar select", ["A", "B"], key="sidebar_select")
+# all session state are stored in st.session_state so we can access everywhere
+if st.session_state.sidebar_select == "A":
+    st.sidebar.write("Text example in sidebar A")
+elif st.session_state.sidebar_select == "B":
+    st.sidebar.write("Text example in sidebar B")
+st.sidebar.write("Text example in sidebar")
 
 st.subheader("Columns, Tabs, Expander, Popover, Container")
 c1, c2, c3 = st.columns(3)
@@ -194,98 +214,103 @@ m1.metric("CPU", "42%", "+3%")
 m2.metric("RAM", "6.2 GB", "-0.4 GB")
 m3.metric("Disk", "71%", "+1%")
 
+
+st.write("togle Example")
+if st.toggle("Show Hidden text"):
+    st.write("This is hidden text")
+
 # =========================
 # CHARTS (on-demand)
 # =========================
 st.header("Charts")
 
-if st.toggle("Show Charts"):
-    chart_data = pd.DataFrame(np.random.randn(30, 4), columns=list("abcd"))
-    st.line_chart(chart_data)
-    st.bar_chart(chart_data)
-    st.area_chart(chart_data)
-    st.scatter_chart(chart_data)
 
-    pie_df = pd.DataFrame({
-        "label": ["Network", "Infra", "Cloud", "Linux"],
-        "value": [40, 25, 20, 15],
-    })
+chart_data = pd.DataFrame(np.random.randn(30, 4), columns=list("abcd"))
+st.line_chart(chart_data)
+st.bar_chart(chart_data)
+st.area_chart(chart_data)
+st.scatter_chart(chart_data)
 
-    pie = alt.Chart(pie_df).mark_arc().encode(
-        theta=alt.Theta(field="value", type="quantitative"),
-        color=alt.Color(field="label", type="nominal"),
-        tooltip=["label", "value"]
-    )
+pie_df = pd.DataFrame({
+    "label": ["Network", "Infra", "Cloud", "Linux"],
+    "value": [40, 25, 20, 15],
+})
 
-    donut = alt.Chart(pie_df).mark_arc(innerRadius=70).encode(
-        theta=alt.Theta(field="value", type="quantitative"),
-        color=alt.Color(field="label", type="nominal"),
-        tooltip=["label", "value"]
-    )
+pie = alt.Chart(pie_df).mark_arc().encode(
+    theta=alt.Theta(field="value", type="quantitative"),
+    color=alt.Color(field="label", type="nominal"),
+    tooltip=["label", "value"]
+)
 
-    st.subheader("Pie Chart")
-    st.altair_chart(pie, width="stretch")
+donut = alt.Chart(pie_df).mark_arc(innerRadius=70).encode(
+    theta=alt.Theta(field="value", type="quantitative"),
+    color=alt.Color(field="label", type="nominal"),
+    tooltip=["label", "value"]
+)
 
-    st.subheader("Donut Chart")
-    st.altair_chart(donut, width="stretch")
+st.subheader("Pie Chart")
+st.altair_chart(pie, width="stretch")
 
-    radar_df = pd.DataFrame({
-        "metric": ["CPU", "RAM", "Disk", "IO", "Net"],
-        "value": [70, 55, 80, 60, 65],
-    })
-    radar = px.line_polar(radar_df, r="value", theta="metric", line_close=True)
-    st.subheader("Radar Chart")
-    st.plotly_chart(radar, width="stretch")
+st.subheader("Donut Chart")
+st.altair_chart(donut, width="stretch")
 
-    heat_df = pd.DataFrame(np.random.randn(10, 10))
-    heat = px.imshow(heat_df)
-    st.subheader("Heatmap")
-    st.plotly_chart(heat, width="stretch")
+radar_df = pd.DataFrame({
+    "metric": ["CPU", "RAM", "Disk", "IO", "Net"],
+    "value": [70, 55, 80, 60, 65],
+})
+radar = px.line_polar(radar_df, r="value", theta="metric", line_close=True)
+st.subheader("Radar Chart")
+st.plotly_chart(radar, width="stretch")
 
-    st.subheader("Matplotlib (st.pyplot)")
-    fig, ax = plt.subplots()
-    ax.plot([1, 2, 3], [1, 4, 2])
-    st.pyplot(fig)
-    plt.close(fig)
+heat_df = pd.DataFrame(np.random.randn(10, 10))
+heat = px.imshow(heat_df)
+st.subheader("Heatmap")
+st.plotly_chart(heat, width="stretch")
 
-    st.subheader("Vega-Lite (st.vega_lite_chart)")
-    vega_spec = {
-        "mark": "bar",
-        "encoding": {"x": {"field": "a", "type": "quantitative"}, "y": {"field": "b", "type": "quantitative"}},
-        "data": {"values": [{"a": 1, "b": 10}, {"a": 2, "b": 20}, {"a": 3, "b": 15}]},
-    }
-    st.vega_lite_chart(vega_spec, use_container_width=True)
+st.subheader("Matplotlib (st.pyplot)")
+fig, ax = plt.subplots()
+ax.plot([1, 2, 3], [1, 4, 2])
+st.pyplot(fig)
+plt.close(fig)
 
-    st.subheader("GraphViz (st.graphviz_chart)")
-    try:
-        import graphviz
-        dot = graphviz.Digraph()
-        dot.edge("A", "B")
-        dot.edge("B", "C")
-        dot.edge("A", "C")
-        st.graphviz_chart(dot)
-    except ImportError:
-        st.info("Install graphviz: pip install graphviz (and brew install graphviz on macOS)")
+st.subheader("Vega-Lite (st.vega_lite_chart)")
+vega_spec = {
+    "mark": "bar",
+    "encoding": {"x": {"field": "a", "type": "quantitative"}, "y": {"field": "b", "type": "quantitative"}},
+    "data": {"values": [{"a": 1, "b": 10}, {"a": 2, "b": 20}, {"a": 3, "b": 15}]},
+}
+st.vega_lite_chart(vega_spec, use_container_width=True)
 
-    st.subheader("PyDeck (st.pydeck_chart)")
-    try:
-        import pydeck as pdk
-        deck_df = pd.DataFrame({"lat": [37.76], "lon": [-122.4], "size": [1000]})
-        st.pydeck_chart(pdk.Deck(
-            map_style=None,
-            initial_view_state=pdk.ViewState(latitude=37.76, longitude=-122.4, zoom=11),
-            layers=[pdk.Layer("ScatterplotLayer", data=deck_df, get_position="[lon, lat]", get_radius="size")],
-        ))
-    except ImportError:
-        st.info("Install pydeck: pip install pydeck")
+st.subheader("GraphViz (st.graphviz_chart)")
+try:
+    import graphviz
+    dot = graphviz.Digraph()
+    dot.edge("A", "B")
+    dot.edge("B", "C")
+    dot.edge("A", "C")
+    st.graphviz_chart(dot)
+except ImportError:
+    st.info("Install graphviz: pip install graphviz (and brew install graphviz on macOS)")
+
+st.subheader("PyDeck (st.pydeck_chart)")
+try:
+    import pydeck as pdk
+    deck_df = pd.DataFrame({"lat": [37.76], "lon": [-122.4], "size": [1000]})
+    st.pydeck_chart(pdk.Deck(
+        map_style=None,
+        initial_view_state=pdk.ViewState(latitude=37.76, longitude=-122.4, zoom=11),
+        layers=[pdk.Layer("ScatterplotLayer", data=deck_df, get_position="[lon, lat]", get_radius="size")],
+    ))
+except ImportError:
+    st.info("Install pydeck: pip install pydeck")
 
 # =========================
 # MAP (on-demand)
 # =========================
 st.header("Map")
-if st.toggle("Show Map"):
-    map_df = pd.DataFrame({"lat": [-6.2, -7.25], "lon": [106.8, 112.75]})
-    st.map(map_df)
+
+map_df = pd.DataFrame({"lat": [-6.2, -7.25], "lon": [106.8, 112.75]})
+st.map(map_df)
 
 # =========================
 # FILE UPLOAD / DOWNLOAD
@@ -307,8 +332,9 @@ except Exception as e:
 # MEDIA (on-demand)
 # =========================
 st.header("Media")
-if st.toggle("Show Media"):
-    st.image("https://picsum.photos/600/200")
+st.image("https://picsum.photos/600/200")
+if st.toggle("Show other Media"):
+    
     st.video("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
     st.audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3")
     st.camera_input("Camera input")
@@ -343,7 +369,7 @@ if st.button("Reset name"):
 st.header("Navigation & Execution")
 
 st.subheader("Page link")
-st.page_link("dashboard_pages/home.py", label="Home", icon=":material/home:")
+st.page_link("streamlit_pages/home.py", label="Home", icon=":material/home:")
 
 st.subheader("Query params")
 st.write("Current URL params:", dict(st.query_params))

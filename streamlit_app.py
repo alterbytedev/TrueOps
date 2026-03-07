@@ -2,19 +2,18 @@ import streamlit as st
 
 st.set_page_config(layout="wide", initial_sidebar_state="expanded")
 
-
 # Page Definitions
-home_page = st.Page("dashboard_pages/home.py", title="Home", icon=":material/home:")
+home_page = st.Page("streamlit_pages/home.py", title="Home", icon=":material/home:")
 
-basic_page = st.Page("dashboard_pages/example/basic.py", title="Basic Page",icon=":material/add_circle:")
+basic_page = st.Page("streamlit_pages/example/basic.py", title="Basic Page",icon=":material/add_circle:")
 
-streamlit_components_page = st.Page("dashboard_pages/example/streamlit-components.py", title="Streamlit Components", icon=":material/dashboard:")
+streamlit_components_page = st.Page("streamlit_pages/example/streamlit-components.py", title="Streamlit Components", icon=":material/dashboard:")
 
-chat_ui_page = st.Page("dashboard_pages/example/chat-ui.py", title="Chat UI", icon=":material/chat:")
+chat_ui_page = st.Page("streamlit_pages/example/chat-ui.py", title="Chat UI", icon=":material/chat:")
 
-table_postgresql_page = st.Page("dashboard_pages/example/table-postgresql-page.py", title="PSQL Dummydata Display Page", icon=":material/database:")
+table_postgresql_page = st.Page("streamlit_pages/example/table-postgresql-page.py", title="PSQL Dummydata Display Page", icon=":material/database:")
 
-table_pagination_postgresql_page = st.Page("dashboard_pages/example/table-pagination-postgresql.py", title="PSQL Pagination Table", icon=":material/database:")
+table_pagination_postgresql_page = st.Page("streamlit_pages/example/table-pagination-postgresql.py", title="PSQL Pagination Table", icon=":material/database:")
 
 # Navigation
 pg = st.navigation(

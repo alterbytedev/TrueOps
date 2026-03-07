@@ -73,7 +73,7 @@ flowchart TB
         end
         subgraph streamlit["Streamlit app (e.g. :8501)"]
             DASH["streamlit_app.py"]
-            PAGES["dashboard_pages/*.py"]
+            PAGES["streamlit_pages/*.py"]
             DASH --> PAGES
         end
     end
@@ -232,12 +232,12 @@ flowchart TB
     Example --> table
     Example --> table_pag
 
-    home_p --> home_file["dashboard_pages/home.py"]
-    basic --> basic_file["dashboard_pages/example/basic.py"]
-    table --> table_file["dashboard_pages/example/table-postgresql-page.py"]
+    home_p --> home_file["streamlit_pages/home.py"]
+    basic --> basic_file["streamlit_pages/example/basic.py"]
+    table --> table_file["streamlit_pages/example/table-postgresql-page.py"]
 ```
 
-- Streamlit runs as a separate process; pages live under `dashboard_pages/`. Business logic and DB access stay in `app_db`/Flask; Streamlit focuses on UI.
+- Streamlit runs as a separate process; pages live under `streamlit_pages/`. Business logic and DB access stay in `app_db`/Flask; Streamlit focuses on UI.
 
 ---
 
@@ -431,7 +431,7 @@ flask_app/routes/       ← Blueprints (one file per feature)
 app_db/                 ← Database models, helpers, engine
 templates/              ← Jinja2 HTML templates
 static/css/             ← Stylesheets
-dashboard_pages/        ← Streamlit page modules
+streamlit_pages/        ← Streamlit page modules
 scripts/                ← CLI utilities (manage_admin, etc.)
 ```
 
@@ -938,12 +938,12 @@ Two steps: create the page file, then register it in `streamlit_app.py`. If the 
 
 | Step | What to do | File |
 |------|------------|------|
-| 1 | Create the Streamlit page script (must import `streamlit`) | `dashboard_pages/my_dashboard.py` |
+| 1 | Create the Streamlit page script (must import `streamlit`) | `streamlit_pages/my_dashboard.py` |
 | 2 | Add a `st.Page(...)` variable and add it to the navigation in `streamlit_app.py` | `streamlit_app.py` |
 
 ### Step 1 — Create the page module
 
-Create a new file `dashboard_pages/my_dashboard.py`:
+Create a new file `streamlit_pages/my_dashboard.py`:
 
 ```python
 import streamlit as st
@@ -962,16 +962,16 @@ Edit `streamlit_app.py`. You need **two** changes.
 
 ```python
 # Page Definitions
-home_page = st.Page("dashboard_pages/home.py", title="Home", icon=":material/home:")
+home_page = st.Page("streamlit_pages/home.py", title="Home", icon=":material/home:")
 # ... other pages ...
 my_dashboard_page = st.Page(
-    "dashboard_pages/my_dashboard.py",
+    "streamlit_pages/my_dashboard.py",
     title="My Dashboard",
     icon=":material/bar_chart:",
 )
 ```
 
-- **Path:** `"dashboard_pages/my_dashboard.py"` — not `"my_dashboard.py"` and not `"dashboard_pages\my_dashboard.py"`. Wrong path = page not found or blank.
+- **Path:** `"streamlit_pages/my_dashboard.py"` — not `"my_dashboard.py"` and not `"streamlit_pages\my_dashboard.py"`. Wrong path = page not found or blank.
 
 **2b) Add the page to the navigation** — put `my_dashboard_page` in one of the lists inside `st.navigation(...)`:
 
@@ -1013,8 +1013,8 @@ Use this list if a new page doesn't work or the app won't start.
 | Problem | Cause | Fix |
 |--------|--------|-----|
 | New page doesn't appear in sidebar | Page not added to `st.navigation(...)` | Add `my_dashboard_page` to one of the lists, e.g. `"Main Menu": [home_page, my_dashboard_page]` |
-| Blank page or "File not found" | Wrong path in `st.Page(...)` | Use `"dashboard_pages/my_dashboard.py"` (with `dashboard_pages/`, forward slashes) |
-| Error when opening the page | Missing `import streamlit as st` in the page file | Put `import streamlit as st` at the top of `dashboard_pages/my_dashboard.py` |
+| Blank page or "File not found" | Wrong path in `st.Page(...)` | Use `"streamlit_pages/my_dashboard.py"` (with `streamlit_pages/`, forward slashes) |
+| Error when opening the page | Missing `import streamlit as st` in the page file | Put `import streamlit as st` at the top of `streamlit_pages/my_dashboard.py` |
 
 **Forms (Flask)**
 
