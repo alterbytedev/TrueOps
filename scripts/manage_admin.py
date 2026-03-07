@@ -4,7 +4,7 @@ import os
 # Add parent directory to path so we can import from root
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from auth_server import app
+from flask_server import app
 from app_db import User, db
 
 def create_admin(username, email, password):

@@ -63,16 +63,16 @@ flowchart TB
     RUN --> cleanup["cleanup_ports()"]
     RUN --> config["get_config_ports()\nFLASK_PORT / STREAMLIT_PORT"]
     RUN --> streamlit_cmd["Streamlit subprocess"]
-    RUN --> flask_cmd["Flask subprocess\n(auth_server.py)"]
+    RUN --> flask_cmd["Flask subprocess\n(flask_server.py)"]
 
     subgraph processes["Two processes"]
         subgraph flask["Flask app (e.g. :5001)"]
-            AUTH["auth_server.py"]
+            AUTH["flask_server.py"]
             CREATE["create_app()"]
             AUTH --> CREATE
         end
         subgraph streamlit["Streamlit app (e.g. :8501)"]
-            DASH["dashboard_app.py"]
+            DASH["streamlit_app.py"]
             PAGES["dashboard_pages/*.py"]
             DASH --> PAGES
         end
@@ -210,7 +210,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    subgraph streamlit_app["dashboard_app.py"]
+    subgraph streamlit_app["streamlit_app.py"]
         nav["st.navigation()"]
         home_p["Home"]
         basic["Basic Page"]
@@ -418,8 +418,8 @@ The app runs **two processes** started by `run.py`:
 
 | Process       | File               | Default Port | Purpose                                            |
 | ------------- | ------------------ | ------------ | -------------------------------------------------- |
-| **Flask**     | `auth_server.py`   | `5001`       | Authentication gateway, HTML pages, API            |
-| **Streamlit** | `dashboard_app.py` | `8501`       | Data dashboards (embedded inside Flask via iframe) |
+| **Flask**     | `flask_server.py`   | `5001`       | Authentication gateway, HTML pages, API            |
+| **Streamlit** | `streamlit_app.py` | `8501`       | Data dashboards (embedded inside Flask via iframe) |
 
 In **development**, users visit `http://localhost:5001`. The home page (`/`) shows a portal; users navigate to `/iframe-app-streamlit` to load the Streamlit dashboard inside an iframe (pointing to `localhost:8501`). In **production** (`python3 run.py --prod`), Streamlit is reverse-proxied behind `/streamlit/` (typically via Nginx).
 
@@ -932,14 +932,14 @@ def internal_tool():
 
 ## 23. Adding a new Streamlit dashboard page
 
-Two steps: create the page file, then register it in `dashboard_app.py`. If the new page doesn't show up, you usually forgot Step 2 or used the wrong path.
+Two steps: create the page file, then register it in `streamlit_app.py`. If the new page doesn't show up, you usually forgot Step 2 or used the wrong path.
 
 ### Checklist
 
 | Step | What to do | File |
 |------|------------|------|
 | 1 | Create the Streamlit page script (must import `streamlit`) | `dashboard_pages/my_dashboard.py` |
-| 2 | Add a `st.Page(...)` variable and add it to the navigation in `dashboard_app.py` | `dashboard_app.py` |
+| 2 | Add a `st.Page(...)` variable and add it to the navigation in `streamlit_app.py` | `streamlit_app.py` |
 
 ### Step 1 — Create the page module
 
@@ -954,9 +954,9 @@ st.write("Hello from the new dashboard page.")
 
 - **Required:** `import streamlit as st` at the top. Without it, the page may fail when opened.
 
-### Step 2 — Register in dashboard_app.py
+### Step 2 — Register in streamlit_app.py
 
-Edit `dashboard_app.py`. You need **two** changes.
+Edit `streamlit_app.py`. You need **two** changes.
 
 **2a) Add a page definition** (with the other `st.Page(...)` definitions). Use the path **relative to the project root**, with forward slashes:
 

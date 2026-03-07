@@ -42,7 +42,7 @@ def run_app():
 
     # 2. Configure Streamlit Command
     streamlit_cmd = [
-        sys.executable, "-m", "streamlit", "run", "dashboard_app.py",
+        sys.executable, "-m", "streamlit", "run", "streamlit_app.py",
         "--server.port", str(streamlit_port),
         "--server.address", "127.0.0.1",
         "--server.headless", "true"
@@ -64,7 +64,7 @@ def run_app():
     flask_env["FLASK_PORT"] = str(flask_port)
     flask_env["STREAMLIT_PORT"] = str(streamlit_port)
     
-    flask_proc = subprocess.Popen([sys.executable, "auth_server.py"], env=flask_env)
+    flask_proc = subprocess.Popen([sys.executable, "flask_server.py"], env=flask_env)
     
     print("\n✅ Systems are running!")
     if is_prod:

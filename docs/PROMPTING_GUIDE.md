@@ -20,7 +20,7 @@ Follow AGENTS.md strictly. Before coding:
 Then implement. Must-do:
 - Flask: new blueprint → import + register in flask_app/__init__.py; @login_required or @role_required as needed; url_for("blueprint.endpoint"); every POST form has csrf_token.
 - CRUD: DB logic in app_db/<feature>.py (ORM or get_sql_engine per AGENTS §9); nav in templates/base.html if user-facing.
-- Streamlit: new file under dashboard_pages/ with "import streamlit as st"; register in dashboard_app.py (st.Page + add to st.navigation).
+- Streamlit: new file under dashboard_pages/ with "import streamlit as st"; register in streamlit_app.py (st.Page + add to st.navigation).
 - Templates: extend base.html, use design system classes from `static/css/` ([FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Design System), no inline styles.
 
 Run compileall when done. Update README/AGENTS/DEPLOYMENT/FRAMEWORK_REFERENCE if routes or structure change.
@@ -53,7 +53,7 @@ Follow AGENTS.md §8 "Add a CRUD feature". Put DB in app_db/<feature>.py (raw SQ
 ```
 Add a Streamlit page: <put your Streamlit page here>.
 
-Follow AGENTS.md §8 "Add a Streamlit page". Create dashboard_pages/<name>.py with "import streamlit as st". In dashboard_app.py add st.Page(...) and add to st.navigation({...}). No new backend unless needed.
+Follow AGENTS.md §8 "Add a Streamlit page". Create dashboard_pages/<name>.py with "import streamlit as st". In streamlit_app.py add st.Page(...) and add to st.navigation({...}). No new backend unless needed.
 ```
 
 ---

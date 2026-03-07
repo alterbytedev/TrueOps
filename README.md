@@ -175,8 +175,8 @@ PostgreSQL only; no SQLite. Do not hardcode credentials. Production env and full
 
 ```
 run.py              # Starts Flask + Streamlit
-auth_server.py      # Flask entrypoint
-dashboard_app.py   # Streamlit entrypoint
+flask_server.py      # Flask entrypoint
+streamlit_app.py   # Streamlit entrypoint
 flask_app/         # App factory, blueprints (routes/)
 app_db/            # DB config, models, engine, helpers
 templates/         # Jinja HTML (extend base.html)
@@ -222,7 +222,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | `python3 scripts/manage_admin.py list` | List users |
 | `python3 scripts/kill_ports.py` | Free Flask/Streamlit ports (Linux/macOS) |
 | `python3 scripts/docs_attachments_housekeeping.py --include-legacy` | Docs attachments dry-run |
-| `python3 -m compileall -q app_db flask_app auth_server.py scripts` | Syntax check |
+| `python3 -m compileall -q app_db flask_app flask_server.py scripts` | Syntax check |
 
 ---
 

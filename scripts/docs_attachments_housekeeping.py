@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from auth_server import app
+from flask_server import app
 from app_db.docs_attachments import cleanup_orphaned_files
 
 

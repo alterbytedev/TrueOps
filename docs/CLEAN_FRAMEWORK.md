@@ -20,7 +20,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 3. [Delete Flask route files](#3-delete-flask-route-files) — example_crud, dummydata_crud, docs, iframe_app_streamlit.
 4. [Delete Flask templates](#4-delete-flask-templates) — example_crud, dummydata_crud, docs_*, iframe_app_streamlit.
 5. [app_db](#5-app_db) — Remove example_crud, docs, docs_attachments; remove `DocumentationPage` from models and `app_db/__init__.py`.
-6. [Streamlit](#6-streamlit) — Remove `dashboard_pages/example/` and `dashboard_pages/pages/`; simplify `dashboard_app.py` to only the Home page.
+6. [Streamlit](#6-streamlit) — Remove `dashboard_pages/example/` and `dashboard_pages/pages/`; simplify `streamlit_app.py` to only the Home page.
 7. [Scripts](#7-scripts) — Remove or keep `docs_attachments_housekeeping.py` (optional).
 8. [Documentation](#8-documentation) — Update README, docs/AGENTS, docs/FRAMEWORK_REFERENCE, docs/PROMPTING_GUIDE.
 9. [Optional DB cleanup](#9-optional-database-cleanup) — Drop tables that are no longer used.
@@ -136,7 +136,7 @@ Keep: `User` and any other models you add.
 
 Keep: **`dashboard_pages/home.py`** (minimal page, e.g. rendering README).
 
-### 6.2 Simplify `dashboard_app.py`
+### 6.2 Simplify `streamlit_app.py`
 
 Replace the page definitions and navigation so only the Home page remains, for example:
 
@@ -200,7 +200,7 @@ Run these only if you are sure you don’t need the data.
 ## 10. Verify
 
 1. **Compile:**  
-   `python3 -m compileall -q app_db flask_app auth_server.py scripts`
+   `python3 -m compileall -q app_db flask_app flask_server.py scripts`
 
 2. **Run:**  
    `python3 run.py`

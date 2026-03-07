@@ -106,7 +106,7 @@ How to safely revert if deploy causes issues.
 Unless the spec defines stricter checks, use at least:
 
 ```bash
-python3 -m compileall -q app_db flask_app auth_server.py scripts models.py
+python3 -m compileall -q app_db flask_app flask_server.py scripts models.py
 ```
 
 Add relevant checks based on touched areas:

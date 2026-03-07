@@ -30,8 +30,8 @@ Minimum agent behavior:
 
 ### Runtime shape
 - `run.py` starts **two processes**:
-  - Flask app (`auth_server.py`) on `FLASK_PORT` (default `5001`)
-  - Streamlit app (`dashboard_app.py`) on `STREAMLIT_PORT` (default `8501`)
+  - Flask app (`flask_server.py`) on `FLASK_PORT` (default `5001`)
+  - Streamlit app (`streamlit_app.py`) on `STREAMLIT_PORT` (default `8501`)
 - In `--prod` mode, Streamlit is served behind `/streamlit/` (Nginx proxies to it).
 - Home route (`/`) is login-protected; `/iframe-app-streamlit` serves the page that embeds the Streamlit iframe (dev: localhost:8501, prod: `/streamlit/`).
 
@@ -41,7 +41,7 @@ Minimum agent behavior:
 - Flask-WTF (`csrf` + per-form token)
 - Flask-SQLAlchemy
 - SQLAlchemy engine (`app_db/engine.py`) for raw SQL
-- Streamlit multipage navigation (`dashboard_app.py`)
+- Streamlit multipage navigation (`streamlit_app.py`)
 
 ---
 
@@ -68,12 +68,12 @@ Minimum agent behavior:
 - `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `dummydata_crud.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
 - `static/css/`: Modular stylesheets. `base.css` is the entry point that imports `variables.css`, `reset.css`, `navbar.css`, `home.css`, `footer.css`, `showcase.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`. See `docs/FRAMEWORK_REFERENCE.md` Part II — Design System and `static/css/RULE.md` for CSS contribution guidelines.
 - `static/images/`: Static assets (logos, images). Referenced from templates.
-- `dashboard_pages/`: Streamlit page modules (e.g. `home.py`, `example/*.py`). Registered in `dashboard_app.py` via `st.Page(...)` and `st.navigation(...)`.
+- `dashboard_pages/`: Streamlit page modules (e.g. `home.py`, `example/*.py`). Registered in `streamlit_app.py` via `st.Page(...)` and `st.navigation(...)`.
 - `scripts/`: `manage_admin.py`, `kill_ports.py`, `docs_attachments_housekeeping.py`
 - Root entrypoints:
   - `run.py`: starts Flask + Streamlit (use `--prod` for production)
-  - `auth_server.py`: Flask app
-  - `dashboard_app.py`: Streamlit multipage app
+  - `flask_server.py`: Flask app
+  - `streamlit_app.py`: Streamlit multipage app
 
 ---
 
@@ -209,7 +209,7 @@ Also:
 
 ### Add a Streamlit page
 1. Add module under `dashboard_pages/` (e.g. `dashboard_pages/my_page.py`). Include `import streamlit as st`.
-2. In `dashboard_app.py`: add `my_page = st.Page("dashboard_pages/my_page.py", title="My Page", icon="...")` and add `my_page` to one of the lists in `st.navigation({...})`.
+2. In `streamlit_app.py`: add `my_page = st.Page("dashboard_pages/my_page.py", title="My Page", icon="...")` and add `my_page` to one of the lists in `st.navigation({...})`.
 3. Keep business logic in `app_db`/Flask helpers, not in the Streamlit view.
 
 ### Use Lucide Icons
@@ -286,7 +286,7 @@ For new code, import from `app_db`.
 
 Run:
 ```bash
-python3 -m compileall -q app_db flask_app auth_server.py scripts models.py
+python3 -m compileall -q app_db flask_app flask_server.py scripts models.py
 ```
 
 Recommended if available:
