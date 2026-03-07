@@ -279,7 +279,7 @@ vega_spec = {
     "encoding": {"x": {"field": "a", "type": "quantitative"}, "y": {"field": "b", "type": "quantitative"}},
     "data": {"values": [{"a": 1, "b": 10}, {"a": 2, "b": 20}, {"a": 3, "b": 15}]},
 }
-st.vega_lite_chart(vega_spec, use_container_width=True)
+st.vega_lite_chart(vega_spec, width='stretch')
 
 st.subheader("GraphViz (st.graphviz_chart)")
 try:

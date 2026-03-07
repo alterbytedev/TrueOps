@@ -95,7 +95,7 @@ st.write(f"Page {page_number} of {total_pages} Total rows: {total_rows}")
 
 st.dataframe(
     df_table_1,
-    use_container_width=True,
+    width='stretch',
     hide_index=True,
 )
 
@@ -117,4 +117,4 @@ def load_table_2():
 st.title("PostgreSQL Data Normal Table")
 df_table_2 = load_table_2()
 # Display st.dataframe(df, use_container_width=True)
-st.dataframe(df_table_2,use_container_width=True,hide_index=True)
+st.dataframe(df_table_2, width='stretch', hide_index=True)
