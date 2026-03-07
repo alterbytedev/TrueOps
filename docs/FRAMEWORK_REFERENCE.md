@@ -979,7 +979,7 @@ my_dashboard_page = st.Page(
 pg = st.navigation(
     {
         "Main Menu": [home_page, my_dashboard_page],
-        "Example": [basic_page, streamlit_components_page, map_page, ...],
+        "Example": [basic_page, streamlit_components_page, chat_ui_page, ...],
     }
 )
 ```

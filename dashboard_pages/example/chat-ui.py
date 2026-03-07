@@ -13,7 +13,5 @@ for m in st.session_state.msgs:
         st.write(m["content"])
 msg = st.chat_input("Type a message")
 if msg:
-    st.session_state.msgs.append({"role": "user", "content": msg})
-    st.session_state.msgs.append(
-        {"role": "assistant", "content": "Echo: " + msg})
+    st.session_state.msgs.append({"role": "yourname", "content": msg})
     st.rerun()  # Rerun so the loop above renders the new messages immediately

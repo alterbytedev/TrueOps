@@ -37,8 +37,6 @@ st.divider()
 with st.echo():
     st.write("st.echo - code shown and executed")
 
-st.help(pd.DataFrame)
-
 try:
     st.html("<p><span style='text-decoration: line-through double red;'>st.html</span> - custom HTML</p>")
 except AttributeError:
@@ -299,6 +297,12 @@ if up:
     st.dataframe(udf, width="stretch")
 st.download_button("Download sample CSV", df.to_csv(index=False), "sample.csv")
 
+st.subheader("PDF (st.pdf)")
+try:
+    st.pdf("static/example_pdf/sample.pdf")
+except Exception as e:
+    st.warning(f"PDF load failed: {e}")
+
 # =========================
 # MEDIA (on-demand)
 # =========================
@@ -309,11 +313,7 @@ if st.toggle("Show Media"):
     st.audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3")
     st.camera_input("Camera input")
     st.audio_input("Audio input (record)")
-    st.subheader("PDF (st.pdf)")
-    try:
-        st.pdf("https://www.africau.edu/images/default/sample.pdf")
-    except Exception as e:
-        st.warning(f"PDF load failed: {e}")
+
 
 # =========================
 # PROGRESS (on-demand)
@@ -370,3 +370,6 @@ if st.button("Trigger st.stop()", key="btn_stop"):
 # =========================
 st.header("Debug display")
 st.json(st.session_state)
+
+st.header("display python module help (example pd.DataFrame)")
+st.help(pd.DataFrame)
