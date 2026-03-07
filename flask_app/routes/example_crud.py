@@ -93,6 +93,37 @@ def example_crud_edit(item_id):
     return redirect(url_for("example_crud.example_crud"))
 
 
+@bp.route("/example-form", methods=["GET", "POST"])
+@login_required
+def example_form():
+    if request.method == "POST":
+        name = (request.form.get("name") or "").strip()
+        description = (request.form.get("description") or "").strip()
+
+        if not name:
+            flash("Name is required.")
+            return redirect(url_for("example_crud.example_form"))
+
+        try:
+            ensure_example_crud_table()
+            with get_sql_engine().begin() as conn:
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO example_crud_items (created_at, description, name, updated_at)
+                        VALUES (DEFAULT, :description, :name, DEFAULT)
+                        """
+                    ),
+                    {"name": name, "description": description or None},
+                )
+            flash("Item created.")
+        except (RuntimeError, SQLAlchemyError) as exc:
+            flash(f"Create failed: {exc}")
+        return redirect(url_for("example_crud.example_form"))
+
+    return render_template("example_form.html")
+
+
 @bp.route("/example-crud/delete/<int:item_id>", methods=["POST"])
 @login_required
 def example_crud_delete(item_id):

@@ -11,7 +11,10 @@
             <h1>Example CRUD</h1>
             <p class="subtitle">Protected page for logged-in users. Data is stored in table <code>example_crud_items</code>.</p>
         </div>
-        <button type="button" class="btn btn-primary w-auto" onclick="AppModal.open('addModal')">+ Add New Item</button>
+        <div class="actions">
+            <a href="{{ url_for('example_crud.example_form') }}" class="btn btn-secondary w-auto">Example Form</a>
+            <button type="button" class="btn btn-primary w-auto" onclick="AppModal.open('addModal')">+ Add New Item</button>
+        </div>
     </div>
 
     <div class="crud-panel">
