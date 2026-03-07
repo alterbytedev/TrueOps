@@ -28,13 +28,12 @@
             {% if can_show_editor_menu %}
             <div class="nav-dropdown">
                 <button class="nav-dropdown-toggle" type="button">
-                    Editor Menu
+                    ExampleEditor Menu
                     <span class="nav-dropdown-caret">▾</span>
                 </button>
                 <div class="nav-dropdown-menu">
                     <a href="{{ url_for('example_crud.example_crud') }}">Example CRUD</a>
                     <a href="{{ url_for('example_crud.example_form') }}">Example Form</a>
-                    <a href="{{ url_for('dummydata_crud.dummydata_crud') }}">Dummydata CRUD</a>
                 </div>
             </div>
             {% endif %}

@@ -194,7 +194,7 @@ Detailed repo map and read-first order: **[docs/AGENTS.md](docs/AGENTS.md)**.
 - **Auth:** `/login`, `/signup`, `/logout`, `/change-password`, `/auth-check`
 - **Home:** `/` (protected; shows Streamlit iframe)
 - **Admin:** `/admin`, `/admin/settings` (admin only)
-- **CRUD examples:** `/example-crud`, `/dummydata-crud`
+- **CRUD examples:** `/example-crud`
 - **Docs:** `/docs`, `/docs/<slug>`, `/docs/editor/<id>`, etc.
 - **Streamlit iframe:** `/iframe-app-streamlit`
 

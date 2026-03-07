@@ -53,7 +53,7 @@ Minimum agent behavior:
   - `routes/`: blueprints per feature
   - `routes/__init__.py`: package marker (required for `from flask_app.routes.<module> import bp`)
   - `routes/permissions.py`: decorators `role_required`, `admin_required` (not a blueprint)
-  - `routes/auth.py`, `admin.py`, `home.py`, `docs.py`, `example_crud.py`, `dummydata_crud.py`, `iframe_app_streamlit.py`: blueprints
+  - `routes/auth.py`, `admin.py`, `home.py`, `docs.py`, `example_crud.py`, `iframe_app_streamlit.py`: blueprints
 - `app_db/`
   - `__init__.py`: re-exports `db`, `User`, `DocumentationPage`, `get_sql_engine`, `build_database_uri`, role helpers, etc.
   - `base.py`: shared SQLAlchemy instance (`db`)
@@ -65,7 +65,7 @@ Minimum agent behavior:
   - `docs_attachments.py`: docs attachment reference scan + orphan housekeeping helpers
   - `engine.py`: shared SQL engine for raw SQL features
   - `example_crud.py`: feature table bootstrap helper (no `dummydata.py`; that table is expected to exist)
-- `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `example_form.html`, `dummydata_crud.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
+- `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `example_form.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
 - `static/css/`: Modular stylesheets. `base.css` is the entry point that imports `variables.css`, `reset.css`, `navbar.css`, `home.css`, `footer.css`, `showcase.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`. See `docs/FRAMEWORK_REFERENCE.md` Part II — Design System and `static/css/RULE.md` for CSS contribution guidelines.
 - `static/images/`: Static assets (logos, images). Referenced from templates.
 - `streamlit_pages/`: Streamlit page modules (e.g. `home.py`, `example/*.py`). Registered in `streamlit_app.py` via `st.Page(...)` and `st.navigation(...)`.
@@ -85,12 +85,11 @@ Read these in order when starting a task:
 3. `flask_app/routes/auth.py`
 4. `flask_app/routes/admin.py`
 5. `flask_app/routes/example_crud.py`
-6. `flask_app/routes/dummydata_crud.py`
-7. `flask_app/routes/docs.py`
-8. `templates/base.html`
-9. `run.py`
-10. `docs/FRAMEWORK_REFERENCE.md` (when adding or changing templates/CSS — Part II Design System, Part III Base CSS)
-11. `static/css/RULE.md` (when adding or changing CSS — contribution guidelines)
+6. `flask_app/routes/docs.py`
+7. `templates/base.html`
+8. `run.py`
+9. `docs/FRAMEWORK_REFERENCE.md` (when adding or changing templates/CSS — Part II Design System, Part III Base CSS)
+10. `static/css/RULE.md` (when adding or changing CSS — contribution guidelines)
 
 ---
 
@@ -101,7 +100,6 @@ Read these in order when starting a task:
 - `auth`
 - `admin`
 - `example_crud`
-- `dummydata_crud`
 - `docs`
 - `iframe_app_streamlit`
 
@@ -126,11 +124,6 @@ Read these in order when starting a task:
   - `/example-form` (GET: form page, POST: create item)
   - `/example-crud/edit/<item_id>`
   - `/example-crud/delete/<item_id>`
-- `dummydata_crud`
-  - `/dummydata-crud`
-  - `/dummydata-crud/create`
-  - `/dummydata-crud/edit/<item_id>`
-  - `/dummydata-crud/delete/<item_id>`
 - `docs`
   - `/docs`
   - `/docs/<slug>`
@@ -267,7 +260,7 @@ For new code, import from `app_db`.
 - Keep docs aligned when structure changes:
   - `README.md` (root)
   - `AGENTS.md`, `DEPLOYMENT.md`, `FRAMEWORK_REFERENCE.md` (in docs/)
-- To remove all demo features (example/dummydata CRUD, docs, iframe-app-streamlit, Streamlit examples) and get a minimal framework, follow **`CLEAN_FRAMEWORK.md`** (in this folder).
+- To remove all demo features (example CRUD, docs, iframe-app-streamlit, Streamlit examples) and get a minimal framework, follow **`CLEAN_FRAMEWORK.md`** (in this folder).
 
 ---
 
@@ -275,7 +268,6 @@ For new code, import from `app_db`.
 
 - Streamlit proxy behavior differs by mode (`/streamlit/` in prod).
 - Missing CSRF token in templates will break form submissions.
-- `dummydata_crud` assumes `dummydata` table already exists.
 - `db.create_all()` runs in app factory; avoid relying on it for non-ORM raw SQL tables.
 - Docs uploads now write to `uploads/attachments/docs`; `/docs/attachments/<filename>` also falls back to legacy `uploads/attachments/changemanagement`.
 - User roles are `viewer`, `editor`, `approval1`, `approval2`, `admin`; role is the single source for authorization checks.

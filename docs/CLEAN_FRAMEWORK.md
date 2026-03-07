@@ -4,7 +4,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 
 | Category | Removed |
 |----------|---------|
-| **Flask demo CRUD** | `/example-crud`, `/dummydata-crud` (blueprints, routes, templates, `app_db/example_crud.py`) |
+| **Flask demo CRUD** | `/example-crud` (blueprints, routes, templates, `app_db/example_crud.py`) |
 | **Docs** | `/docs` and all docs routes (blueprint, templates, `app_db/docs.py`, `app_db/docs_attachments.py`, `DocumentationPage` model) |
 | **Streamlit iframe page** | `/iframe-app-streamlit` (blueprint, template) |
 | **Streamlit example pages** | Entire `streamlit_pages/example/` (Basic Page, Map, Components, Sales Dashboard, PSQL Dummydata, PSQL Pagination, Form and API Call) and `streamlit_pages/pages/` (e.g. overview.py) |
@@ -15,10 +15,10 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 
 ## Checklist overview
 
-1. [Flask `__init__.py`](#1-flask-__init__py) — Unregister and remove imports for example_crud, dummydata_crud, docs, iframe_app_streamlit.
+1. [Flask `__init__.py`](#1-flask-__init__py) — Unregister and remove imports for example_crud, docs, iframe_app_streamlit.
 2. [Nav and home templates](#2-nav-and-home-templates) — Remove all demo links from `base.html` and `home.html`.
-3. [Delete Flask route files](#3-delete-flask-route-files) — example_crud, dummydata_crud, docs, iframe_app_streamlit.
-4. [Delete Flask templates](#4-delete-flask-templates) — example_crud, dummydata_crud, docs_*, iframe_app_streamlit.
+3. [Delete Flask route files](#3-delete-flask-route-files) — example_crud, docs, iframe_app_streamlit.
+4. [Delete Flask templates](#4-delete-flask-templates) — example_crud, docs_*, iframe_app_streamlit.
 5. [app_db](#5-app_db) — Remove example_crud, docs, docs_attachments; remove `DocumentationPage` from models and `app_db/__init__.py`.
 6. [Streamlit](#6-streamlit) — Remove `streamlit_pages/example/` and `streamlit_pages/pages/`; simplify `streamlit_app.py` to only the Home page.
 7. [Scripts](#7-scripts) — Remove or keep `docs_attachments_housekeeping.py` (optional).
@@ -33,7 +33,6 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 
 ```python
 from flask_app.routes.example_crud import bp as example_crud_bp
-from flask_app.routes.dummydata_crud import bp as dummydata_crud_bp
 from flask_app.routes.docs import bp as docs_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
 ```
@@ -42,7 +41,6 @@ from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
 
 ```python
 app.register_blueprint(example_crud_bp)
-app.register_blueprint(dummydata_crud_bp)
 app.register_blueprint(docs_bp)
 app.register_blueprint(iframe_app_streamlit_bp)
 ```
@@ -59,7 +57,7 @@ Keep: `home_bp`, `auth_bp`, `admin_bp`.
   `<a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}">Iframe App Streamlit</a>`
 - Remove the **Docs** link:  
   `<a href="{{ url_for('docs.docs_index') }}">Docs</a>`
-- Remove the **Editor Menu** dropdown entirely (the `<div class="nav-dropdown">` that contains "Editor Menu" with Example CRUD and Dummydata CRUD). If you prefer to keep the dropdown for future features, only remove the two `<a>` tags inside the menu.
+- Remove the **Editor Menu** dropdown entirely (the `<div class="nav-dropdown">` that contains "Editor Menu" with Example CRUD and Example Form). If you prefer to keep the dropdown for future features, only remove the two `<a>` tags inside the menu.
 
 Result: authenticated nav should have only **Home** (and **Admin Panel** for admins), plus the user dropdown and Logout.
 
@@ -81,7 +79,6 @@ You can leave the Apps grid structure and add your own cards later, or simplify 
 Delete these files:
 
 - `flask_app/routes/example_crud.py`
-- `flask_app/routes/dummydata_crud.py`
 - `flask_app/routes/docs.py`
 - `flask_app/routes/iframe_app_streamlit.py`
 
@@ -94,7 +91,6 @@ Keep: `auth.py`, `admin.py`, `home.py`, `permissions.py`, and `routes/__init__.p
 Delete these templates:
 
 - `templates/example_crud.html`
-- `templates/dummydata_crud.html`
 - `templates/docs_index.html`
 - `templates/docs_view.html`
 - `templates/docs_editor.html`
@@ -175,9 +171,9 @@ Keep: `scripts/manage_admin.py`, `scripts/kill_ports.py`.
 
 Update these so they no longer describe removed features:
 
-- **README.md** (root) — Routes section: remove mentions of `/example-crud`, `/dummydata-crud`, `/docs`, `/iframe-app-streamlit`. Database notes: remove `example_crud_items`, `documentation_pages` / docs. Documentation table: links point to `docs/` (e.g. docs/CLEAN_FRAMEWORK.md).
-- **AGENTS.md** — Repo map: remove example_crud, dummydata_crud, docs, iframe_app_streamlit from routes and templates; remove app_db docs/example_crud; update route inventory and read-first order so they don’t reference removed blueprints.
-- **FRAMEWORK_REFERENCE.md** — Remove or replace examples that use docs, iframe_app_streamlit, example_crud, dummydata_crud (e.g. Editor Menu, docs routes). Keep the generic “add a Flask page / CRUD / Streamlit page” playbooks.
+- **README.md** (root) — Routes section: remove mentions of `/example-crud`, `/docs`, `/iframe-app-streamlit`. Database notes: remove `example_crud_items`, `documentation_pages` / docs. Documentation table: links point to `docs/` (e.g. docs/CLEAN_FRAMEWORK.md).
+- **AGENTS.md** — Repo map: remove example_crud, docs, iframe_app_streamlit from routes and templates; remove app_db docs/example_crud; update route inventory and read-first order so they don’t reference removed blueprints.
+- **FRAMEWORK_REFERENCE.md** — Remove or replace examples that use docs, iframe_app_streamlit, example_crud (e.g. Editor Menu, docs routes). Keep the generic “add a Flask page / CRUD / Streamlit page” playbooks.
 - **PROMPTING_GUIDE.md** — No change needed (it references AGENTS.md and playbooks; those still apply).
 
 ---
@@ -190,7 +186,7 @@ After the app no longer uses the demo features:
   `DROP TABLE IF EXISTS example_crud_items;`
 - **`documentation_pages`** — No longer used after removing docs and `DocumentationPage`. Optional:  
   `DROP TABLE IF EXISTS documentation_pages;`
-- **`dummydata`** — Only used by the removed Streamlit example pages. Optional:  
+- **`dummydata`** — Only used by Streamlit example pages (table-postgresql-page, table-pagination-postgresql). If you remove those pages, optional:
   `DROP TABLE IF EXISTS dummydata;`
 
 Run these only if you are sure you don’t need the data.
@@ -208,7 +204,7 @@ Run these only if you are sure you don’t need the data.
 3. **Check:**
    - Login works; home page loads.
    - Nav shows only Home (and Admin for admin users); no Docs, Iframe App Streamlit, Editor Menu (or Editor Menu with no demo links).
-   - `/example-crud`, `/dummydata-crud`, `/docs`, `/iframe-app-streamlit` return 404.
+   - `/example-crud`, `/docs`, `/iframe-app-streamlit` return 404.
    - Streamlit sidebar shows only “Home” (or whatever you left in Main Menu).
 
 ---

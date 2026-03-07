@@ -154,7 +154,6 @@ flowchart TB
         auth["auth\n/login, /signup, /logout,\n/change-password, /auth-check"]
         admin["admin\n/admin, /admin/settings\n/admin/add|edit|delete"]
         example_crud["example_crud\n/example-crud/*"]
-        dummydata_crud["dummydata_crud\n/dummydata-crud/*"]
         docs["docs\n/docs, /docs/<slug>\n/docs/editor, /docs/upload-image\n/docs/attachments/*"]
         iframe["iframe_app_streamlit\n/iframe-app-streamlit"]
     end
@@ -201,7 +200,7 @@ flowchart TB
 ```
 
 - **ORM** (Flask-SQLAlchemy): `User`, `DocumentationPage`; core CRUD and auth.
-- **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables (e.g. dummydata).
+- **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables (e.g. example_crud_items).
 - DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB_*`).
 
 ---
@@ -1054,7 +1053,7 @@ The framework uses a context processor `can_show_editor_menu` (from `EDITOR_MENU
     </button>
     <div class="nav-dropdown-menu">
         <a href="{{ url_for('example_crud.example_crud') }}">Example CRUD</a>
-        <a href="{{ url_for('dummydata_crud.dummydata_crud') }}">Dummydata CRUD</a>
+        <a href="{{ url_for('example_crud.example_form') }}">Example Form</a>
     </div>
 </div>
 {% endif %}
@@ -1237,7 +1236,7 @@ def delete_item(item_id):
 
 ### Template example with Edit/Delete actions
 
-> **YOUR CODE** — create `templates/my_crud.html` to display the table with action buttons. Use classes from the [Design System](#10-components-and-classes) (e.g. `crud-container`, `crud-panel`, `form-compact`, `btn`, `form-control`) and include the CSRF token in every POST form. See existing CRUD templates (e.g. `example_crud.html`, `dummydata_crud.html`) for the full pattern including row Edit/Delete buttons and form mode switching via JavaScript.
+> **YOUR CODE** — create `templates/my_crud.html` to display the table with action buttons. Use classes from the [Design System](#10-components-and-classes) (e.g. `crud-container`, `crud-panel`, `form-compact`, `btn`, `form-control`) and include the CSRF token in every POST form. See existing CRUD template (e.g. `example_crud.html`) for the full pattern including row Edit/Delete buttons and form mode switching via JavaScript.
 
 **How it works:**
 
