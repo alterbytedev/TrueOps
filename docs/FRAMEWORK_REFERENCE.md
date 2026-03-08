@@ -1108,12 +1108,10 @@ The nav bar in `templates/base.html` uses Jinja conditionals to show links based
 
 **Show only to editors and above (dropdown menu):**
 
-The framework uses a context processor `can_show_editor_menu` (from `EDITOR_MENU_ROLES` in `app_db/user_roles.py`). Equivalent inline check:
-
 > **FRAMEWORK CODE** — `templates/base.html` — already configured. Shown as reference.
 
 ```html
-{% if can_show_editor_menu %}
+{% if current_user.role in ['editor', 'approval1', 'approval2', 'admin'] %}
 <div class="nav-dropdown">
     <button class="nav-dropdown-toggle" type="button">
         Example Features <span class="nav-dropdown-caret">▾</span>

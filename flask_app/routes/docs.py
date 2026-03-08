@@ -24,10 +24,8 @@ from app_db import (
     get_document_by_id,
     get_document_by_slug,
     list_documents,
-    normalize_role,
     User,
 )
-from app_db.user_roles import EDITOR_MENU_ROLES
 from app_db.docs_attachments import (
     cleanup_orphaned_files,
     get_docs_attachments_dir,
@@ -65,8 +63,11 @@ def _decorate_docs(rows):
     return docs
 
 
+EDITOR_ROLES = ("editor", "approval1", "approval2", "admin")
+
+
 def _can_manage_docs(user) -> bool:
-    return normalize_role(getattr(user, "role", "viewer")) in EDITOR_MENU_ROLES
+    return getattr(user, "role", None) in EDITOR_ROLES
 
 
 def _parse_positive_int(raw_value, default_value):

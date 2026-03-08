@@ -34,6 +34,8 @@
     height: 32px;
     width: auto;
     display: block;
+    /* Soft white stroke (outline) for visibility on dark backgrounds */
+    filter: drop-shadow(0 0 2.5px #fff) drop-shadow(0 0 0.5px #fff);
 }
 
 .nav-links {
