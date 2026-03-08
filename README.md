@@ -166,15 +166,16 @@ PostgreSQL only; no SQLite. Do not hardcode credentials. Production env and full
 
 ```
 run.py              # Starts Flask + Streamlit
-flask_server.py      # Flask entrypoint
-streamlit_app.py   # Streamlit entrypoint
-flask_app/         # App factory, blueprints (routes/)
-app_db/            # DB config, models, engine, helpers
-lib/                # REST clients, utilities (rest_client.py)
-templates/         # Jinja HTML (extend base.html)
-static/css/        # base.css (imports variables, reset, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard)
-streamlit_pages/   # Streamlit pages
-scripts/           # manage_admin, kill_ports, docs_attachments_housekeeping
+flask_server.py     # Flask entrypoint
+streamlit_app.py    # Streamlit entrypoint
+flask_app/          # App factory, blueprints (routes/)
+app_db/             # DB config, models, engine, helpers
+lib/                 # REST clients, utilities (rest_client.py)
+templates/          # Jinja HTML (extend base.html)
+static/css/         # base.css (imports variables, reset, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard)
+streamlit_pages/    # Streamlit pages
+scripts/            # manage_admin, kill_ports, docs_attachments_housekeeping
+tests/              # Unit and integration tests (core auth/config/permissions)
 ```
 
 Detailed repo map and read-first order: **[docs/AGENTS.md](docs/AGENTS.md)**.
@@ -247,4 +248,4 @@ Production issues: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-troubleshooting)*
 
 - Docs workflow: approval lifecycle and audit history by role.
 - Production hardening: search/filter, pagination, notifications, optional object storage.
-- Tests for docs role permissions and attachment housekeeping (see [docs/TESTING.md](docs/TESTING.md) for current test coverage).
+- Tests: current coverage is core auth/config/permissions; future: docs role permissions and attachment housekeeping (see [docs/TESTING.md](docs/TESTING.md)).

@@ -193,7 +193,7 @@ Also:
   - `python3 scripts/docs_attachments_housekeeping.py --apply --include-legacy`
 - Run tests:
   - `pip install -r requirements-dev.txt && pytest`
-  - See [TESTING.md](TESTING.md) for how to add tests for new features.
+  - Tests focus on core auth/config/permissions; see [TESTING.md](TESTING.md) for layout and how to add tests.
 
 ---
 
