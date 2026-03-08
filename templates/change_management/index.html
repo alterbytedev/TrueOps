@@ -58,6 +58,12 @@
                             <td>
                                 <div class="actions">
                                     <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="action-btn">View</a>
+                                    {% if can_mark_complete_fn(item, current_user) %}
+                                    <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=item.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="action-btn">Mark Complete</button>
+                                    </form>
+                                    {% endif %}
                                     {% if can_edit_fn(item, current_user) %}
                                     <a href="{{ url_for('change_management.edit', request_id=item.id) }}" class="action-btn">Edit</a>
                                     <button type="button" class="action-btn btn-delete delete-item-btn"

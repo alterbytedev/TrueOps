@@ -166,6 +166,18 @@
                     </section>
                     {% endif %}
 
+                    {% if can_mark_complete and cr.status == 'ready' %}
+                    <section class="change-mgmt-view-section">
+                        <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary">
+                                <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                                Mark as Complete
+                            </button>
+                        </form>
+                    </section>
+                    {% endif %}
+
                     {% if is_admin %}
                     <section class="change-mgmt-view-section change-mgmt-admin-status">
                         <h2>Admin: Change Status</h2>

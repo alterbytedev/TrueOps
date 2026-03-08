@@ -23,6 +23,7 @@ from app_db.infra_change import (
     get_change_request_by_id,
     get_change_management_attachments_dir,
     list_change_requests,
+    mark_change_request_complete,
     set_change_request_status,
     update_change_request,
 )
@@ -44,6 +45,15 @@ def _can_edit(cr, user) -> bool:
     if role in FULL_CRUD_ROLES:
         return True
     return cr.created_by == user.id and cr.status == "draft"
+
+
+def _can_mark_complete(cr, user) -> bool:
+    """Creator, admin, approval1, or approval2 can mark ready change requests as complete."""
+    if not user or not user.is_authenticated or cr.status != "ready":
+        return False
+    if cr.created_by == user.id:
+        return True
+    return getattr(user, "role", "viewer") in FULL_CRUD_ROLES
 
 
 def _parse_execute_at(raw: str | None):
@@ -83,6 +93,7 @@ def index():
         creators=creators,
         current_user=current_user,
         can_edit_fn=_can_edit,
+        can_mark_complete_fn=_can_mark_complete,
     )
 
 
@@ -142,6 +153,7 @@ def view(request_id: int):
         approver1_name=approver1.username if approver1 else None,
         approver2_name=approver2.username if approver2 else None,
         can_edit=_can_edit(cr, current_user),
+        can_mark_complete=_can_mark_complete(cr, current_user),
         is_admin=current_user.role == "admin",
         valid_statuses=VALID_STATUSES,
         attachment_url=attachment_url,
@@ -225,6 +237,24 @@ def approve2(request_id: int):
         flash("Cannot approve: invalid request or wrong status.")
     else:
         flash("Second approval recorded. Change request is ready to execute.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/mark-complete/<int:request_id>", methods=["POST"])
+@login_required
+def mark_complete(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        flash("Change request not found.")
+        return redirect(url_for("change_management.index"))
+    if not _can_mark_complete(cr, current_user):
+        flash("Access denied: only creator, admin, approval1, or approval2 can mark ready requests as complete.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    result = mark_change_request_complete(request_id)
+    if not result:
+        flash("Cannot mark complete: invalid request or status is not ready.")
+    else:
+        flash("Change request marked as complete.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
 

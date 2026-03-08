@@ -219,6 +219,17 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
 VALID_STATUSES = ("draft", "approved_approval1", "ready", "complete")
 
 
+def mark_change_request_complete(request_id: int) -> ChangeRequest | None:
+    """Mark a change request as complete. Caller must verify: status is ready and user is creator/admin/approval1/approval2."""
+    cr = get_change_request_by_id(request_id)
+    if not cr or cr.status != "ready":
+        return None
+    cr.status = "complete"
+    from app_db.base import db
+    db.session.commit()
+    return cr
+
+
 def set_change_request_status(request_id: int, new_status: str) -> ChangeRequest | None:
     """Admin-only: change status (e.g. revert approved_approval1 to draft)."""
     cr = get_change_request_by_id(request_id)
