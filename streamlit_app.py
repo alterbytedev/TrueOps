@@ -25,5 +25,5 @@ pg = st.navigation(
     }
 )
 
-st.set_page_config(page_title="App Name", page_icon=":material/home:")
+st.set_page_config(page_title="App Name", page_icon="static/images/logo.jpeg")
 pg.run()
