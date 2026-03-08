@@ -74,9 +74,6 @@ st.write("This is a table of data from the PostgreSQL database using table pagin
 col1, col2 = st.columns([2,1])
 with col1:
     search = st.text_input("Search name or description, press enter to search")
-    if st.button("Search", key="btn_search"):
-        search = st.text_input("Search name or description, press enter to search")
-
     total_rows = get_total_rows(search)
     total_pages = max(1, math.ceil(total_rows / PAGE_SIZE))
 
@@ -86,9 +83,6 @@ with col2:
         options=list(range(1, total_pages + 1)),
         index=0
     )
-
-st.session_state.page_number = page_number
-
 
 df_table_1 = load_table_1(page_number, search)
 

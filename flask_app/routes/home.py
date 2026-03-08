@@ -1,6 +1,4 @@
-import os
-
-from flask import Blueprint, current_app, render_template
+from flask import Blueprint, render_template
 from flask_login import login_required
 
 bp = Blueprint("home", __name__)

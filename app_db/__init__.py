@@ -11,7 +11,6 @@ from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
 from app_db.models import DocumentationPage, User
 from app_db.user_roles import (
-    ALLOWED_ROLES,
     EDITOR_MENU_ROLES,
     ROLE_CHOICES,
     ensure_user_role_column,
@@ -30,7 +29,6 @@ __all__ = [
     "get_document_by_slug",
     "list_documents",
     "create_or_update_document",
-    "ALLOWED_ROLES",
     "EDITOR_MENU_ROLES",
     "ROLE_CHOICES",
     "normalize_role",
