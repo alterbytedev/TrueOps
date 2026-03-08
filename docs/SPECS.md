@@ -159,3 +159,43 @@ Need a protected Flask page demonstrating form submission to an external API (JS
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passes
 - Manual: Login, navigate to Example API Form, submit form, verify response displays
 
+---
+
+## SPEC-002: Change Management
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date:
+- Related files: `flask_app/routes/change_management.py`, `app_db/infra_change.py`, `app_db/models.py`, `templates/change_management/*.html`, `static/css/change_management.css`
+
+### Problem Statement
+Need a protected Flask feature for change management with two-stage approval (approval1 → approval2), full CRUD for privileged roles, and PDF attachment support.
+
+### Goals
+- User/Editor can propose new change requests
+- Two-stage approval: approval1 first, then approval2
+- Status flow: draft → approved_approval1 → ready
+- Form fields: Title, Background, Current state, Planned changes, Rollback plan, Execute at, Severity, PDF attachment
+- Full CRUD for admin, approval1, approval2
+- Other users can edit their own requests (only when draft) and view all
+- Admin can revert status (e.g. approved_approval1 → draft)
+- Attachments in uploads/change_management/ with admin housekeeping for orphans
+
+### Acceptance Criteria
+- [x] `/change-management` requires login; lists all change requests
+- [x] Create form includes all fields and CSRF token; supports PDF upload; full-width layout with columns
+- [x] View page shows detail and embedded PDF viewer; full-width with content + PDF sidebar
+- [x] Edit/Delete: owner only when draft; admin/approval1/approval2 always
+- [x] Approve1 (approval1/admin) when status is draft
+- [x] Approve2 (approval2/admin) when status is approved_approval1
+- [x] Admin can change status (revert to draft, etc.)
+- [x] Admin attachments housekeeping for orphan PDFs
+- [x] Nav link "Change Management" appears for authenticated users
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passes
+- Manual: Login, create change request, view, edit, approve flow, admin status change, housekeeping
+

@@ -9,7 +9,7 @@ from app_db.docs import (
 )
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
-from app_db.models import DocumentationPage, User
+from app_db.models import ChangeRequest, DocumentationPage, User
 from app_db.user_roles import (
     EDITOR_MENU_ROLES,
     ROLE_CHOICES,
@@ -18,6 +18,7 @@ from app_db.user_roles import (
 )
 
 __all__ = [
+    "ChangeRequest",
     "db",
     "User",
     "DocumentationPage",

@@ -25,6 +25,31 @@ class User(UserMixin, db.Model):
         self.role = normalized
 
 
+class ChangeRequest(db.Model):
+    __tablename__ = "change_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    background = db.Column(db.Text, nullable=True)
+    current_state = db.Column(db.Text, nullable=True)
+    planned_changes = db.Column(db.Text, nullable=True)
+    rollback_plan = db.Column(db.Text, nullable=True)
+    execute_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    severity = db.Column(db.String(20), nullable=False)
+    attachment_filename = db.Column(db.String(255), nullable=True)
+    status = db.Column(db.String(32), nullable=False)
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        server_default=db.func.now(),
+        onupdate=db.func.now(),
+        nullable=False,
+    )
+    approved_by_1 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    approved_by_2 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+
 class DocumentationPage(db.Model):
     __tablename__ = "documentation_pages"
 

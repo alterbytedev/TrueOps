@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}{{ cr.title }}{% endblock %}
+{% block body_class %}content-top change-mgmt-view-page{% endblock %}
+
+{% block content %}
+<div class="change-mgmt-view">
+    <header class="change-mgmt-view-toolbar">
+        <a href="{{ url_for('change_management.index') }}" class="change-mgmt-back-link">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+            Back to Change Requests
+        </a>
+        <div class="change-mgmt-toolbar-actions">
+            {% if can_edit %}
+            <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small">
+                <i data-lucide="pencil" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                Edit
+            </a>
+            </a>
+            {% endif %}
+       
+        </div>
+    </header>
+
+    <div class="change-mgmt-view-layout">
+        <div class="change-mgmt-view-main">
+            <div class="card change-mgmt-view-card">
+                <header class="change-mgmt-view-hero">
+                    <div class="change-mgmt-view-title-row">
+                        <h1>{{ cr.title }}</h1>
+                        <div class="change-mgmt-badges">
+                            <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
+                            <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ cr.status }}</span>
+                        </div>
+                    </div>
+                    <dl class="change-mgmt-view-meta">
+                        <div class="change-mgmt-meta-item">
+                            <dt>Created by</dt>
+                            <dd>{{ creator_name }}</dd>
+                        </div>
+                        <div class="change-mgmt-meta-item">
+                            <dt>Updated</dt>
+                            <dd>{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</dd>
+                        </div>
+                        {% if approver1_name %}
+                        <div class="change-mgmt-meta-item">
+                            <dt>Approved by 1</dt>
+                            <dd>{{ approver1_name }}</dd>
+                        </div>
+                        {% endif %}
+                        {% if approver2_name %}
+                        <div class="change-mgmt-meta-item">
+                            <dt>Approved by 2</dt>
+                            <dd>{{ approver2_name }}</dd>
+                        </div>
+                        {% endif %}
+                    </dl>
+                </header>
+
+                    {% if cr.background %}
+                    <section class="change-mgmt-view-section">
+                        <h2>Background</h2>
+                        <p class="change-mgmt-view-text">{{ cr.background }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if cr.current_state %}
+                    <section class="change-mgmt-view-section">
+                        <h2>Current state of system</h2>
+                        <p class="change-mgmt-view-text">{{ cr.current_state }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if cr.planned_changes %}
+                    <section class="change-mgmt-view-section">
+                        <h2>Planned config or changes</h2>
+                        <p class="change-mgmt-view-text">{{ cr.planned_changes }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if cr.rollback_plan %}
+                    <section class="change-mgmt-view-section">
+                        <h2>Rollback plan</h2>
+                        <p class="change-mgmt-view-text">{{ cr.rollback_plan }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if cr.execute_at %}
+                    <section class="change-mgmt-view-section">
+                        <h2>When to execute</h2>
+                        <p class="change-mgmt-view-text">{{ cr.execute_at.strftime('%b %d, %Y %H:%M') if cr.execute_at else '—' }}</p>
+                    </section>
+                    {% endif %}
+
+                    {% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
+                    <section class="change-mgmt-view-section">
+                        <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary">Approve (Step 1)</button>
+                        </form>
+                    </section>
+                    {% endif %}
+
+                    {% if can_edit and cr.status == 'approved_approval1' and current_user.role in ['approval2', 'admin'] %}
+                    <section class="change-mgmt-view-section">
+                        <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary">Approve (Step 2) — Ready to Execute</button>
+                        </form>
+                    </section>
+                    {% endif %}
+
+                    {% if is_admin %}
+                    <section class="change-mgmt-view-section change-mgmt-admin-status">
+                        <h2>Admin: Change Status</h2>
+                        <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-status-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select class="form-control form-select" name="status" required>
+                                {% for s in valid_statuses %}
+                                <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ s }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-secondary">Update Status</button>
+                        </form>
+                        <p class="form-hint">Revert to draft to allow requestor to edit again.</p>
+                    </section>
+                    {% endif %}
+                </div>
+            </div>
+            {% if cr.attachment_filename %}
+            <aside class="change-mgmt-view-sidebar">
+                <div class="card change-mgmt-pdf-card">
+                    <div class="change-mgmt-pdf-header">
+                        <h3>Attachment</h3>
+                        <a href="{{ attachment_url }}" target="_blank" rel="noopener" class="change-mgmt-pdf-link">
+                            <i data-lucide="maximize-2" aria-hidden="true"></i>
+                            Open in new tab
+                        </a>
+                    </div>
+                    <div class="change-mgmt-pdf-viewer">
+                        <iframe
+                            src="{{ attachment_url }}"
+                            title="PDF attachment"
+                            class="change-mgmt-pdf-iframe"
+                        ></iframe>
+                    </div>
+                </div>
+            </aside>
+            {% endif %}
+    </div>
+</div>
+
+{% endblock %}

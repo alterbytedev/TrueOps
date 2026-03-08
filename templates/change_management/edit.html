@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Change Request{% endblock %}
+{% block body_class %}content-top change-mgmt-edit-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="change-mgmt-form-wrapper">
+        <nav class="change-mgmt-form-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="change-mgmt-form-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Change Request #{{ cr.id }}
+            </a>
+            <span class="change-mgmt-form-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="change-mgmt-form-breadcrumb-current">Edit</span>
+        </nav>
+
+        <div class="change-mgmt-form-card">
+            <header class="change-mgmt-form-header">
+                <div class="change-mgmt-form-header-icon" aria-hidden="true">
+                    <i data-lucide="pencil"></i>
+                </div>
+                <div>
+                    <h1 class="change-mgmt-form-title">Edit Change Request</h1>
+                    <p class="change-mgmt-form-subtitle">Update change request #{{ cr.id }}. Modify the details below.</p>
+                </div>
+            </header>
+
+            <form action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="change-mgmt-form-grid">
+                    <div class="change-mgmt-form-main">
+                        <section class="change-mgmt-form-section">
+                            <h2 class="change-mgmt-form-section-title">
+                                <i data-lucide="file-text" aria-hidden="true"></i>
+                                Overview
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="title">Title</label>
+                                <input class="form-control" type="text" name="title" id="title" value="{{ cr.title }}" placeholder="e.g. Upgrade database to v14" maxlength="200" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="background">Background</label>
+                                <textarea class="form-control change-mgmt-textarea-auto" name="background" id="background" rows="3" placeholder="Context and motivation for this change">{{ cr.background or '' }}</textarea>
+                            </div>
+                        </section>
+
+                        <section class="change-mgmt-form-section">
+                            <h2 class="change-mgmt-form-section-title">
+                                <i data-lucide="git-compare" aria-hidden="true"></i>
+                                Change Details
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="current_state">Current state of system</label>
+                                <textarea class="form-control change-mgmt-textarea-auto" name="current_state" id="current_state" rows="3" placeholder="Describe the current configuration or state">{{ cr.current_state or '' }}</textarea>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="planned_changes">Planned config or changes</label>
+                                <textarea class="form-control change-mgmt-textarea-auto" name="planned_changes" id="planned_changes" rows="4" placeholder="What changes will be made">{{ cr.planned_changes or '' }}</textarea>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="rollback_plan">Rollback plan</label>
+                                <textarea class="form-control change-mgmt-textarea-auto" name="rollback_plan" id="rollback_plan" rows="3" placeholder="How to revert if something goes wrong">{{ cr.rollback_plan or '' }}</textarea>
+                            </div>
+                        </section>
+                    </div>
+                    <aside class="change-mgmt-form-sidebar">
+                        <div class="change-mgmt-sidebar-card">
+                            <h3 class="change-mgmt-sidebar-title">
+                                <i data-lucide="settings" aria-hidden="true"></i>
+                                Details
+                            </h3>
+                            <div class="form-group">
+                                <label class="form-label" for="execute_at">When to execute</label>
+                                <input class="form-control" type="datetime-local" name="execute_at" id="execute_at"
+                                    value="{{ cr.execute_at.strftime('%Y-%m-%dT%H:%M') if cr.execute_at else '' }}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="severity">Severity of risk</label>
+                                <select class="form-control form-select" name="severity" id="severity" required>
+                                    <option value="low" {% if cr.severity == 'low' %}selected{% endif %}>Low</option>
+                                    <option value="medium" {% if cr.severity == 'medium' %}selected{% endif %}>Medium</option>
+                                    <option value="high" {% if cr.severity == 'high' %}selected{% endif %}>High</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="attachment">Attachment (PDF)</label>
+                                {% if cr.attachment_filename %}
+                                <p class="form-hint">Current: <a href="{{ url_for('change_management.attachment', filename=cr.attachment_filename) }}" target="_blank">View PDF</a>. Upload to replace.</p>
+                                {% endif %}
+                                <div class="change-mgmt-file-input-wrap">
+                                    <input class="form-control change-mgmt-file-input" type="file" name="attachment" id="attachment" accept=".pdf,application/pdf">
+                                </div>
+                                <p class="form-hint">Optional. Leave empty to keep current.</p>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+                <footer class="change-mgmt-form-footer">
+                    <div class="change-mgmt-form-actions">
+                        <button type="submit" class="btn btn-primary change-mgmt-form-submit">
+                            <i data-lucide="save" aria-hidden="true"></i>
+                            Update Change Request
+                        </button>
+                        <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var MAX_H = 320;
+
+    function resizeTextarea(el) {
+        el.style.height = '0';
+        var h = Math.min(Math.max(el.scrollHeight, parseInt(el.dataset.minH, 10) || 88), MAX_H);
+        el.style.height = h + 'px';
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var textareas = document.querySelectorAll('.change-mgmt-textarea-auto');
+        textareas.forEach(function (ta) {
+            var minH = ta.offsetHeight;
+            ta.dataset.minH = minH;
+            ta.style.overflowY = 'hidden';
+            ta.style.resize = 'none';
+            ta.addEventListener('input', function () { resizeTextarea(ta); });
+            ta.addEventListener('focus', function () { resizeTextarea(ta); });
+            resizeTextarea(ta);
+        });
+    });
+})();
+</script>
+{% endblock %}

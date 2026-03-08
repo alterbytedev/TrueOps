@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "components/modal.html" import modal %}
+
+{% block title %}Change Management{% endblock %}
+{% block body_class %}content-top{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="admin-container">
+        <div class="admin-header">
+            <div>
+                <h1>Change Management</h1>
+                <p class="subtitle">Propose and track change requests with two-stage approval.</p>
+            </div>
+            <div class="actions">
+                {% if current_user.role == "admin" %}
+                <a href="{{ url_for('change_management.admin_attachments_housekeeping') }}" class="btn btn-secondary w-auto">
+                    <i data-lucide="folder-open" aria-hidden="true"></i>
+                    Attachments Housekeeping
+                </a>
+                {% endif %}
+                <a href="{{ url_for('change_management.create') }}" class="btn btn-primary w-auto">
+                    <i data-lucide="plus" aria-hidden="true"></i>
+                    Propose Change Request
+                </a>
+            </div>
+        </div>
+
+        <div class="crud-panel">
+            <div class="crud-table-wrapper">
+                <table class="crud-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Severity</th>
+                            <th>Status</th>
+                            <th>Created by</th>
+                            <th>Updated</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>{{ item.id }}</td>
+                            <td>
+                                <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
+                            </td>
+                            <td>
+                                <span class="change-mgmt-severity change-mgmt-severity-{{ item.severity }}">{{ item.severity }}</span>
+                            </td>
+                            <td>
+                                <span class="change-mgmt-status change-mgmt-status-{{ item.status }}">{{ item.status }}</span>
+                            </td>
+                            <td>{{ creators.get(item.created_by, 'Unknown') }}</td>
+                            <td>{{ item.updated_at.strftime('%b %d, %Y') if item.updated_at else '—' }}</td>
+                            <td>
+                                <div class="actions">
+                                    <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="action-btn">View</a>
+                                    {% if can_edit_fn(item, current_user) %}
+                                    <a href="{{ url_for('change_management.edit', request_id=item.id) }}" class="action-btn">Edit</a>
+                                    <button type="button" class="action-btn btn-delete delete-item-btn"
+                                        data-id="{{ item.id }}"
+                                        data-title="{{ item.title }}">Delete</button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-muted">No change requests yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+{% call modal('deleteModal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-danger-icon">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+        </div>
+        <h2>Are you sure?</h2>
+        <p class="app-modal-body-muted">
+            You are about to delete change request <strong id="delete_item_label" class="text-primary">—</strong>. This action cannot be undone.
+        </p>
+        <div class="app-modal-actions">
+            <form id="confirm_delete_form" method="POST" action="#" style="flex: 1;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button id="confirm_delete_btn" type="submit" class="btn btn-danger w-100">Delete</button>
+            </form>
+            <button type="button" class="btn btn-secondary" onclick="AppModal.close('deleteModal')">Cancel</button>
+        </div>
+    </div>
+{% endcall %}
+
+<script>
+    (function () {
+        var deleteUrlPrefix = "{{ url_for('change_management.delete', request_id=0) }}".replace(/\/0\s*$/, '/');
+        document.querySelectorAll('.delete-item-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-id');
+                var title = btn.getAttribute('data-title') || 'this change request';
+                document.getElementById('delete_item_label').textContent = title;
+                document.getElementById('confirm_delete_form').action = deleteUrlPrefix + id;
+                AppModal.open('deleteModal');
+            });
+        });
+    })();
+</script>
+{% endblock %}

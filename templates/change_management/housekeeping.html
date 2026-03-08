@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Attachments Housekeeping — Change Management{% endblock %}
+{% block body_class %}content-top{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="admin-container">
+        <div class="admin-header">
+            <div>
+                <h1>Attachments Housekeeping</h1>
+                <p class="subtitle">Clean up orphaned PDF files in uploads/change_management/ (admin only).</p>
+            </div>
+            <a href="{{ url_for('change_management.index') }}" class="btn btn-secondary w-auto">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Change Management
+            </a>
+        </div>
+
+        <div class="crud-panel">
+            <p>Referenced files: {{ orphan_info.referenced|length }}. Orphaned: {{ orphan_info.orphaned|length }}.</p>
+            {% if orphan_info.orphaned %}
+            <ul class="change-mgmt-orphan-list">
+                {% for f in orphan_info.orphaned %}
+                <li><code>{{ f }}</code></li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('change_management.admin_attachments_housekeeping') }}" class="form-compact" style="margin-top: 1rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label class="form-label" for="mode">Mode</label>
+                    <select class="form-control form-select" name="mode" id="mode">
+                        <option value="dry-run">Dry run (no changes)</option>
+                        <option value="apply">Apply (move to trash or delete)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">
+                        <input type="checkbox" name="delete_permanently" value="1">
+                        Delete permanently (skip trash)
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="min_age_minutes">Min age (minutes) — skip recent files</label>
+                    <input class="form-control" type="number" name="min_age_minutes" id="min_age_minutes" value="0" min="0">
+                </div>
+                <button type="submit" class="btn btn-primary">Run Housekeeping</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

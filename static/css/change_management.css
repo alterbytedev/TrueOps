@@ -1,0 +1,635 @@
+/* Change Management — feature-specific styles */
+
+.change-mgmt-title-link {
+    color: var(--foreground);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.change-mgmt-title-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.change-mgmt-severity,
+.change-mgmt-status {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: capitalize;
+}
+
+.change-mgmt-severity-low {
+    background: rgba(34, 197, 94, 0.15);
+    color: #15803d;
+}
+
+.change-mgmt-severity-medium {
+    background: rgba(234, 179, 8, 0.15);
+    color: #a16207;
+}
+
+.change-mgmt-severity-high {
+    background: rgba(220, 38, 38, 0.15);
+    color: var(--destructive);
+}
+
+.change-mgmt-status-draft {
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-status-approved_approval1 {
+    background: rgba(59, 130, 246, 0.15);
+    color: #1d4ed8;
+}
+
+.change-mgmt-status-ready {
+    background: rgba(34, 197, 94, 0.15);
+    color: #15803d;
+}
+
+/* Form layout — full width with columns */
+.change-mgmt-form-wrapper {
+    width: 100%;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: 0 var(--content-padding) 2rem;
+}
+
+.change-mgmt-form-card {
+    width: 100%;
+    max-width: var(--content-max);
+}
+
+.change-mgmt-form-grid {
+    display: grid;
+    grid-template-columns: 1fr minmax(280px, 360px);
+    gap: 2rem;
+    align-items: start;
+}
+
+.change-mgmt-form-main {
+    min-width: 0;
+}
+
+.change-mgmt-form-sidebar {
+    position: sticky;
+    top: 1rem;
+}
+
+.change-mgmt-sidebar-card {
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+}
+
+.change-mgmt-sidebar-card h3 {
+    margin: 0 0 1rem 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-form-actions {
+    margin-top: 1.5rem;
+}
+
+/* ===== Create & Edit page — professional styling ===== */
+.change-mgmt-create-page .change-mgmt-form-wrapper,
+.change-mgmt-edit-page .change-mgmt-form-wrapper {
+    padding-top: 0.5rem;
+}
+
+.change-mgmt-form-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    flex-wrap: wrap;
+}
+
+.change-mgmt-form-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.35rem 0;
+    border-radius: var(--radius);
+    transition: color var(--transition), background var(--transition);
+}
+
+.change-mgmt-form-back:hover {
+    color: var(--foreground);
+}
+
+.change-mgmt-form-back .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.8;
+}
+
+.change-mgmt-form-breadcrumb-sep {
+    color: var(--border);
+    font-weight: 300;
+}
+
+.change-mgmt-form-breadcrumb-current {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.change-mgmt-create-page .change-mgmt-form-card,
+.change-mgmt-edit-page .change-mgmt-form-card {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 0;
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+}
+
+.change-mgmt-form-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.75rem 2rem;
+    background: linear-gradient(135deg, var(--background) 0%, var(--muted) 100%);
+    border-bottom: 1px solid var(--border);
+}
+
+.change-mgmt-form-header-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--foreground);
+    color: var(--background);
+    border-radius: var(--radius-lg);
+}
+
+.change-mgmt-form-header-icon .lucide {
+    width: 24px;
+    height: 24px;
+}
+
+.change-mgmt-form-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+    margin: 0 0 0.25rem 0;
+}
+
+.change-mgmt-form-subtitle {
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.change-mgmt-create-page .change-mgmt-form,
+.change-mgmt-edit-page .change-mgmt-form {
+    padding: 2rem;
+}
+
+.change-mgmt-form-section {
+    margin-bottom: 2rem;
+}
+
+.change-mgmt-form-section:last-of-type {
+    margin-bottom: 0;
+}
+
+.change-mgmt-form-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin: 0 0 1.25rem 0;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.change-mgmt-form-section-title .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.7;
+}
+
+.change-mgmt-create-page .change-mgmt-form-section .form-group,
+.change-mgmt-edit-page .change-mgmt-form-section .form-group {
+    margin-bottom: 1.25rem;
+}
+
+.change-mgmt-create-page .change-mgmt-form-section .form-group:last-child,
+.change-mgmt-edit-page .change-mgmt-form-section .form-group:last-child {
+    margin-bottom: 0;
+}
+
+.change-mgmt-create-page .change-mgmt-form-section .form-label,
+.change-mgmt-edit-page .change-mgmt-form-section .form-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--foreground);
+    margin-bottom: 0.4rem;
+}
+
+.change-mgmt-create-page .change-mgmt-form-section .form-control,
+.change-mgmt-edit-page .change-mgmt-form-section .form-control {
+    border-radius: var(--radius);
+    border-color: var(--border);
+    font-size: 0.9375rem;
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.change-mgmt-create-page .change-mgmt-form-section textarea.form-control,
+.change-mgmt-edit-page .change-mgmt-form-section textarea.form-control {
+    min-height: 5.5rem;
+    resize: vertical;
+}
+
+.change-mgmt-textarea-auto {
+    resize: none !important;
+    max-height: 320px;
+    overflow-y: auto !important;
+}
+
+.change-mgmt-create-page .change-mgmt-sidebar-card,
+.change-mgmt-edit-page .change-mgmt-sidebar-card {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.change-mgmt-sidebar-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1.25rem 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-sidebar-title .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.7;
+}
+
+.change-mgmt-create-page .change-mgmt-sidebar-card .form-group,
+.change-mgmt-edit-page .change-mgmt-sidebar-card .form-group {
+    margin-bottom: 1.25rem;
+}
+
+.change-mgmt-create-page .change-mgmt-sidebar-card .form-group:last-child,
+.change-mgmt-edit-page .change-mgmt-sidebar-card .form-group:last-child {
+    margin-bottom: 0;
+}
+
+.change-mgmt-file-input-wrap {
+    position: relative;
+}
+
+.change-mgmt-file-input {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.change-mgmt-file-input::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--foreground);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.change-mgmt-file-input::file-selector-button:hover {
+    background: var(--border);
+}
+
+.change-mgmt-form-footer {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+}
+
+.change-mgmt-form-actions {
+    margin-top: 1.5rem;
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.change-mgmt-form-footer .change-mgmt-form-actions {
+    margin-top: 0;
+}
+
+.change-mgmt-form-actions .btn {
+    margin-top: 0;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.change-mgmt-form-submit {
+    font-weight: 600;
+}
+
+.change-mgmt-form-submit .lucide {
+    width: 1rem;
+    height: 1rem;
+}
+
+@media (max-width: 960px) {
+    .change-mgmt-create-page .change-mgmt-form-header,
+    .change-mgmt-edit-page .change-mgmt-form-header {
+        padding: 1.5rem 1.25rem;
+    }
+
+    .change-mgmt-create-page .change-mgmt-form,
+    .change-mgmt-edit-page .change-mgmt-form {
+        padding: 1.5rem 1.25rem;
+    }
+
+    .change-mgmt-form-actions {
+        flex-direction: column;
+    }
+
+    .change-mgmt-form-actions .btn {
+        width: 100%;
+    }
+}
+
+/* View layout — full width with content + PDF sidebar */
+body.change-mgmt-view-page .container {
+    max-width: 100%;
+    width: 100%;
+    padding-left: var(--content-padding);
+    padding-right: var(--content-padding);
+}
+
+body.change-mgmt-view-page .container > * {
+    width: 100%;
+    max-width: 100%;
+}
+
+.change-mgmt-view {
+    width: 100%;
+    max-width: 100%;
+    padding: 0 0 2rem;
+}
+
+.change-mgmt-view-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.change-mgmt-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--foreground);
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.change-mgmt-back-link:hover {
+    color: var(--accent-hover);
+}
+
+.change-mgmt-toolbar-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.change-mgmt-view-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) 1fr;
+    gap: 1.5rem;
+    align-items: stretch;
+}
+
+.change-mgmt-view-main {
+    min-width: 0;
+}
+
+.change-mgmt-view-card {
+    width: 100%;
+}
+
+.change-mgmt-view-hero {
+    margin-bottom: 1.5rem;
+}
+
+.change-mgmt-view-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.change-mgmt-view-title-row h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.change-mgmt-badges {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.change-mgmt-view-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.5rem 1.5rem;
+    margin: 0;
+    font-size: 0.8125rem;
+}
+
+.change-mgmt-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.change-mgmt-meta-item dt {
+    color: var(--muted-foreground);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.change-mgmt-meta-item dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+.change-mgmt-view-section {
+    margin-bottom: 1.25rem;
+}
+
+.change-mgmt-view-section:last-child {
+    margin-bottom: 0;
+}
+
+.change-mgmt-view-section h2 {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin: 0 0 0.4rem 0;
+}
+
+.change-mgmt-view-text {
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: 1.55;
+    font-size: 0.9375rem;
+}
+
+.change-mgmt-admin-status {
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+}
+
+.change-mgmt-status-form {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.change-mgmt-status-form select {
+    width: auto;
+    min-width: 160px;
+}
+
+.change-mgmt-view-sidebar {
+    position: sticky;
+    top: 1rem;
+    min-width: 0;
+}
+
+.change-mgmt-pdf-card {
+    padding: 1.25rem;
+    max-width: none;
+    width: 100%;
+}
+
+.change-mgmt-pdf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.change-mgmt-pdf-card h3 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-pdf-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+}
+
+.change-mgmt-pdf-link:hover {
+    color: var(--foreground);
+}
+
+.change-mgmt-pdf-viewer {
+    margin-top: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    width: 100%;
+    height: min(calc(100vh - 220px), 800px);
+    min-height: 480px;
+    background: var(--muted);
+}
+
+.change-mgmt-pdf-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+}
+
+.change-mgmt-orphan-list {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+}
+
+@media (max-width: 960px) {
+    .change-mgmt-form-grid,
+    .change-mgmt-view-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .change-mgmt-form-sidebar,
+    .change-mgmt-view-sidebar {
+        position: static;
+    }
+
+    .change-mgmt-pdf-iframe {
+        height: 480px;
+        min-height: 360px;
+    }
+}
+
+@media (min-width: 1200px) {
+    .change-mgmt-view-layout {
+        grid-template-columns: minmax(320px, 400px) 1fr;
+        gap: 2rem;
+    }
+}

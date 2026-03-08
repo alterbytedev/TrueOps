@@ -109,6 +109,7 @@ Read these in order when starting a task:
 - `example_api_form`
 - `docs`
 - `iframe_app_streamlit`
+- `change_management`
 - `markdown_viewer`
 
 ### Route groups (high-level)
@@ -145,6 +146,17 @@ Read these in order when starting a task:
   - `/docs/admin/delete/<doc_id>` (POST)
 - `iframe_app_streamlit`
   - `/iframe-app-streamlit` (protected; embeds Streamlit in iframe)
+- `change_management`
+  - `/change-management` (protected; list change requests)
+  - `/change-management/create` (GET/POST)
+  - `/change-management/<id>` (view detail)
+  - `/change-management/edit/<id>` (GET/POST)
+  - `/change-management/delete/<id>` (POST)
+  - `/change-management/approve1/<id>` (POST)
+  - `/change-management/approve2/<id>` (POST)
+  - `/change-management/set-status/<id>` (POST; admin only)
+  - `/change-management/attachments/<filename>` (serve PDF)
+  - `/change-management/admin/attachments-housekeeping` (GET/POST; admin only)
 - `markdown_viewer`
   - `/markdown/<path:filepath>` (protected; renders .md files from repo)
 

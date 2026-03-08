@@ -1,0 +1,357 @@
+import base64
+import hashlib
+import hmac
+import os
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
+
+from app_db import User
+from app_db.infra_change import (
+    VALID_STATUSES,
+    approve1 as db_approve1,
+    approve2 as db_approve2,
+    cleanup_orphaned_files,
+    create_change_request,
+    delete_change_request,
+    find_orphaned_files,
+    get_change_request_by_id,
+    get_change_management_attachments_dir,
+    list_change_requests,
+    set_change_request_status,
+    update_change_request,
+)
+from flask_app.routes.permissions import admin_required, role_required
+
+bp = Blueprint("change_management", __name__)
+
+ALLOWED_PDF_EXTENSIONS = {".pdf"}
+MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+SEVERITY_CHOICES = ("low", "medium", "high")
+FULL_CRUD_ROLES = ("admin", "approval1", "approval2")
+
+
+def _can_edit(cr, user) -> bool:
+    """Admin/approval1/approval2 can always edit. Owner can edit only when status is draft."""
+    if not user or not user.is_authenticated:
+        return False
+    role = getattr(user, "role", "viewer")
+    if role in FULL_CRUD_ROLES:
+        return True
+    return cr.created_by == user.id and cr.status == "draft"
+
+
+def _parse_execute_at(raw: str | None):
+    if not raw or not raw.strip():
+        return None
+    try:
+        return datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
+def _handle_pdf_upload():
+    """Process uploaded PDF. Returns stored filename or None."""
+    f = request.files.get("attachment")
+    if not f or not f.filename:
+        return None
+    ext = Path(secure_filename(f.filename)).suffix.lower()
+    if ext not in ALLOWED_PDF_EXTENSIONS:
+        return None
+    if request.content_length and request.content_length > MAX_PDF_UPLOAD_BYTES:
+        return None
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    dest = get_change_management_attachments_dir() / stored_name
+    f.save(dest)
+    return stored_name
+
+
+@bp.route("/change-management")
+@login_required
+def index():
+    items = list_change_requests()
+    creator_ids = {cr.created_by for cr in items}
+    creators = {u.id: u.username for u in User.query.filter(User.id.in_(creator_ids)).all()}
+    return render_template(
+        "change_management/index.html",
+        items=items,
+        creators=creators,
+        current_user=current_user,
+        can_edit_fn=_can_edit,
+    )
+
+
+@bp.route("/change-management/create", methods=["GET", "POST"])
+@login_required
+def create():
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        if not title:
+            flash("Title is required.")
+            return redirect(url_for("change_management.create"))
+
+        severity = (request.form.get("severity") or "medium").strip().lower()
+        if severity not in SEVERITY_CHOICES:
+            severity = "medium"
+
+        attachment_filename = _handle_pdf_upload()
+
+        create_change_request(
+            title=title,
+            background=(request.form.get("background") or "").strip() or None,
+            current_state=(request.form.get("current_state") or "").strip() or None,
+            planned_changes=(request.form.get("planned_changes") or "").strip() or None,
+            rollback_plan=(request.form.get("rollback_plan") or "").strip() or None,
+            execute_at=_parse_execute_at(request.form.get("execute_at")),
+            severity=severity,
+            attachment_filename=attachment_filename,
+            created_by=current_user.id,
+        )
+        flash("Change request created.")
+        return redirect(url_for("change_management.index"))
+
+    return render_template("change_management/create.html")
+
+
+@bp.route("/change-management/<int:request_id>")
+@login_required
+def view(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        abort(404)
+    creator = User.query.get(cr.created_by)
+    approver1 = User.query.get(cr.approved_by_1) if cr.approved_by_1 else None
+    approver2 = User.query.get(cr.approved_by_2) if cr.approved_by_2 else None
+    attachment_url = None
+    if cr.attachment_filename:
+        token = _generate_attachment_token(cr.attachment_filename)
+        attachment_url = url_for(
+            "change_management.attachment",
+            filename=cr.attachment_filename,
+            token=token,
+        )
+    return render_template(
+        "change_management/view.html",
+        cr=cr,
+        creator_name=creator.username if creator else "Unknown",
+        approver1_name=approver1.username if approver1 else None,
+        approver2_name=approver2.username if approver2 else None,
+        can_edit=_can_edit(cr, current_user),
+        is_admin=current_user.role == "admin",
+        valid_statuses=VALID_STATUSES,
+        attachment_url=attachment_url,
+    )
+
+
+@bp.route("/change-management/edit/<int:request_id>", methods=["GET", "POST"])
+@login_required
+def edit(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        abort(404)
+    if not _can_edit(cr, current_user):
+        flash("Access denied. Once approved, only approvers or admin can edit.")
+        return redirect(url_for("change_management.index"))
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        if not title:
+            flash("Title is required.")
+            return redirect(url_for("change_management.edit", request_id=request_id))
+
+        severity = (request.form.get("severity") or "medium").strip().lower()
+        if severity not in SEVERITY_CHOICES:
+            severity = "medium"
+
+        attachment_filename = _handle_pdf_upload()
+        if attachment_filename is None and cr.attachment_filename:
+            attachment_filename = cr.attachment_filename
+
+        update_change_request(
+            request_id,
+            title=title,
+            background=(request.form.get("background") or "").strip() or None,
+            current_state=(request.form.get("current_state") or "").strip() or None,
+            planned_changes=(request.form.get("planned_changes") or "").strip() or None,
+            rollback_plan=(request.form.get("rollback_plan") or "").strip() or None,
+            execute_at=_parse_execute_at(request.form.get("execute_at")),
+            severity=severity,
+            attachment_filename=attachment_filename,
+        )
+        flash("Change request updated.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+
+    return render_template("change_management/edit.html", cr=cr)
+
+
+@bp.route("/change-management/delete/<int:request_id>", methods=["POST"])
+@login_required
+def delete(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        flash("Change request not found.")
+        return redirect(url_for("change_management.index"))
+    if not _can_edit(cr, current_user):
+        flash("Access denied.")
+        return redirect(url_for("change_management.index"))
+    delete_change_request(request_id)
+    flash("Change request deleted.")
+    return redirect(url_for("change_management.index"))
+
+
+@bp.route("/change-management/approve1/<int:request_id>", methods=["POST"])
+@login_required
+@role_required("approval1", "admin", message="Access denied: approval1 or admin required.")
+def approve1(request_id: int):
+    cr = db_approve1(request_id, current_user.id)
+    if not cr:
+        flash("Cannot approve: invalid request or wrong status.")
+    else:
+        flash("First approval recorded.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/approve2/<int:request_id>", methods=["POST"])
+@login_required
+@role_required("approval2", "admin", message="Access denied: approval2 or admin required.")
+def approve2(request_id: int):
+    cr = db_approve2(request_id, current_user.id)
+    if not cr:
+        flash("Cannot approve: invalid request or wrong status.")
+    else:
+        flash("Second approval recorded. Change request is ready to execute.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/set-status/<int:request_id>", methods=["POST"])
+@login_required
+@admin_required()
+def set_status(request_id: int):
+    new_status = (request.form.get("status") or "").strip().lower()
+    cr = set_change_request_status(request_id, new_status)
+    if not cr:
+        flash("Cannot change status: invalid request or status.")
+    else:
+        flash(f"Status changed to {new_status}.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+def _get_attachment_dir_and_path(filename: str):
+    """Return (dir_path, exists) for the given filename. Checks new path first, then legacy."""
+    safe_name = os.path.basename(filename)
+    if not safe_name:
+        return None, False
+    new_dir = get_change_management_attachments_dir()
+    new_path = new_dir / safe_name
+    if new_path.exists():
+        return new_dir, True
+    legacy_dir = Path(__file__).resolve().parent.parent.parent / "uploads" / "attachments" / "infra_change"
+    if legacy_dir.exists() and (legacy_dir / safe_name).exists():
+        return legacy_dir, True
+    return None, False
+
+
+def _generate_attachment_token(filename: str, expires_in_sec: int = 600) -> str:
+    """Generate a signed token for embedding PDF in iframe (no cookies needed)."""
+    expires = int(time.time()) + expires_in_sec
+    payload = f"{filename}:{expires}"
+    secret = current_app.config.get("SECRET_KEY", "").encode("utf-8")
+    sig = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    raw = f"{expires}:{sig}"
+    return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _verify_attachment_token(filename: str, token: str) -> bool:
+    """Verify token for the given filename. Returns True if valid."""
+    if not token:
+        return False
+    try:
+        padded = token + "=" * (4 - len(token) % 4)
+        raw = base64.urlsafe_b64decode(padded).decode("utf-8")
+        expires_str, sig = raw.split(":", 1)
+        expires = int(expires_str)
+        if expires < int(time.time()):
+            return False
+        payload = f"{filename}:{expires}"
+        secret = current_app.config.get("SECRET_KEY", "").encode("utf-8")
+        expected = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, sig)
+    except (ValueError, TypeError):
+        return False
+
+
+def _serve_attachment(filename: str):
+    dir_path, exists = _get_attachment_dir_and_path(filename)
+    if not exists or not dir_path:
+        abort(404)
+    safe_name = os.path.basename(filename)
+    response = send_from_directory(
+        dir_path,
+        safe_name,
+        mimetype="application/pdf",
+        as_attachment=False,
+    )
+    response.headers["Content-Disposition"] = "inline"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@bp.route("/change-management/attachments/<path:filename>")
+def attachment(filename: str):
+    """Serve PDF. Use ?token=xxx for iframe (no cookies). Otherwise requires login."""
+    token = request.args.get("token")
+    if token and _verify_attachment_token(filename, token):
+        return _serve_attachment(filename)
+    if not current_user.is_authenticated:
+        return redirect(url_for("auth.login", next=request.url))
+    return _serve_attachment(filename)
+
+
+@bp.route("/change-management/admin/attachments-housekeeping", methods=["GET", "POST"])
+@login_required
+@admin_required()
+def admin_attachments_housekeeping():
+    if request.method == "POST":
+        mode = (request.form.get("mode") or "dry-run").strip().lower()
+        apply_changes = mode == "apply"
+        delete_permanently = (request.form.get("delete_permanently") or "").strip() == "1"
+        min_age_minutes_raw = (request.form.get("min_age_minutes") or "0").strip()
+        try:
+            min_age_minutes = max(0, int(min_age_minutes_raw))
+        except ValueError:
+            min_age_minutes = 0
+
+        result = cleanup_orphaned_files(
+            apply_changes=apply_changes,
+            delete_permanently=delete_permanently,
+            min_age_minutes=min_age_minutes,
+        )
+
+        if apply_changes:
+            if delete_permanently:
+                flash(
+                    f"Housekeeping done. Deleted {len(result['deleted'])} orphan files. "
+                    f"Skipped recent: {len(result['skipped_recent'])}."
+                )
+            else:
+                flash(
+                    f"Housekeeping done. Moved {len(result['moved'])} orphan files to trash. "
+                    f"Skipped recent: {len(result['skipped_recent'])}."
+                )
+        else:
+            flash(
+                f"Dry-run: found {result['orphaned_count']} orphan files. "
+                f"Skipped recent: {len(result['skipped_recent'])}."
+            )
+        return redirect(url_for("change_management.admin_attachments_housekeeping"))
+
+    orphan_info = find_orphaned_files()
+    return render_template(
+        "change_management/housekeeping.html",
+        orphan_info=orphan_info,
+    )
