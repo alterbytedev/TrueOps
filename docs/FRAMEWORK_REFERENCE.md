@@ -2,7 +2,7 @@
 
 This document merges **Architecture Diagrams**, **Design System**, and **Framework Guide** into a single reference for the Flask auth gateway + Streamlit dashboard starter kit.
 
-**New to this project?** When adding a **new Flask page**, follow [Section 19 (User Guide)](#19-adding-a-new-protected-flask-page) and do all four steps. When adding a **new Streamlit page**, follow [Section 23 (User Guide)](#23-adding-a-new-streamlit-dashboard-page). To **remove all demo features** for a minimal framework, see **[CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md)**.
+**New to this project?** When adding a **new Flask page**, follow [Section 19 (User Guide)](#19-adding-a-new-protected-flask-page) and do all four steps. When adding a **new Streamlit page**, follow [Section 23 (User Guide)](#23-adding-a-new-streamlit-dashboard-page). When adding a **new feature**, add tests per **[TESTING.md](TESTING.md)**. To **remove all demo features** for a minimal framework, see **[CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md)**.
 
 ---
 

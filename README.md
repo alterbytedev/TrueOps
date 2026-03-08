@@ -214,6 +214,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | `python3 scripts/kill_ports.py` | Free Flask/Streamlit ports (Linux/macOS) |
 | `python3 scripts/docs_attachments_housekeeping.py --include-legacy` | Docs attachments dry-run |
 | `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` | Syntax check |
+| `pip install -r requirements-dev.txt && pytest` | Run tests (see [docs/TESTING.md](docs/TESTING.md)) |
 
 ---
 
@@ -226,6 +227,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** | **Production only:** server setup, systemd, Nginx, env file, troubleshooting. |
 | **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)** | Architecture diagrams, design system (HTML/CSS), and user guide: auth, roles, protecting pages, adding Flask/Streamlit pages, CSRF, nav by role, CRUD pattern, DB patterns, CSS reference. |
 | **[docs/AGENTS.md](docs/AGENTS.md)** | Repo map, route/blueprint inventory, playbooks (add route, CRUD, Streamlit page), security rules, for contributors and automation. |
+| **[docs/TESTING.md](docs/TESTING.md)** | How to run tests and add tests for new features. |
 | **[docs/SPECS.md](docs/SPECS.md)** | Spec-driven workflow for non-trivial changes; template and status. |
 
 ---
@@ -245,4 +247,4 @@ Production issues: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-troubleshooting)*
 
 - Docs workflow: approval lifecycle and audit history by role.
 - Production hardening: search/filter, pagination, notifications, optional object storage.
-- Tests for docs role permissions and attachment housekeeping.
+- Tests for docs role permissions and attachment housekeeping (see [docs/TESTING.md](docs/TESTING.md) for current test coverage).

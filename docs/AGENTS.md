@@ -191,6 +191,9 @@ Also:
   - `python3 scripts/docs_attachments_housekeeping.py --include-legacy`
 - Docs attachments housekeeping apply (move orphans to trash):
   - `python3 scripts/docs_attachments_housekeeping.py --apply --include-legacy`
+- Run tests:
+  - `pip install -r requirements-dev.txt && pytest`
+  - See [TESTING.md](TESTING.md) for how to add tests for new features.
 
 ---
 
@@ -198,6 +201,7 @@ Also:
 
 ### Add a protected Flask route
 1. Add endpoint in `flask_app/routes/<feature>.py`.
+   - When adding a new feature, add tests per [TESTING.md](TESTING.md).
 2. Use `@login_required` for protected access.
 3. Add template in `templates/<feature>/...` or reuse existing pages.
 4. Use explicit `url_for("<blueprint>.<endpoint>")` in redirects/templates.
