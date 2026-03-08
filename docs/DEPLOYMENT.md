@@ -103,11 +103,24 @@ RestartSec=5
 KillMode=control-group
 TimeoutStopSec=30
 
+# Log to file
+StandardOutput=append:/var/log/streamgatekeeper/application.log
+StandardError=append:/var/log/streamgatekeeper/application.log
+
 [Install]
 WantedBy=multi-user.target
 ```
 
 Adjust `User`/`Group`, `WorkingDirectory`, and `ExecStart` if your paths differ. Ensure `User` has read access to the app directory and (if used) read access to the env file.
+
+Create the log directory and file (before first start):
+
+```bash
+sudo mkdir -p /var/log/streamgatekeeper
+sudo touch /var/log/streamgatekeeper/application.log
+sudo chown -R www-data:www-data /var/log/streamgatekeeper
+sudo chmod 640 /var/log/streamgatekeeper/application.log
+```
 
 Enable and start:
 
@@ -117,6 +130,30 @@ sudo systemctl enable streamgatekeeper
 sudo systemctl start streamgatekeeper
 sudo systemctl status streamgatekeeper
 ```
+
+### 2.4.1 Optional: logrotate
+
+To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`:
+
+```conf
+/var/log/streamgatekeeper/application.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
+```
+
+- **daily** — rotate every day
+- **rotate 14** — keep 14 days of logs
+- **compress** — gzip rotated files
+- **delaycompress** — compress on next rotation (keeps current rotated file readable)
+- **copytruncate** — copy then truncate in place (no service restart needed)
+- **missingok** — do not error if log file is missing
+- **notifempty** — skip rotation if log is empty
 
 ### 2.5 Nginx configuration (HTTPS)
 
@@ -246,7 +283,7 @@ Flask or Streamlit is not listening. Check:
 
 - `systemctl status streamgatekeeper`
 - Ports 5001 and 8501: `ss -tlnp | grep -E '5001|8501'` (Linux)
-- Logs: `journalctl -u streamgatekeeper -f`
+- Logs: `journalctl -u streamgatekeeper -f` (systemd journal) or `tail -f /var/log/streamgatekeeper/application.log` (file log)
 
 ### After code or env changes
 
