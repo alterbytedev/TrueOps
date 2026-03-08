@@ -32,3 +32,4 @@ node_modules/
 # Secrets
 .env
 secret_key.txt
+.coverage

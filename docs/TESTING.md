@@ -18,10 +18,12 @@ A test is code that runs your application code and checks that it behaves correc
 
 **Two main types:**
 
-| Type | What it tests | Example |
-|------|----------------|---------|
-| **Unit test** | One function or module in isolation | `normalize_role("admin")` returns `"admin"` |
+
+| Type                 | What it tests                                                           | Example                                                  |
+| -------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------- |
+| **Unit test**        | One function or module in isolation                                     | `normalize_role("admin")` returns `"admin"`              |
 | **Integration test** | Multiple parts working together (e.g. HTTP request → route → decorator) | GET `/admin` as admin returns 200, as viewer returns 302 |
+
 
 ---
 
@@ -45,9 +47,9 @@ tests/
 1. **pytest** discovers all `test_*.py` files.
 2. **conftest.py** runs first (session fixture sets `DATABASE_URL`).
 3. For each test:
-   - pytest injects any needed **fixtures** (e.g. `client`, `logged_in_admin_client`).
-   - The test runs.
-   - Assertions pass or fail.
+  - pytest injects any needed **fixtures** (e.g. `client`, `logged_in_admin_client`).
+  - The test runs.
+  - Assertions pass or fail.
 
 **Flow diagram:**
 
@@ -75,12 +77,14 @@ Assert (e.g. assert response.status_code == 200)
 
 **Test stack:**
 
-| Tool | Purpose |
-|------|---------|
-| **pytest** | Test runner (discovers and runs tests) |
-| **pytest-flask** | Flask app and client fixtures |
-| **pytest-cov** | Coverage reporting |
-| **responses** | Mock HTTP requests (no real API calls) |
+
+| Tool             | Purpose                                |
+| ---------------- | -------------------------------------- |
+| **pytest**       | Test runner (discovers and runs tests) |
+| **pytest-flask** | Flask app and client fixtures          |
+| **pytest-cov**   | Coverage reporting                     |
+| **responses**    | Mock HTTP requests (no real API calls) |
+
 
 **Coverage:** Tests focus on core auth/config/permissions. Demo features (docs, example CRUD/API form) are not covered. Coverage is scoped to core modules and runs automatically via `pytest.ini`.
 
@@ -133,11 +137,13 @@ def app():
 
 ### 3.3 Client fixtures
 
-| Fixture | Purpose |
-|---------|---------|
-| `client` | Plain HTTP client. No user logged in. |
-| `logged_in_admin_client` | Client with admin user in session (`_user_id=1`). |
+
+| Fixture                   | Purpose                                            |
+| ------------------------- | -------------------------------------------------- |
+| `client`                  | Plain HTTP client. No user logged in.              |
+| `logged_in_admin_client`  | Client with admin user in session (`_user_id=1`).  |
 | `logged_in_viewer_client` | Client with viewer user in session (`_user_id=2`). |
+
 
 **How `logged_in_admin_client` works:**
 
@@ -263,12 +269,14 @@ def test_post_to_jsonplaceholder_success():
 
 ## 6. Test Placement Rules
 
-| Code location | Test file | Notes |
-|---------------|-----------|-------|
-| `app_db/*.py` (pure helpers) | `tests/unit/test_<module>.py` | No DB; mock if needed |
-| `lib/*.py` | `tests/unit/test_<module>.py` | Mock HTTP with `responses` |
-| Flask routes / blueprints | `tests/integration/test_<blueprint>.py` | Use `client` fixture |
-| `@role_required` usage | `tests/integration/test_permissions.py` | Extend existing file |
+
+| Code location                | Test file                               | Notes                      |
+| ---------------------------- | --------------------------------------- | -------------------------- |
+| `app_db/*.py` (pure helpers) | `tests/unit/test_<module>.py`           | No DB; mock if needed      |
+| `lib/*.py`                   | `tests/unit/test_<module>.py`           | Mock HTTP with `responses` |
+| Flask routes / blueprints    | `tests/integration/test_<blueprint>.py` | Use `client` fixture       |
+| `@role_required` usage       | `tests/integration/test_permissions.py` | Extend existing file       |
+
 
 ---
 
@@ -335,13 +343,15 @@ def test_my_route_get(logged_in_admin_client):
 
 ## 8. Fixtures Quick Reference
 
-| Fixture | Purpose |
-|---------|---------|
-| `app` | Flask application (TESTING=True, CSRF disabled) |
-| `client` | Test client for HTTP requests (no user logged in) |
-| `logged_in_admin_client` | Client with admin user in session |
-| `logged_in_viewer_client` | Client with viewer user in session |
-| `app_context` | Application context for code that needs it |
+
+| Fixture                   | Purpose                                           |
+| ------------------------- | ------------------------------------------------- |
+| `app`                     | Flask application (TESTING=True, CSRF disabled)   |
+| `client`                  | Test client for HTTP requests (no user logged in) |
+| `logged_in_admin_client`  | Client with admin user in session                 |
+| `logged_in_viewer_client` | Client with viewer user in session                |
+| `app_context`             | Application context for code that needs it        |
+
 
 **Custom fixtures:** Add to `conftest.py` or a `conftest.py` in a test subdirectory.
 
@@ -385,10 +395,10 @@ Integration tests need a PostgreSQL database. If the DB is unreachable or missin
 ### Setup steps
 
 1. **Create the test database** (PostgreSQL does not auto-create databases):
-   ```bash
+  ```bash
    psql -U postgres -c "CREATE DATABASE streamlit_starter_test;"
    # Or, if using appuser: psql -U appuser -d appdb -c "CREATE DATABASE streamlit_starter_test;"
-   ```
+  ```
 2. **If your PostgreSQL uses different credentials** (e.g. Docker with `appuser` from README), set `TEST_DATABASE_URL` before running tests:
   ```bash
    export TEST_DATABASE_URL=postgresql+psycopg2://appuser:strongpassword@127.0.0.1:5432/streamlit_starter_test
@@ -420,7 +430,7 @@ Coverage is configured in `pytest.ini` and reports on core modules only:
 - `flask_app.routes.permissions`
 
 ```bash
-pytest tests/
+python -m pytest -v --tb=short
 ```
 
 Target: 100% coverage on these core modules.
