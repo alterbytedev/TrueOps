@@ -215,8 +215,9 @@ flowchart TB
         basic["Basic Page"]
         components["Streamlit Components"]
         chat_ui["Chat UI"]
-        table["PSQL Dummydata"]
+        table_view["PSQL Dummydata"]
         table_pag["PSQL Pagination Table"]
+        table_editor["PSQL Data Editor"]
     end
 
     nav --> Main["Main Menu"]
@@ -226,12 +227,15 @@ flowchart TB
     Example --> basic
     Example --> components
     Example --> chat_ui
-    Example --> table
+    Example --> table_view
     Example --> table_pag
+    Example --> table_editor
 
     home_p --> home_file["streamlit_pages/home.py"]
     basic --> basic_file["streamlit_pages/example/basic.py"]
-    table --> table_file["streamlit_pages/example/table-postgresql-page.py"]
+    table_view --> table_view_file["streamlit_pages/example/table_view_example_crud.py"]
+    table_pag --> table_pag_file["streamlit_pages/example/table_pagination_example_crud.py"]
+    table_editor --> table_editor_file["streamlit_pages/example/table_data_editor_example_crud.py"]
 ```
 
 - Streamlit runs as a separate process; pages live under `streamlit_pages/`. Business logic and DB access stay in `app_db`/Flask; Streamlit focuses on UI.

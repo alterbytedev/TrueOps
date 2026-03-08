@@ -11,15 +11,17 @@ streamlit_components_page = st.Page("streamlit_pages/example/streamlit-component
 
 chat_ui_page = st.Page("streamlit_pages/example/chat-ui.py", title="Chat UI", icon=":material/chat:")
 
-table_postgresql_page = st.Page("streamlit_pages/example/table-postgresql-page.py", title="PSQL Dummydata Display Page", icon=":material/database:")
+table_view_example_crud_page = st.Page("streamlit_pages/example/table_view_example_crud.py", title="Table View Example CRUD", icon=":material/database:")
 
-table_pagination_postgresql_page = st.Page("streamlit_pages/example/table-pagination-postgresql.py", title="PSQL Pagination Table", icon=":material/database:")
+table_pagination_example_crud_page = st.Page("streamlit_pages/example/table_pagination_example_crud.py", title="Table Pagination Example CRUD", icon=":material/database:")
+
+table_data_editor_example_crud_page = st.Page("streamlit_pages/example/table_data_editor_example_crud.py", title="Table Data Editor Example CRUD", icon=":material/edit_note:")
 
 # Navigation
 pg = st.navigation(
     {
         "Main Menu": [home_page],
-        "Example": [basic_page, streamlit_components_page, chat_ui_page, table_postgresql_page, table_pagination_postgresql_page],
+        "Example": [basic_page, streamlit_components_page, chat_ui_page, table_view_example_crud_page, table_pagination_example_crud_page, table_data_editor_example_crud_page],
     }
 )
 

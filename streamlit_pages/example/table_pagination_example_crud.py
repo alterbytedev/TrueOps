@@ -68,8 +68,8 @@ def load_table_1(page: int, search: str | None):
 
 st.set_page_config(layout="wide")
 
-st.title("PostgreSQL Data")
-st.write("This is a table of data from the PostgreSQL database")
+st.title("Table Pagination Example CRUD")
+st.write("This is a table of data from the PostgreSQL database using table pagination")
 
 col1, col2 = st.columns([2,1])
 with col1:

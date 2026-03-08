@@ -17,3 +17,21 @@ def ensure_example_crud_table():
                 """
             )
         )
+
+
+def update_item(item_id: int, name: str, description: str | None) -> bool:
+    """Update an example_crud_items row. Returns True if a row was updated."""
+    with get_sql_engine().begin() as conn:
+        result = conn.execute(
+            text(
+                """
+                UPDATE example_crud_items
+                SET name = :name,
+                    description = :description,
+                    updated_at = NOW()
+                WHERE id = :item_id
+                """
+            ),
+            {"name": name, "description": description, "item_id": item_id},
+        )
+        return result.rowcount > 0
