@@ -5,7 +5,19 @@
 
 {% block content %}
 <div class="home-page">
-    
+
+    <!-- Hero — first impression, establishes context -->
+    <section class="home-hero" aria-label="Portal overview">
+        <div class="home-hero-inner">
+            <div class="home-hero-content">
+                <h1 class="home-hero-title">Portal</h1>
+                <p class="home-hero-tagline">Dashboards, docs, and tools in one place.</p>
+            </div>
+            <div class="home-hero-image">
+                <img src="{{ url_for('static', filename='images/home-portalimage-800x400.jpg') }}" alt="Workspace" width="800" height="400" loading="eager">
+            </div>
+        </div>
+    </section>
 
     <!-- Unified Today Overview + Quick actions -->
     <section class="home-dashboard-bar" aria-label="Today's overview and quick actions">
@@ -516,19 +528,6 @@
                     </div>
                     <p class="home-workspace-help-note">Access changes: contact your admin or IT</p>
                 </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Hero -->
-    <section class="home-hero">
-        <div class="home-hero-inner">
-            <div class="home-hero-content">
-                <h1 class="home-hero-title">Portal</h1>
-                <p class="home-hero-tagline">Dashboards, docs, and tools in one place.</p>
-            </div>
-            <div class="home-hero-image">
-                <img src="{{ url_for('static', filename='images/home-portalimage-800x400.jpg') }}" alt="Workspace" width="800" height="400" loading="lazy">
             </div>
         </div>
     </section>
