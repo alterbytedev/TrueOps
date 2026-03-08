@@ -177,7 +177,7 @@ Need a protected Flask feature for change management with two-stage approval (ap
 ### Goals
 - User/Editor can propose new change requests
 - Two-stage approval: approval1 first, then approval2
-- Status flow: draft → approved_approval1 → ready
+- Status flow: draft → approved_approval1 → ready → complete
 - Form fields: Title, Background, Current state, Planned changes, Rollback plan, Execute at, Severity, PDF attachment
 - Full CRUD for admin, approval1, approval2
 - Other users can edit their own requests (only when draft) and view all

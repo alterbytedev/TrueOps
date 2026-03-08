@@ -51,6 +51,11 @@
     color: #15803d;
 }
 
+.change-mgmt-status-complete {
+    background: rgba(34, 197, 94, 0.15);
+    color: #15803d;
+}
+
 /* Form layout — full width with columns */
 .change-mgmt-form-wrapper {
     width: 100%;
@@ -455,6 +460,136 @@ body.change-mgmt-view-page .container > * {
 
 .change-mgmt-view-hero {
     margin-bottom: 1.5rem;
+}
+
+/* Approval stepper — multistep progress Draft → Approval 1 → Ready to Proceed */
+.change-mgmt-approval-stepper {
+    margin: 1.5rem 0 1.25rem;
+    padding: 1rem 0;
+}
+
+.change-mgmt-stepper-track {
+    position: relative;
+    height: 4px;
+    background: var(--muted);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.change-mgmt-stepper-progress {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent, #3b82f6) 0%, #22c55e 100%);
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.change-mgmt-stepper-progress-draft {
+    width: 0%;
+}
+
+.change-mgmt-stepper-progress-approved_approval1 {
+    width: 33%;
+}
+
+.change-mgmt-stepper-progress-ready {
+    width: 66%;
+}
+
+.change-mgmt-stepper-progress-complete {
+    width: 100%;
+}
+
+.change-mgmt-stepper-steps {
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    gap: 0.5rem;
+}
+
+.change-mgmt-stepper-step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    position: relative;
+    min-width: 0;
+}
+
+.change-mgmt-stepper-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    transition: background 0.3s, color 0.3s, transform 0.2s;
+}
+
+.change-mgmt-stepper-icon .lucide {
+    width: 18px;
+    height: 18px;
+}
+
+.change-mgmt-stepper-step.is-complete .change-mgmt-stepper-icon {
+    background: rgba(34, 197, 94, 0.2);
+    color: #15803d;
+}
+
+.change-mgmt-stepper-step.is-current .change-mgmt-stepper-icon {
+    background: var(--accent, #3b82f6);
+    color: white;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+    transform: scale(1.08);
+}
+
+.change-mgmt-stepper-step.is-current.is-complete .change-mgmt-stepper-icon {
+    background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);
+}
+
+.change-mgmt-stepper-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    text-align: center;
+}
+
+.change-mgmt-stepper-step.is-complete .change-mgmt-stepper-label,
+.change-mgmt-stepper-step.is-current .change-mgmt-stepper-label {
+    color: var(--foreground);
+}
+
+.change-mgmt-stepper-meta {
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .change-mgmt-stepper-steps {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .change-mgmt-stepper-step {
+        flex: 0 0 auto;
+        min-width: 80px;
+    }
 }
 
 .change-mgmt-view-title-row {

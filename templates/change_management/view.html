@@ -16,7 +16,6 @@
                 <i data-lucide="pencil" aria-hidden="true" style="margin-right: 0.4em;"></i>
                 Edit
             </a>
-            </a>
             {% endif %}
        
         </div>
@@ -33,6 +32,63 @@
                             <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ cr.status }}</span>
                         </div>
                     </div>
+
+                    <div class="change-mgmt-approval-stepper" role="progressbar" aria-valuenow="{% if cr.status == 'draft' %}1{% elif cr.status == 'approved_approval1' %}2{% elif cr.status == 'ready' %}3{% else %}4{% endif %}" aria-valuemin="1" aria-valuemax="4" aria-label="Approval progress">
+                        <div class="change-mgmt-stepper-track">
+                            <div class="change-mgmt-stepper-progress change-mgmt-stepper-progress-{{ cr.status }}"></div>
+                        </div>
+                        <ol class="change-mgmt-stepper-steps">
+                            <li class="change-mgmt-stepper-step {% if cr.status == 'draft' %}is-current{% elif cr.status in ['approved_approval1', 'ready', 'complete'] %}is-complete{% endif %}">
+                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                    {% if cr.status in ['approved_approval1', 'ready', 'complete'] %}
+                                    <i data-lucide="check"></i>
+                                    {% else %}
+                                    <i data-lucide="file-edit"></i>
+                                    {% endif %}
+                                </span>
+                                <span class="change-mgmt-stepper-label">Draft</span>
+                            </li>
+                            <li class="change-mgmt-stepper-step {% if cr.status == 'approved_approval1' %}is-current{% elif cr.status in ['ready', 'complete'] %}is-complete{% endif %}">
+                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                    {% if cr.status in ['ready', 'complete'] %}
+                                    <i data-lucide="check"></i>
+                                    {% else %}
+                                    <i data-lucide="user-check"></i>
+                                    {% endif %}
+                                </span>
+                                <span class="change-mgmt-stepper-label">Approval 1</span>
+                                {% if approver1_name and cr.status in ['approved_approval1', 'ready', 'complete'] %}
+                                <span class="change-mgmt-stepper-meta">{{ approver1_name }}</span>
+                                {% endif %}
+                            </li>
+                            <li class="change-mgmt-stepper-step {% if cr.status == 'ready' %}is-current{% elif cr.status == 'complete' %}is-complete{% endif %}">
+                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                    {% if cr.status == 'complete' %}
+                                    <i data-lucide="check"></i>
+                                    {% elif cr.status == 'ready' %}
+                                    <i data-lucide="rocket"></i>
+                                    {% else %}
+                                    <i data-lucide="play-circle"></i>
+                                    {% endif %}
+                                </span>
+                                <span class="change-mgmt-stepper-label">Ready to Proceed</span>
+                                {% if approver2_name and cr.status in ['ready', 'complete'] %}
+                                <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
+                                {% endif %}
+                            </li>
+                            <li class="change-mgmt-stepper-step {% if cr.status == 'complete' %}is-current is-complete{% endif %}">
+                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                    {% if cr.status == 'complete' %}
+                                    <i data-lucide="circle-check"></i>
+                                    {% else %}
+                                    <i data-lucide="circle"></i>
+                                    {% endif %}
+                                </span>
+                                <span class="change-mgmt-stepper-label">Complete</span>
+                            </li>
+                        </ol>
+                    </div>
+
                     <dl class="change-mgmt-view-meta">
                         <div class="change-mgmt-meta-item">
                             <dt>Created by</dt>

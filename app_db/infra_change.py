@@ -216,7 +216,7 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     return cr
 
 
-VALID_STATUSES = ("draft", "approved_approval1", "ready")
+VALID_STATUSES = ("draft", "approved_approval1", "ready", "complete")
 
 
 def set_change_request_status(request_id: int, new_status: str) -> ChangeRequest | None:
