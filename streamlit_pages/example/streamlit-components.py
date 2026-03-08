@@ -157,71 +157,8 @@ def demo_dialog():
 if st.button("Open dialog", key="btn_dialog"):
     demo_dialog()
 
-# =========================
-# INPUT WIDGETS
-# =========================
-st.header("Input Widgets")
-st.text_input("Text input")
-st.text_area("Text area")
-st.number_input("Number input", 0, 100, 10)
-st.slider("Slider", 0, 100, 20)
-st.slider("Range slider", 0, 100, (25, 75))
-st.select_slider("Select slider", options=["S", "M", "L"], value="M")
-st.color_picker("Color picker", "#ff5733")
-st.checkbox("Checkbox")
-st.toggle("Toggle")
-st.radio("Radio", ["A", "B", "C"], horizontal=True)
-st.selectbox("Selectbox", ["One", "Two", "Three"])
-st.multiselect("Multiselect", ["infra", "network", "linux", "cloud"])
-st.pills("Pills", ["Sports", "AI", "Politics"])
-st.segmented_control("Segmented control", ["Open", "Closed", "All"])
-st.date_input("Date input")
-st.time_input("Time input")
-st.datetime_input("Datetime input")
-st.button("Button")
-st.link_button("Link button", "https://streamlit.io", type="primary")
+# Chart
 
-# =========================
-# FORMS
-# =========================
-st.header("Forms")
-with st.form("demo_form", clear_on_submit=True):
-    f_name = st.text_input("Name")
-    f_email = st.text_input("Email")
-    f_role = st.selectbox("Role", ["Admin", "User", "Viewer"])
-    submitted = st.form_submit_button("Submit")
-if submitted:
-    st.success({"name": f_name, "email": f_email, "role": f_role})
-
-# =========================
-# DATAFRAME & TABLE
-# =========================
-st.header("DataFrame & Table")
-df = pd.DataFrame(
-    {"a": [1, 2, 3, 4], "b": [10, 20, 30, 40], "c": [1, 2, 3, 4]})
-st.dataframe(df, width="stretch")
-st.data_editor(df, num_rows="fixed", key="data_editor")
-st.table(df)
-sty = pd.DataFrame(np.random.randn(10, 5), columns=list("abcde"))
-st.dataframe(sty.style.highlight_max(axis=0))
-
-# =========================
-# METRICS
-# =========================
-st.header("Metrics")
-m1, m2, m3 = st.columns(3)
-m1.metric("CPU", "42%", "+3%")
-m2.metric("RAM", "6.2 GB", "-0.4 GB")
-m3.metric("Disk", "71%", "+1%")
-
-
-st.write("togle Example")
-if st.toggle("Show Hidden text"):
-    st.write("This is hidden text")
-
-# =========================
-# CHARTS (on-demand)
-# =========================
 st.header("Charts")
 
 
@@ -311,6 +248,69 @@ st.header("Map")
 
 map_df = pd.DataFrame({"lat": [-6.2, -7.25], "lon": [106.8, 112.75]})
 st.map(map_df)
+
+# =========================
+# INPUT WIDGETS
+# =========================
+st.header("Input Widgets")
+st.text_input("Text input")
+st.text_area("Text area")
+st.number_input("Number input", 0, 100, 10)
+st.slider("Slider", 0, 100, 20)
+st.slider("Range slider", 0, 100, (25, 75))
+st.select_slider("Select slider", options=["S", "M", "L"], value="M")
+st.color_picker("Color picker", "#ff5733")
+st.checkbox("Checkbox")
+st.toggle("Toggle")
+st.radio("Radio", ["A", "B", "C"], horizontal=True)
+st.selectbox("Selectbox", ["One", "Two", "Three"])
+st.multiselect("Multiselect", ["infra", "network", "linux", "cloud"])
+st.pills("Pills", ["Sports", "AI", "Politics"])
+st.segmented_control("Segmented control", ["Open", "Closed", "All"])
+st.date_input("Date input")
+st.time_input("Time input")
+st.datetime_input("Datetime input")
+st.button("Button")
+st.link_button("Link button", "https://streamlit.io", type="primary")
+
+# =========================
+# FORMS
+# =========================
+st.header("Forms")
+with st.form("demo_form", clear_on_submit=True):
+    f_name = st.text_input("Name")
+    f_email = st.text_input("Email")
+    f_role = st.selectbox("Role", ["Admin", "User", "Viewer"])
+    submitted = st.form_submit_button("Submit")
+if submitted:
+    st.success({"name": f_name, "email": f_email, "role": f_role})
+
+# =========================
+# DATAFRAME & TABLE
+# =========================
+st.header("DataFrame & Table")
+df = pd.DataFrame(
+    {"a": [1, 2, 3, 4], "b": [10, 20, 30, 40], "c": [1, 2, 3, 4]})
+st.dataframe(df, width="stretch")
+st.data_editor(df, num_rows="fixed", key="data_editor")
+st.table(df)
+sty = pd.DataFrame(np.random.randn(10, 5), columns=list("abcde"))
+st.dataframe(sty.style.highlight_max(axis=0))
+
+# =========================
+# METRICS
+# =========================
+st.header("Metrics")
+m1, m2, m3 = st.columns(3)
+m1.metric("CPU", "42%", "+3%")
+m2.metric("RAM", "6.2 GB", "-0.4 GB")
+m3.metric("Disk", "71%", "+1%")
+
+
+st.write("togle Example")
+if st.toggle("Show Hidden text"):
+    st.write("This is hidden text")
+
 
 # =========================
 # FILE UPLOAD / DOWNLOAD
