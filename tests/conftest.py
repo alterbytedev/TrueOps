@@ -11,7 +11,7 @@ import pytest
 def _ensure_test_db_env():
     db_url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not db_url:
-        db_url = "postgresql+psycopg2://postgres:postgres@localhost:5432/streamlit_starter_test"
+        db_url = "postgresql+psycopg2://appuser:strongpassword@localhost:5432/appdb"
     os.environ["DATABASE_URL"] = db_url
 
 

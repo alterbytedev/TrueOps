@@ -406,7 +406,8 @@ Integration tests need a PostgreSQL database. If the DB is unreachable or missin
    Then create the database for that user:
 3. **Run integration tests:**
   ```bash
-   pytest tests/integration/ -v
+  pytest tests/ -v 
+  pytest tests/integration/ -v
   ```
 
 ### Debugging skipped tests
