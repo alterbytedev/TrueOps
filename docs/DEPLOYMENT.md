@@ -6,52 +6,115 @@ This guide covers deploying the app on a **Linux server** behind Nginx, with sys
 
 ## Table of Contents
 
-1. [Prerequisites](#1-prerequisites)
-2. [Server (Production) Deployment](#2-server-production-deployment)
-3. [Environment Variables Reference](#3-environment-variables-reference)
-4. [Troubleshooting](#4-troubleshooting)
+1. [Conventions and placeholders](#1-conventions-and-placeholders)
+2. [Prerequisites](#2-prerequisites)
+3. [Server (Production) Deployment](#3-server-production-deployment)
+4. [Environment Variables Reference](#4-environment-variables-reference)
+5. [Troubleshooting](#5-troubleshooting)
 
 ---
 
-## 1. Prerequisites
+## 1. Conventions and placeholders
 
-- **Linux** (e.g. Ubuntu 22.04, Debian 12)
-- **Nginx** installed
-- **PostgreSQL** (local or remote; ensure firewall/security)
-- **Python 3.10+** and `venv`
+### Users and privileges
+
+
+| Context                                           | User                                                  | How to run                                   |
+| ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------- |
+| **Initial setup** (install packages, create dirs) | `root` or your user with `sudo`                       | `sudo <command>`                             |
+| **Deploy app** (clone, pip install)               | Your deploy user (e.g. `ubuntu`, `ec2-user`, `admin`) | Run as yourself; use `sudo` only when needed |
+| **Service runtime**                               | `www-data` (Ubuntu/Debian) or `nginx` (RHEL/Rocky)    | systemd runs the app as this user            |
+
+
+**Replace in this guide:**
+
+- `YOUR_USER` — Your SSH/deploy username (e.g. `ubuntu` on Ubuntu, `ec2-user` on Amazon Linux)
+- `your-domain.example.com` — Your actual domain or server IP
+- `appuser` / `strongpassword` — Your PostgreSQL user and password
+- `appdb` — Your PostgreSQL database name
+
+### Paths used (adjust if you change them)
+
+
+| Path                                         | Purpose                                    |
+| -------------------------------------------- | ------------------------------------------ |
+| `/opt/streamgatekeeper`                      | App installation directory                 |
+| `/etc/streamgatekeeper/streamgatekeeper.env` | Environment variables (secrets)            |
+| `/var/log/streamgatekeeper/`                 | Log files (`application.log`, `error.log`) |
+
+
+### Supported distros
+
+- **Ubuntu 22.04 / Debian 12** — Uses `www-data` for the service user, `apt` for packages
+- **RHEL 9 / Rocky Linux 9 / Fedora** — Uses `nginx` for the service user, `dnf` for packages
 
 ---
 
-## 2. Server (Production) Deployment
+## 2. Prerequisites
+
+Install Nginx, PostgreSQL, and Python on your server. Use the commands for your distro.
+
+### Ubuntu 22.04 / Debian 12
+
+```bash
+# Run as root or with sudo
+sudo apt update
+sudo apt install -y nginx postgresql python3.11 python3.11-venv python3-pip git
+```
+
+### RHEL 9 / Rocky Linux 9 / Fedora
+
+```bash
+# Run as root or with sudo
+sudo dnf install -y nginx postgresql-server postgresql python3.11 python3-pip git
+sudo postgresql-setup --initdb   # RHEL/Rocky only: initialize PostgreSQL
+sudo systemctl enable --now postgresql
+```
+
+### Create PostgreSQL database and user
+
+```bash
+# Switch to postgres user and create DB + user
+sudo -u postgres psql -c "CREATE USER appuser WITH PASSWORD 'strongpassword';"
+sudo -u postgres psql -c "CREATE DATABASE appdb OWNER appuser;"
+```
+
+Replace `appuser`, `strongpassword`, and `appdb` with your values.
+
+---
+
+## 3. Server (Production) Deployment
 
 The app runs with `python3 run.py --prod` and expects Nginx to proxy Flask and Streamlit (under `/streamlit/`).
 
-### 2.1 Install app and dependencies
+### 3.1 Install app and dependencies
+
+**Who:** Log in as `YOUR_USER` (e.g. `ubuntu`, `ec2-user`). Use `sudo` only where shown.
 
 ```bash
-# Example: deploy under /opt
+# 1. Create app directory (root owns it, then give it to your user)
 sudo mkdir -p /opt/streamgatekeeper
-sudo chown "$USER" /opt/streamgatekeeper
-cd /opt/streamgatekeeper
+sudo chown YOUR_USER:YOUR_USER /opt/streamgatekeeper
+# Example: sudo chown ubuntu:ubuntu /opt/streamgatekeeper
 
+# 2. Clone and install
+cd /opt/streamgatekeeper
 git clone https://github.com/ramadlana/streamlit-starter .
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Adjust path and repo URL to your setup.
+### 3.2 Environment file (production)
 
-### 2.2 Environment file (production)
-
-Create a dedicated env file so systemd can load it (e.g. `/etc/streamgatekeeper/streamgatekeeper.env`):
+**Who:** Run with `sudo` to create and edit the env file.
 
 ```bash
 sudo mkdir -p /etc/streamgatekeeper
 sudo nano /etc/streamgatekeeper/streamgatekeeper.env
 ```
 
-Contents (replace with real values):
+Paste this and replace the placeholders:
 
 ```bash
 DATABASE_URL=postgresql+psycopg2://appuser:strongpassword@127.0.0.1:5432/appdb
@@ -60,6 +123,8 @@ FLASK_PORT=5001
 STREAMLIT_PORT=8501
 ```
 
+Generate a strong `SECRET_KEY` (e.g. `python3 -c "import secrets; print(secrets.token_hex(32))"`) and paste it in place of `replace-with-a-long-random-secret`.
+
 Secure the file:
 
 ```bash
@@ -67,24 +132,37 @@ sudo chown root:root /etc/streamgatekeeper/streamgatekeeper.env
 sudo chmod 600 /etc/streamgatekeeper/streamgatekeeper.env
 ```
 
-**Important:** Use a strong, unique `SECRET_KEY`. The app will not start in production mode without it.
+**Important:** The app will not start in production without a valid `SECRET_KEY`.
 
-### 2.3 Create admin user (once)
+### 3.3 Create admin user (once)
 
-With the venv activated and env vars loaded:
+**Who:** As `YOUR_USER`, with venv activated and env loaded.
 
 ```bash
 cd /opt/streamgatekeeper
 source .venv/bin/activate
 export $(grep -v '^#' /etc/streamgatekeeper/streamgatekeeper.env | xargs)
-python3 scripts/manage_admin.py create admin admin@example.com <secure-password>
+python3 scripts/manage_admin.py create admin admin@example.com YourSecurePassword123
 ```
 
-### 2.4 systemd unit
+Replace `admin`, `admin@example.com`, and `YourSecurePassword123` with your admin credentials.
 
-Create a service so the app runs on boot and restarts on failure.
+### 3.4 systemd unit
 
-**File:** `/etc/systemd/system/streamgatekeeper.service`
+**Who:** Run with `sudo`. Create the service file so the app runs on boot and restarts on failure.
+
+**Service user by distro:**
+
+- **Ubuntu/Debian:** `www-data`
+- **RHEL/Rocky/Fedora:** `nginx`
+
+Create the file:
+
+```bash
+sudo nano /etc/systemd/system/streamgatekeeper.service
+```
+
+Paste the contents below. **If you use RHEL/Rocky/Fedora**, change `User=www-data` and `Group=www-data` to `User=nginx` and `Group=nginx`.
 
 ```ini
 [Unit]
@@ -103,26 +181,40 @@ RestartSec=5
 KillMode=control-group
 TimeoutStopSec=30
 
-# Log to file
+# Log to separate files (Flask, Streamlit, and run.py; children inherit parent stdout/stderr)
 StandardOutput=append:/var/log/streamgatekeeper/application.log
-StandardError=append:/var/log/streamgatekeeper/application.log
+StandardError=append:/var/log/streamgatekeeper/error.log
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Adjust `User`/`Group`, `WorkingDirectory`, and `ExecStart` if your paths differ. Ensure `User` has read access to the app directory and (if used) read access to the env file.
-
-Create the log directory and file (before first start):
+**Create log directory and files** (use `www-data` on Ubuntu/Debian, `nginx` on RHEL/Rocky/Fedora):
 
 ```bash
+# Ubuntu/Debian
 sudo mkdir -p /var/log/streamgatekeeper
-sudo touch /var/log/streamgatekeeper/application.log
+sudo touch /var/log/streamgatekeeper/application.log /var/log/streamgatekeeper/error.log
 sudo chown -R www-data:www-data /var/log/streamgatekeeper
-sudo chmod 640 /var/log/streamgatekeeper/application.log
+sudo chmod 640 /var/log/streamgatekeeper/application.log /var/log/streamgatekeeper/error.log
+
+# RHEL/Rocky/Fedora: use nginx instead of www-data
+# sudo chown -R nginx:nginx /var/log/streamgatekeeper
 ```
 
-Enable and start:
+**Ensure the service user can read the app.** On first install, the app is owned by `YOUR_USER`. Either:
+
+```bash
+# Option A: Give service user read access (recommended)
+sudo chown -R www-data:www-data /opt/streamgatekeeper
+# RHEL/Rocky/Fedora: sudo chown -R nginx:nginx /opt/streamgatekeeper
+
+# Option B: Add service user to your group and make dir group-readable
+# sudo usermod -a -G YOUR_USER www-data
+# chmod -R g+rX /opt/streamgatekeeper
+```
+
+**Enable and start:**
 
 ```bash
 sudo systemctl daemon-reload
@@ -131,12 +223,15 @@ sudo systemctl start streamgatekeeper
 sudo systemctl status streamgatekeeper
 ```
 
-### 2.4.1 Optional: logrotate
+You should see `active (running)`. If not, check `sudo journalctl -u streamgatekeeper -n 50` or `tail -f /var/log/streamgatekeeper/error.log`.
+
+### 3.4.1 Optional: logrotate
 
 To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`:
 
 ```conf
-/var/log/streamgatekeeper/application.log {
+/var/log/streamgatekeeper/application.log
+/var/log/streamgatekeeper/error.log {
     daily
     rotate 14
     compress
@@ -155,22 +250,29 @@ To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`:
 - **missingok** — do not error if log file is missing
 - **notifempty** — skip rotation if log is empty
 
-### 2.5 Nginx configuration (HTTPS)
+### 3.5 Nginx configuration (HTTPS)
 
-Nginx serves the app over **HTTPS** and proxies to Flask and Streamlit. HTTP is redirected to HTTPS.
+**Who:** Run with `sudo`. Nginx serves the app over HTTPS and proxies to Flask and Streamlit. HTTP is redirected to HTTPS.
 
-**Obtain TLS certificates** (e.g. Let’s Encrypt with certbot):
+**Step 1 — Install certbot** (if not installed):
 
 ```bash
-# Example: certbot for Nginx (install certbot and python3-certbot-nginx first)
+# Ubuntu/Debian
+sudo apt install -y certbot python3-certbot-nginx
+
+# RHEL/Rocky/Fedora
+sudo dnf install -y certbot python3-certbot-nginx
+```
+
+**Step 2 — Obtain TLS certificate** (replace `your-domain.example.com`):
+
+```bash
 sudo certbot certonly --nginx -d your-domain.example.com
 ```
 
-Certificates are typically under `/etc/letsencrypt/live/your-domain.example.com/`.
+Certificates are saved under `/etc/letsencrypt/live/your-domain.example.com/`.
 
-**File:** e.g. `/etc/nginx/sites-available/streamgatekeeper` (symlink into `sites-enabled`)
-
-Replace `your-domain.example.com` and the certificate paths with your domain and paths.
+**Step 3 — Create Nginx config file:** Ubuntu/Debian: `sudo nano /etc/nginx/sites-available/streamgatekeeper` then `sudo ln -sf /etc/nginx/sites-available/streamgatekeeper /etc/nginx/sites-enabled/`. RHEL/Rocky/Fedora: `sudo nano /etc/nginx/conf.d/streamgatekeeper.conf`. Replace every `your-domain.example.com` in the config below with your domain.
 
 ```nginx
 # Redirect HTTP to HTTPS
@@ -216,47 +318,52 @@ server {
 }
 ```
 
-Reload Nginx:
+**Step 4 — Test and reload Nginx:**
 
 ```bash
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-### 2.6 Production checklist
+### 3.6 Production checklist
 
-| Step | Action |
-|------|--------|
-| 1 | Install Nginx, PostgreSQL, Python 3.10+ on server |
-| 2 | Deploy app (e.g. `/opt/streamgatekeeper`), create venv, `pip install -r requirements.txt` |
-| 3 | Create env file with `DATABASE_URL`, `SECRET_KEY`, `FLASK_PORT`, `STREAMLIT_PORT`; secure permissions |
-| 4 | Create first admin with `manage_admin.py create` |
-| 5 | Install and enable systemd unit; start service |
-| 6 | Obtain TLS certs (e.g. certbot), configure Nginx for HTTPS (proxy `/` to Flask, `/streamlit/` to Streamlit, HTTP→HTTPS redirect); reload Nginx |
-| 7 | Open https://your-domain and log in |
 
----
+| Step | Action                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------- |
+| 1    | Install Nginx, PostgreSQL, Python 3.10+ (see [Prerequisites](#2-prerequisites))          |
+| 2    | Create PostgreSQL user and database                                                      |
+| 3    | Deploy app to `/opt/streamgatekeeper`, create venv, `pip install -r requirements.txt`    |
+| 4    | Create env file at `/etc/streamgatekeeper/streamgatekeeper.env`; secure with `chmod 600` |
+| 5    | Create first admin: `python3 scripts/manage_admin.py create admin ...`                   |
+| 6    | Create systemd unit, log dirs, enable and start `streamgatekeeper`                       |
+| 7    | Obtain TLS certs (certbot), configure Nginx, reload Nginx                                |
+| 8    | Open [https://your-domain.example.com](https://your-domain.example.com) and log in       |
 
-## 3. Environment Variables Reference
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `DATABASE_URL` | Yes* | — | Full PostgreSQL URL, e.g. `postgresql+psycopg2://user:pass@host:5432/dbname` |
-| `DB_USER` | Yes* | — | PostgreSQL user (if not using `DATABASE_URL`) |
-| `DB_PASSWORD` | Yes* | — | PostgreSQL password |
-| `DB_HOST` | Yes* | — | PostgreSQL host |
-| `DB_PORT` | Yes* | — | PostgreSQL port |
-| `DB_NAME` | Yes* | — | Database name |
-| `SECRET_KEY` | Yes (prod) | — | Flask secret; **must** set in production |
-| `FLASK_PORT` | No | `5001` | Port for Flask |
-| `STREAMLIT_PORT` | No | `8501` | Port for Streamlit |
-| `FLASK_DEBUG` | No | Set by run mode | `False` for `run.py --prod` |
-
-\* Provide either `DATABASE_URL` or all of `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`.
 
 ---
 
-## 4. Troubleshooting
+## 4. Environment Variables Reference
+
+
+| Variable         | Required   | Default         | Description                                                                  |
+| ---------------- | ---------- | --------------- | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`   | Yes*       | —               | Full PostgreSQL URL, e.g. `postgresql+psycopg2://user:pass@host:5432/dbname` |
+| `DB_USER`        | Yes*       | —               | PostgreSQL user (if not using `DATABASE_URL`)                                |
+| `DB_PASSWORD`    | Yes*       | —               | PostgreSQL password                                                          |
+| `DB_HOST`        | Yes*       | —               | PostgreSQL host                                                              |
+| `DB_PORT`        | Yes*       | —               | PostgreSQL port                                                              |
+| `DB_NAME`        | Yes*       | —               | Database name                                                                |
+| `SECRET_KEY`     | Yes (prod) | —               | Flask secret; **must** set in production                                     |
+| `FLASK_PORT`     | No         | `5001`          | Port for Flask                                                               |
+| `STREAMLIT_PORT` | No         | `8501`          | Port for Streamlit                                                           |
+| `FLASK_DEBUG`    | No         | Set by run mode | `False` for `run.py --prod`                                                  |
+
+
+ Provide either `DATABASE_URL` or all of `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`.
+
+---
+
+## 5. Troubleshooting
 
 ### Missing PostgreSQL configuration
 
@@ -283,16 +390,19 @@ Flask or Streamlit is not listening. Check:
 
 - `systemctl status streamgatekeeper`
 - Ports 5001 and 8501: `ss -tlnp | grep -E '5001|8501'` (Linux)
-- Logs: `journalctl -u streamgatekeeper -f` (systemd journal) or `tail -f /var/log/streamgatekeeper/application.log` (file log)
+- Logs: `journalctl -u streamgatekeeper -f` (systemd journal), `tail -f /var/log/streamgatekeeper/application.log` (stdout), or `tail -f /var/log/streamgatekeeper/error.log` (stderr)
 
 ### After code or env changes
 
 ```bash
 cd /opt/streamgatekeeper
 source .venv/bin/activate
+git pull
 pip install -r requirements.txt   # if deps changed
 sudo systemctl restart streamgatekeeper
 ```
+
+If the app dir is owned by `www-data` (see [3.4](#34-systemd-unit)), run `git pull` and `pip install` with `sudo -u www-data` or switch to that user first.
 
 ---
 
@@ -301,3 +411,4 @@ sudo systemctl restart streamgatekeeper
 - [../README.md](../README.md) — development quick start, routes, project layout
 - [AGENTS.md](AGENTS.md) — repo map and playbooks for contributors
 - [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — auth, roles, adding pages, architecture, design system
+

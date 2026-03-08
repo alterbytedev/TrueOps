@@ -4,20 +4,23 @@ from sqlalchemy import text
 # import database connection
 from app_db import get_sql_engine
 
-# ===============================
-# LOAD DATA
-# ===============================
-@st.cache_data
-def load_data():
+@st.cache_data(ttl=60)
+def load_table_2():
     with get_sql_engine().connect() as conn:
         result = conn.execute(
-            text("SELECT id, name, email FROM dummydata ORDER BY id LIMIT 100")
+            text("""
+                SELECT id, name, description, created_at, updated_at
+                FROM example_crud_items
+                ORDER BY id
+                LIMIT :pagesize
+            """),
+            {"pagesize": 10},
         )
         df = pd.DataFrame(result.fetchall(), columns=result.keys())
     return df
 
-st.set_page_config(layout="wide")
-st.title("PostgreSQL Data Normal Table")
-df = load_data()
+st.title("PostgreSQL Data")
+st.write("This is a table of data from the PostgreSQL database")
+df_table_2 = load_table_2()
 # Display st.dataframe(df, use_container_width=True)
-st.table(df)
+st.dataframe(df_table_2, width='stretch', hide_index=True)

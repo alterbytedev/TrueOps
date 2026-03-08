@@ -13,15 +13,15 @@ def get_total_rows(search: str | None):
             result = conn.execute(
                 text("""
                     SELECT COUNT(*)
-                    FROM dummydata
+                    FROM example_crud_items
                     WHERE name ILIKE :search
-                       OR email ILIKE :search
+                       OR description ILIKE :search
                 """),
                 {"search": f"%{search}%"},
             )
         else:
             result = conn.execute(
-                text("SELECT COUNT(*) FROM dummydata")
+                text("SELECT COUNT(*) FROM example_crud_items")
             )
 
         return result.scalar()
@@ -35,10 +35,10 @@ def load_table_1(page: int, search: str | None):
         if search:
             result = conn.execute(
                 text("""
-                    SELECT id, name, email
-                    FROM dummydata
+                    SELECT id, name, description, created_at, updated_at
+                    FROM example_crud_items
                     WHERE name ILIKE :search
-                       OR email ILIKE :search
+                       OR description ILIKE :search
                     ORDER BY id
                     LIMIT :limit OFFSET :offset
                 """),
@@ -51,8 +51,8 @@ def load_table_1(page: int, search: str | None):
         else:
             result = conn.execute(
                 text("""
-                    SELECT id, name, email
-                    FROM dummydata
+                    SELECT id, name, description, created_at, updated_at
+                    FROM example_crud_items
                     ORDER BY id
                     LIMIT :limit OFFSET :offset
                 """),
@@ -68,22 +68,23 @@ def load_table_1(page: int, search: str | None):
 
 st.set_page_config(layout="wide")
 
-st.title("PostgreSQL Admin Panel")
+st.title("PostgreSQL Data")
+st.write("This is a table of data from the PostgreSQL database")
 
 col1, col2 = st.columns([2,1])
 with col1:
-    search = st.text_input("Search name or email")
+    search = st.text_input("Search name or description, press enter to search")
+    if st.button("Search", key="btn_search"):
+        search = st.text_input("Search name or description, press enter to search")
 
     total_rows = get_total_rows(search)
     total_pages = max(1, math.ceil(total_rows / PAGE_SIZE))
 
 with col2:
-    page_number = st.number_input(
+    page_number = st.selectbox(
         "Page",
-        min_value=1,
-        max_value=total_pages,
-        step=1,
-        value=1,
+        options=list(range(1, total_pages + 1)),
+        index=0
     )
 
 st.session_state.page_number = page_number
@@ -91,7 +92,7 @@ st.session_state.page_number = page_number
 
 df_table_1 = load_table_1(page_number, search)
 
-st.write(f"Page {page_number} of {total_pages} Total rows: {total_rows}")
+
 
 st.dataframe(
     df_table_1,
@@ -99,22 +100,4 @@ st.dataframe(
     hide_index=True,
 )
 
-
-
-#-------------------------------------
-# load data for different table
-#-------------------------------------
-@st.cache_data(ttl=60)
-def load_table_2():
-    with get_sql_engine().connect() as conn:
-        result = conn.execute(
-            text("SELECT id, name, email FROM dummydata ORDER BY id LIMIT :pagesize"),
-            {"pagesize": 10},
-        )
-        df = pd.DataFrame(result.fetchall(), columns=result.keys())
-    return df
-
-st.title("PostgreSQL Data Normal Table")
-df_table_2 = load_table_2()
-# Display st.dataframe(df, use_container_width=True)
-st.dataframe(df_table_2, width='stretch', hide_index=True)
+st.write(f"Page {page_number} of {total_pages} Total rows: {total_rows}")
