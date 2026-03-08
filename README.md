@@ -85,6 +85,7 @@ export DB_NAME=appdb
 export SECRET_KEY=change-this-secret-key-in-dev
 export FLASK_PORT=5001
 export STREAMLIT_PORT=8501
+export TEST_DATABASE_URL="postgresql+psycopg2://appuser:strongpassword@localhost:5432/appdb"
 ```
 
 Windows (CMD): use `set VAR=value` for each. Windows (PowerShell): use `$env:VAR="value"` for each.
@@ -243,7 +244,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 
 ## Troubleshooting (development)
 
-- **Missing PostgreSQL configuration** — Set `DATABASE_URL` or all `DB_`* vars; ensure the database and user exist.
+- **Missing PostgreSQL configuration** — Set `DATABASE_URL` or all `DB`_* vars; ensure the database and user exist.
 - **Port in use** — On Linux/macOS run `python3 scripts/kill_ports.py`. On Windows, stop the process using the port or set different `FLASK_PORT` / `STREAMLIT_PORT`.
 - **Session / CSRF issues** — Use a stable `SECRET_KEY`; every POST form needs the CSRF token (see [docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)).
 - **404 or BuildError** — Check blueprint registration in `flask_app/__init__.py` and `url_for("blueprint.endpoint")` names. See [docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md#common-mistakes-when-adding-pages) (common mistakes).
