@@ -201,6 +201,33 @@
                 </header>
                 <div class="home-apps-scroll scrollbar-thin">
                 <div class="home-apps-grid">
+                    {% if current_user.role in ['admin','editor'] %}
+                    <div class="home-apps-category" style="grid-column: 1 / -1;">Admin tools</div>
+                    <a href="/admin" class="home-app-card">
+                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="shield-x"></i></div>
+                        <div class="home-app-card-text">
+                            <span class="home-app-card-title">Admin Panel</span>
+                            <p class="home-app-card-desc">Manage users, roles, and permissions</p>
+                        </div>
+                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                    </a>
+                    <a href="/admin" class="home-app-card">
+                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="circle-plus"></i></div>
+                        <div class="home-app-card-text">
+                            <span class="home-app-card-title">New Application</span>
+                            <p class="home-app-card-desc">Create a new application</p>
+                        </div>
+                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                    </a>
+                    <a href="/admin" class="home-app-card">
+                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="trash"></i></div>
+                        <div class="home-app-card-text">
+                            <span class="home-app-card-title">Housekeeping</span>
+                            <p class="home-app-card-desc">Manage applications and their configurations</p>
+                        </div>
+                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                    </a>
+                    {% endif %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Service delivery, infra &amp; ops</div>
                     <a href="/#" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="ticket"></i></div>
