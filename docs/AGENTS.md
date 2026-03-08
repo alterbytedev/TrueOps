@@ -122,6 +122,7 @@ Read these in order when starting a task:
   - `/example-crud`
   - `/example-crud/create`
   - `/example-form` (GET: form page, POST: create item)
+  - `/example-api-form` (GET/POST: form submits to JSONPlaceholder API via backend)
   - `/example-crud/edit/<item_id>`
   - `/example-crud/delete/<item_id>`
 - `docs`
@@ -193,6 +194,7 @@ Also:
 3. Add template in `templates/<feature>/...` or reuse existing pages.
 4. Use explicit `url_for("<blueprint>.<endpoint>")` in redirects/templates.
 5. If new blueprint: **import** at top of `flask_app/__init__.py` (e.g. `from flask_app.routes.my_feature import bp as my_feature_bp`) and **register** inside `create_app()` with `app.register_blueprint(my_feature_bp)`.
+6. **Layout**: For full-width feature pages (forms, content), use `class="container page-content-full"` with `{% block body_class %}content-top{% endblock %}`. See §13 Done Checklist and `.page-content-full` in `crud.css`.
 
 ### Add a CRUD feature
 1. Create `flask_app/routes/<feature>.py` with a dedicated blueprint.
@@ -205,6 +207,13 @@ Also:
 1. Add module under `streamlit_pages/` (e.g. `streamlit_pages/my_page.py`). Include `import streamlit as st`.
 2. In `streamlit_app.py`: add `my_page = st.Page("streamlit_pages/my_page.py", title="My Page", icon="...")` and add `my_page` to one of the lists in `st.navigation({...})`.
 3. Keep business logic in `app_db`/Flask helpers, not in the Streamlit view.
+
+### Full-width feature page layout
+For form/content pages that need full width on PC and responsive on mobile:
+1. Add `{% block body_class %}content-top{% endblock %}` to the template.
+2. Wrap content in `<div class="container page-content-full">`.
+3. Use design system classes inside (e.g. `card`, `form-compact`, `crud-panel`). See `templates/example_api_form.html` for reference.
+4. Content width is controlled by tokens in `variables.css` (`--content-max`, `--content-reading-max`, `--content-narrow-max`, `--content-padding`); pages stay wide on PC and responsive on phone/tablet.
 
 ### Use Lucide Icons
 - **Loaded in**: `templates/base.html` (CDN, v0.460.0); `lucide.createIcons()` runs on `DOMContentLoaded`.
@@ -286,7 +295,10 @@ Recommended if available:
 - `pytest`
 
 When changing templates/CSS, follow `docs/FRAMEWORK_REFERENCE.md` (Design System & Base CSS) and `static/css/RULE.md`:
-- **Design tokens**: Use tokens from `variables.css`; avoid hardcoded colors, shadows, radii; use `var(--transition)` for transitions
+- **Content width tokens** (in `variables.css`): Use `--content-max` (1280px) for wide pages (index, CRUD, home); `--content-reading-max` (960px) for reading/editor prose; `--content-narrow-max` (720px) for narrow forms. Use `--content-padding` for horizontal padding. Keeps page width consistent across PC (wide) and responsive on phone/tablet.
+- **Full-width feature pages**: Use `class="container page-content-full"` on the main content wrapper and `{% block body_class %}content-top{% endblock %}` for full-width, responsive layout. Reusable for forms, content pages, etc. Defined in `crud.css`. Avoid narrow wrappers (e.g. 640px) that feel cramped on PC.
+- **Design tokens**: Use tokens from `variables.css`; avoid hardcoded colors, shadows, radii; use `var(--transition)` for transitions. Tokens include `--accent-hover`, `--destructive-hover`, `--primary-darker`, `--radius-pill`, `--radius-xl`, `--shadow-sm/md/lg`.
+- **Class consistency**: Prefer shared classes (`btn`, `btn-primary`, `form-control`, `crud-panel`) over feature-specific variants; use `docs-btn` only in docs section. Reuse `action-btn` for table row actions (admin, CRUD).
 - **Utilities and reuse**: Prefer shared utilities (e.g. `.scrollbar-thin`); reuse existing classes (`btn`, `form-control`, `crud-panel-title`, etc.); extract repeated patterns into base classes when structure appears 3+ times
 - **File organization**: Add styles to the appropriate module in `static/css/`; create new modules only when feature-scoped; add new imports in `base.css` if needed; keep one media query block per breakpoint at end of each file
 - **Module rules**: `variables.css` — tokens only; `utilities.css` — reusable utilities only; feature files (`home.css`, `docs.css`, etc.) — use `home-*`, `docs-*` prefixes

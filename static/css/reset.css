@@ -32,7 +32,7 @@ body.content-top .container {
     justify-content: flex-start;
     width: 100%;
     max-width: 100%;
-    padding: 2.2rem clamp(1rem, 2.5vw, 3rem);
+    padding: 2.2rem var(--content-padding);
 }
 
 body.docs-light .container {

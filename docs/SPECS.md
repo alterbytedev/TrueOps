@@ -119,3 +119,43 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-001: Protected Example API Form Page
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date:
+- Related files: `flask_app/routes/example_crud.py`, `app_db/example_api.py`, `templates/example_api_form.html`, `static/css/crud.css`
+
+### Problem Statement
+Need a protected Flask page demonstrating form submission to an external API (JSONPlaceholder) via the backend, with secure API key handling for future use.
+
+### Goals
+- Protected route with form (title, body, userId) that POSTs to JSONPlaceholder via backend
+- Display API response on the page
+- Document how to use and how to store secrets safely in env vars
+
+### Non-Goals
+- Real API authentication (JSONPlaceholder is public)
+- Persisting API responses to database
+
+### Constraints
+- API call must be server-side only
+- Follow AGENTS.md "Add a protected Flask route" playbook
+- Use @login_required, url_for, CSRF on forms
+
+### Acceptance Criteria
+- [x] `/example-api-form` requires login; unauthenticated users redirect to login
+- [x] Form includes CSRF token and submits via POST
+- [x] API call is made from Flask backend only (no client-side fetch)
+- [x] Valid submission shows the API response on the page
+- [x] Invalid submission (missing title/body) shows flash and stays on form
+- [x] Page documents how to use and how to store secrets in env vars
+- [x] Nav link "Example API Form" appears under Example Editor Menu for logged-in editor+ users
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passes
+- Manual: Login, navigate to Example API Form, submit form, verify response displays
+

@@ -5,8 +5,8 @@
     border-color: var(--primary);
 }
 .btn-primary:hover {
-    background: #27272a;
-    border-color: #27272a;
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
     color: var(--primary-foreground);
     box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) var(--ring);
 }

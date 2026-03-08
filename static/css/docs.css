@@ -287,7 +287,7 @@
     color: #0369a1;
     border: 1px solid #e0f2fe;
     background: #f0f9ff;
-    border-radius: 6px;
+    border-radius: var(--radius);
     font-size: 0.75rem;
     font-weight: 500;
     padding: 0.2rem 0.5rem;
@@ -327,8 +327,8 @@
 }
 
 .docs-btn-primary:hover {
-    background: #27272a;
-    border-color: #27272a;
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
     color: var(--primary-foreground);
     text-decoration: none;
 }
@@ -357,14 +357,14 @@
 }
 
 .docs-btn-solid {
-    background: #111827;
-    border-color: #111827;
+    background: var(--primary-darker);
+    border-color: var(--primary-darker);
     color: #ffffff;
 }
 
 .docs-btn-solid:hover {
-    background: #1f2937;
-    border-color: #1f2937;
+    background: var(--primary-darker-hover);
+    border-color: var(--primary-darker-hover);
     color: #ffffff;
 }
 
@@ -375,8 +375,8 @@
 }
 
 .docs-btn-danger:hover {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: var(--destructive-hover);
+    border-color: var(--destructive-hover);
     color: #ffffff;
 }
 
@@ -385,7 +385,7 @@
 /* Docs reading view — unified width wrapper for actions + article */
 .docs-reading-wrap {
     width: 100%;
-    max-width: min(920px, calc(100% - 2rem));
+    max-width: min(var(--content-reading-max), calc(100% - 2rem));
     margin: 0 auto;
     padding: 0 0.5rem;
 }
@@ -442,7 +442,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 0.75rem;
-    max-width: 1040px;
+    max-width: var(--content-reading-max);
     margin: 0 auto;
 }
 
@@ -698,7 +698,7 @@
     font-family: 'Roboto', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     padding: 0.15rem 0.4rem;
     font-size: 0.875em;
 }
@@ -761,7 +761,7 @@
     margin-bottom: 0;
 }
 
-.docs-editor-clean { max-width: 1040px; margin: 0 auto; }
+.docs-editor-clean { max-width: var(--content-reading-max); margin: 0 auto; }
 
 .docs-editor-form label {
     margin-bottom: 0;
@@ -847,7 +847,7 @@ body.docs-light select:focus {
     padding: 0.2rem 0.5rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--primary);
     color: var(--primary-foreground);
 }
@@ -1038,7 +1038,7 @@ body.docs-light select:focus {
    ========================================================================== */
 .docs-index {
     width: 100%;
-    max-width: 1280px;
+    max-width: var(--content-max);
     margin: 0 auto;
 }
 
@@ -1178,7 +1178,7 @@ body.docs-light select:focus {
     padding: 0.25rem 0.625rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     text-decoration: none;
     transition: background var(--transition), color var(--transition), border-color var(--transition);
     border: 1px solid var(--border);
@@ -1248,7 +1248,7 @@ body.docs-light select:focus {
     flex-direction: column;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border-radius: var(--radius-xl);
     overflow: hidden;
     transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
 }
@@ -1335,7 +1335,7 @@ body.docs-light select:focus {
     color: var(--muted-foreground);
     background: #f1f5f9;
     padding: 0.2rem 0.5rem;
-    border-radius: 6px;
+    border-radius: var(--radius);
     text-decoration: none;
     transition: background 0.15s ease, color 0.15s ease;
 }
@@ -1388,7 +1388,7 @@ body.docs-light select:focus {
 }
 
 @media (max-width: 768px) {
-    .container { padding: 1.15rem 0.9rem; }
+    .container { padding: 1.15rem var(--content-padding); }
     .docs-reading-wrap {
         max-width: 100%;
         padding: 0;

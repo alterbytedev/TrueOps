@@ -3,7 +3,7 @@
     width: 100%;
     max-width: 100%;
     margin-top: 24px;
-    padding: 0 1.5rem 32px;
+    padding: 0 var(--content-padding) 32px;
 }
 
 .admin-header {
@@ -35,7 +35,7 @@
 
 .badge {
     padding: 0.25rem 0.75rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 0.75rem;
     font-weight: 600;
 }
@@ -75,12 +75,12 @@
 
 .action-btn.btn-delete {
     color: var(--destructive);
-    border-color: rgba(220, 38, 38, 0.35);
+    border-color: var(--destructive-border);
 }
 
 .action-btn.btn-delete:hover {
-    background: rgba(220, 38, 38, 0.08);
-    border-color: rgba(220, 38, 38, 0.5);
+    background: var(--destructive-muted);
+    border-color: var(--destructive-border-hover);
 }
 
 .modal-form { margin-top: 1.5rem; }

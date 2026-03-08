@@ -5,8 +5,15 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 ## Design Tokens
 
 - Use design tokens from `variables.css`; avoid hardcoded colors, shadows, or radii.
-- Add new tokens for repeated values (e.g. `--shadow-*`, `--status-*`, `--brand-*`).
+- Add new tokens for repeated values (e.g. `--shadow-*`, `--status-*`, `--brand-*`, `--destructive-hover`, `--radius-pill`).
 - Use `var(--transition)` for transitions instead of `0.15s ease` or similar literals.
+- Available tokens: `--accent-hover`, `--destructive-hover`, `--primary-darker`, `--radius`, `--radius-lg`, `--radius-xl`, `--radius-pill`, `--shadow-sm`, `--shadow-md`, `--shadow-lg`.
+
+## Class Consistency
+
+- **Buttons**: Use `btn` + variant (`btn-primary`, `btn-secondary`, `btn-ghost`, `btn-danger`) for forms and modals. Use `docs-btn` + variant only in docs section. Use `action-btn` for table row actions (Edit, Delete).
+- **Panels/cards**: Use `crud-panel` for CRUD tables and forms; `card` for auth and simple forms; `docs-card` / `docs-index-card` in docs section.
+- **Forms**: Use `form-group`, `form-label`, `form-control`, `form-compact` consistently. Avoid one-off form styles.
 
 ## Utilities and Reuse
 

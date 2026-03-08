@@ -17,8 +17,15 @@
     --secondary-foreground: #18181b;
     --destructive: #dc2626;
     --destructive-foreground: #fafafa;
+    --destructive-hover: #b91c1c;
+    --destructive-muted: rgba(220, 38, 38, 0.08);
+    --destructive-border: rgba(220, 38, 38, 0.35);
+    --destructive-border-hover: rgba(220, 38, 38, 0.5);
+    --destructive-ring: rgba(220, 38, 38, 0.4);
     --radius: 0.375rem;       /* 6px, shadcn rounded-md */
-    --radius-lg: 0.5rem;      /* 8px */
+    --radius-lg: 0.5rem;     /* 8px */
+    --radius-xl: 0.75rem;     /* 12px */
+    --radius-pill: 9999px;
     --ring-offset: 2px;
     --input-height: 2.25rem;   /* h-9 */
     --transition: 0.15s ease;
@@ -38,8 +45,15 @@
     --azure-light: var(--primary);
     --accent-color: var(--primary);
     --accent-hover: #27272a;
+    --primary-darker: #111827;
+    --primary-darker-hover: #1f2937;
     --text-primary: var(--foreground);
     --text-secondary: var(--muted-foreground);
     --error-color: var(--destructive);
     --glass-border: var(--border);
+    /* Content width — consistent across pages (wide on PC, responsive on mobile) */
+    --content-max: 1280px;
+    --content-reading-max: 960px;
+    --content-narrow-max: 720px;
+    --content-padding: clamp(1rem, 2.5vw, 2.5rem);
 }

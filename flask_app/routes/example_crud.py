@@ -1,9 +1,12 @@
+import json
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app_db import ensure_example_crud_table, get_sql_engine
+from app_db.example_api import post_to_jsonplaceholder
 
 bp = Blueprint("example_crud", __name__)
 
@@ -122,6 +125,41 @@ def example_form():
         return redirect(url_for("example_crud.example_form"))
 
     return render_template("example_form.html")
+
+
+@bp.route("/example-api-form", methods=["GET", "POST"])
+@login_required
+def example_api_form():
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        body = (request.form.get("body") or "").strip()
+        try:
+            user_id = int(request.form.get("userId") or "1")
+        except ValueError:
+            user_id = 1
+
+        if not title:
+            flash("Title is required.")
+            return redirect(url_for("example_crud.example_api_form"))
+        if not body:
+            flash("Body is required.")
+            return redirect(url_for("example_crud.example_api_form"))
+
+        response_json, error = post_to_jsonplaceholder(title, body, user_id)
+        if error:
+            flash(f"API request failed: {error}")
+            return redirect(url_for("example_crud.example_api_form"))
+
+        api_response_str = json.dumps(response_json, indent=2) if response_json else ""
+        return render_template(
+            "example_api_form.html",
+            api_response=api_response_str,
+            form_title=title,
+            form_body=body,
+            form_user_id=user_id,
+        )
+
+    return render_template("example_api_form.html")
 
 
 @bp.route("/example-crud/delete/<int:item_id>", methods=["POST"])

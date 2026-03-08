@@ -37,7 +37,7 @@ Use these when the feature type is clear. Replace only the placeholder.
 ```
 Add a protected Flask page: <put your page or feature here>.
 
-Follow AGENTS.md §8 "Add a protected Flask route". Use @login_required, url_for, CSRF on forms. If new blueprint: import and register in flask_app/__init__.py. Extend base.html, use design system classes (static/css/).
+Follow @AGENTS.md "Add a protected Flask route". Use @login_required, url_for, CSRF on forms. If new blueprint: import and register in flask_app/__init__.py. Extend base.html, use design system classes (static/css/).
 ```
 
 ### New CRUD feature
@@ -45,7 +45,7 @@ Follow AGENTS.md §8 "Add a protected Flask route". Use @login_required, url_for
 ```
 Add a CRUD feature: <put your CRUD feature here>.
 
-Follow AGENTS.md §8 "Add a CRUD feature". Put DB in app_db/<feature>.py (raw SQL via get_sql_engine or ORM per §9). New blueprint → register in flask_app/__init__.py. Templates extend base.html; POST forms include csrf_token. Add nav in base.html if user-facing.
+Follow @AGENTS.md "Add a CRUD feature". Put DB in app_db/<feature>.py (raw SQL via get_sql_engine or ORM per 9). New blueprint → register in flask_app/__init__.py. Templates extend base.html; POST forms include csrf_token. Add nav in base.html if user-facing.
 ```
 
 ### New Streamlit page
@@ -60,14 +60,16 @@ Follow AGENTS.md §8 "Add a Streamlit page". Create streamlit_pages/<name>.py wi
 
 ## Placeholder reference
 
-| Placeholder | Use for | Example |
-|-------------|---------|---------|
-| `<put your feature description here>` | Master prompt; one-line summary | "Reports dashboard for editors" |
-| `<put your page or feature here>` | Flask page | "Team roster view" |
-| `<put your CRUD feature here>` | CRUD feature | "Project milestones" |
-| `<put your Streamlit page here>` | Streamlit page | "Sales by region chart" |
-| `<feature>` | In instructions: Python module name | `reports`, `milestones` |
-| `<name>` | In instructions: Streamlit file name | `sales_regions.py` |
+
+| Placeholder                           | Use for                              | Example                         |
+| ------------------------------------- | ------------------------------------ | ------------------------------- |
+| `<put your feature description here>` | Master prompt; one-line summary      | "Reports dashboard for editors" |
+| `<put your page or feature here>`     | Flask page                           | "Team roster view"              |
+| `<put your CRUD feature here>`        | CRUD feature                         | "Project milestones"            |
+| `<put your Streamlit page here>`      | Streamlit page                       | "Sales by region chart"         |
+| `<feature>`                           | In instructions: Python module name  | `reports`, `milestones`         |
+| `<name>`                              | In instructions: Streamlit file name | `sales_regions.py`              |
+
 
 ---
 
@@ -78,3 +80,4 @@ Follow AGENTS.md §8 "Add a Streamlit page". Create streamlit_pages/<name>.py wi
 - [CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md) — Remove all demo features for a minimal framework
 - [SPECS.md](SPECS.md) — Spec-driven workflow for non-trivial changes
 - [../README.md](../README.md) — Quick start, routes, project layout
+
