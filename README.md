@@ -24,9 +24,9 @@ Flask authentication gateway for Streamlit, with PostgreSQL-backed users and CRU
 | **Streamlit** | 8501           | Dashboards (iframe from Flask) |
 
 
-In production (`run.py --prod`), Streamlit is served under `/streamlit/` behind Nginx.
+In production (`run.py --prod`), Flask is served by **Gunicorn** (WSGI) and Streamlit under `/streamlit/` behind Nginx.
 
-**Stack:** Flask, Flask-Login, Flask-WTF CSRF, Flask-SQLAlchemy, PostgreSQL (`psycopg2`), Streamlit.
+**Stack:** Flask, Gunicorn, Flask-Login, Flask-WTF CSRF, Flask-SQLAlchemy, PostgreSQL (`psycopg2`), Streamlit.
 
 ---
 
@@ -161,7 +161,7 @@ python3 run.py
 
 - **Database:** `DATABASE_URL` **or** `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`.
 - **Required in production:** `SECRET_KEY`.
-- **Optional:** `FLASK_PORT` (default `5001`), `STREAMLIT_PORT` (default `8501`).
+- **Optional:** `FLASK_PORT` (default `5001`), `STREAMLIT_PORT` (default `8501`), `GUNICORN_WORKERS` (default `4`, production only).
 
 PostgreSQL only; no SQLite. Do not hardcode credentials. Production env and full variable table: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#3-environment-variables-reference)**.
 
@@ -170,8 +170,9 @@ PostgreSQL only; no SQLite. Do not hardcode credentials. Production env and full
 ## Project Layout
 
 ```
-run.py              # Starts Flask + Streamlit
-flask_server.py     # Flask entrypoint
+run.py              # Starts Flask + Streamlit (Gunicorn in prod)
+flask_server.py     # Flask dev server entrypoint
+wsgi.py             # WSGI entrypoint for Gunicorn
 streamlit_app.py    # Streamlit entrypoint
 flask_app/          # App factory, blueprints (routes/)
 app_db/             # DB config, models, engine, helpers
@@ -215,7 +216,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 | Command                                                                       | Purpose                                            |
 | ----------------------------------------------------------------------------- | -------------------------------------------------- |
 | `python3 run.py`                                                              | Run app (development)                              |
-| `python3 run.py --prod`                                                       | Run with production wiring (expects Nginx)         |
+| `python3 run.py --prod`                                                       | Run with Gunicorn + Streamlit (expects Nginx)      |
 | `python3 scripts/manage_admin.py create <user> <email> <pass>`                | Create/promote admin                               |
 | `python3 scripts/manage_admin.py list`                                        | List users                                         |
 | `python3 scripts/kill_ports.py`                                               | Free Flask/Streamlit ports (Linux/macOS)           |

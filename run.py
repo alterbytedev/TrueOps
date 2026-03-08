@@ -58,13 +58,27 @@ def run_app():
     # 2. Configure Flask Environment
     flask_env = os.environ.copy()
     flask_env["FLASK_DEBUG"] = "False" if is_prod else "True"
-    
-    print(f"🌐 Starting Flask server (Debug: {'OFF' if is_prod else 'ON'})...")
-    # Pass ports to sub-processes via env
     flask_env["FLASK_PORT"] = str(flask_port)
     flask_env["STREAMLIT_PORT"] = str(streamlit_port)
-    
-    flask_proc = subprocess.Popen([sys.executable, "flask_server.py"], env=flask_env)
+
+    if is_prod:
+        # Production: use Gunicorn (WSGI server)
+        workers = os.environ.get("GUNICORN_WORKERS", "4")
+        gunicorn_cmd = [
+            sys.executable, "-m", "gunicorn", "wsgi:app",
+            "-w", workers,
+            "-b", f"127.0.0.1:{flask_port}",
+            "--timeout", "120",
+            "--access-logfile", "-",
+            "--error-logfile", "-",
+            "--capture-output",
+        ]
+        print(f"🌐 Starting Gunicorn (workers={workers})...")
+        flask_proc = subprocess.Popen(gunicorn_cmd, env=flask_env)
+    else:
+        # Development: use Flask dev server
+        print(f"🌐 Starting Flask server (Debug: ON)...")
+        flask_proc = subprocess.Popen([sys.executable, "flask_server.py"], env=flask_env)
     
     print("\n✅ Systems are running!")
     if is_prod:

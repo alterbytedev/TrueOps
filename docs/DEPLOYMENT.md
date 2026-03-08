@@ -85,7 +85,7 @@ Replace `appuser`, `strongpassword`, and `appdb` with your values.
 
 ## 3. Server (Production) Deployment
 
-The app runs with `python3 run.py --prod` and expects Nginx to proxy Flask and Streamlit (under `/streamlit/`).
+The app runs with `python3 run.py --prod` and expects Nginx to proxy Flask and Streamlit (under `/streamlit/`). In production mode, **Flask is served by Gunicorn** (WSGI) with multiple workers; Streamlit runs via its own server.
 
 ### 3.1 Install app and dependencies
 
@@ -121,7 +121,10 @@ DATABASE_URL=postgresql+psycopg2://appuser:strongpassword@127.0.0.1:5432/appdb
 SECRET_KEY=replace-with-a-long-random-secret
 FLASK_PORT=5001
 STREAMLIT_PORT=8501
+GUNICORN_WORKERS=4
 ```
+
+`GUNICORN_WORKERS` controls the number of Gunicorn worker processes (default: 4). Adjust to 2–4 × CPU cores for your server.
 
 Generate a strong `SECRET_KEY` (e.g. `python3 -c "import secrets; print(secrets.token_hex(32))"`) and paste it in place of `replace-with-a-long-random-secret`.
 
@@ -166,7 +169,7 @@ Paste the contents below. **If you use RHEL/Rocky/Fedora**, change `User=www-dat
 
 ```ini
 [Unit]
-Description=Streamlit Gatekeeper (Flask + Streamlit)
+Description=Streamlit Gatekeeper (Gunicorn + Streamlit)
 After=network.target
 
 [Service]
@@ -181,7 +184,7 @@ RestartSec=5
 KillMode=control-group
 TimeoutStopSec=30
 
-# Log to separate files (Flask, Streamlit, and run.py; children inherit parent stdout/stderr)
+# Log to separate files (Gunicorn/Flask, Streamlit, and run.py; children inherit parent stdout/stderr)
 StandardOutput=append:/var/log/streamgatekeeper/application.log
 StandardError=append:/var/log/streamgatekeeper/error.log
 
@@ -345,18 +348,19 @@ sudo systemctl reload nginx
 ## 4. Environment Variables Reference
 
 
-| Variable         | Required   | Default         | Description                                                                  |
-| ---------------- | ---------- | --------------- | ---------------------------------------------------------------------------- |
-| `DATABASE_URL`   | Yes*       | —               | Full PostgreSQL URL, e.g. `postgresql+psycopg2://user:pass@host:5432/dbname` |
-| `DB_USER`        | Yes*       | —               | PostgreSQL user (if not using `DATABASE_URL`)                                |
-| `DB_PASSWORD`    | Yes*       | —               | PostgreSQL password                                                          |
-| `DB_HOST`        | Yes*       | —               | PostgreSQL host                                                              |
-| `DB_PORT`        | Yes*       | —               | PostgreSQL port                                                              |
-| `DB_NAME`        | Yes*       | —               | Database name                                                                |
-| `SECRET_KEY`     | Yes (prod) | —               | Flask secret; **must** set in production                                     |
-| `FLASK_PORT`     | No         | `5001`          | Port for Flask                                                               |
-| `STREAMLIT_PORT` | No         | `8501`          | Port for Streamlit                                                           |
-| `FLASK_DEBUG`    | No         | Set by run mode | `False` for `run.py --prod`                                                  |
+| Variable           | Required   | Default         | Description                                                                  |
+| ------------------ | ---------- | --------------- | ---------------------------------------------------------------------------- |
+| `DATABASE_URL`     | Yes*       | —               | Full PostgreSQL URL, e.g. `postgresql+psycopg2://user:pass@host:5432/dbname` |
+| `DB_USER`          | Yes*       | —               | PostgreSQL user (if not using `DATABASE_URL`)                                |
+| `DB_PASSWORD`      | Yes*       | —               | PostgreSQL password                                                          |
+| `DB_HOST`          | Yes*       | —               | PostgreSQL host                                                              |
+| `DB_PORT`          | Yes*       | —               | PostgreSQL port                                                              |
+| `DB_NAME`          | Yes*       | —               | Database name                                                                |
+| `SECRET_KEY`       | Yes (prod) | —               | Flask secret; **must** set in production                                     |
+| `FLASK_PORT`       | No         | `5001`          | Port for Flask (Gunicorn bind address)                                       |
+| `STREAMLIT_PORT`   | No         | `8501`          | Port for Streamlit                                                           |
+| `GUNICORN_WORKERS` | No         | `4`             | Number of Gunicorn worker processes (prod only)                              |
+| `FLASK_DEBUG`      | No         | Set by run mode | `False` for `run.py --prod`                                                  |
 
 
  Provide either `DATABASE_URL` or all of `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`.
