@@ -230,7 +230,13 @@ You should see `active (running)`. If not, check `sudo journalctl -u streamgatek
 
 ### 3.4.1 Optional: logrotate
 
-To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`:
+To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`. For example:
+
+```bash
+sudo nano /etc/logrotate.d/streamgatekeeper
+```
+
+Paste the configuration below, save, and exit:
 
 ```conf
 /var/log/streamgatekeeper/application.log
@@ -252,6 +258,8 @@ To prevent unbounded log growth, create `/etc/logrotate.d/streamgatekeeper`:
 - **copytruncate** — copy then truncate in place (no service restart needed)
 - **missingok** — do not error if log file is missing
 - **notifempty** — skip rotation if log is empty
+
+To test the config (dry run): `sudo logrotate -d /etc/logrotate.d/streamgatekeeper`
 
 ### 3.5 Nginx configuration (HTTPS)
 
