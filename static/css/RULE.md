@@ -30,6 +30,7 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 ## Module-Specific Rules
 
 - **variables.css**: Design tokens only; no component styles.
+- **inputs.css**: Default styling for `input`, `textarea`, `select`; uniform across all pages.
 - **utilities.css**: Reusable utilities (flex, spacing, scrollbar, etc.); no feature-specific selectors.
 - **home.css**, **docs.css**, etc.**: Feature-scoped styles; use `home-*`, `docs-*` prefixes.
 

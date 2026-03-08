@@ -1,0 +1,48 @@
+/* Default input styling — uniform across all pages. See docs/FRAMEWORK_REFERENCE.md */
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+    display: block;
+    width: 100%;
+    min-height: var(--input-height);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--foreground);
+    background: var(--background);
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+input:not([type="checkbox"]):not([type="radio"])::placeholder,
+textarea::placeholder {
+    color: var(--muted-foreground);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+
+textarea {
+    min-height: 5rem;
+    resize: vertical;
+    height: auto;
+}
+
+select {
+    cursor: pointer;
+    appearance: auto;
+    padding-right: 2rem;
+}
+
+/* Disable focus ring/box-shadow when editing — use .input-no-focus on input/textarea/select */
+.input-no-focus:focus {
+    box-shadow: none;
+    border-color: var(--input);
+}

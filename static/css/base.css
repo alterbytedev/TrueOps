@@ -2,6 +2,7 @@
    Styles are split into maintainable modules; this file imports them in cascade order. */
 @import url('variables.css');
 @import url('reset.css');
+@import url('inputs.css');
 @import url('navbar.css');
 @import url('home.css');
 @import url('footer.css');

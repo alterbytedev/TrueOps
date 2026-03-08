@@ -403,7 +403,7 @@ Use these instead of inline `style="background: ..."`.
 5. Do not add a duplicate flash block; base already shows flashed messages.
 6. For modals, use `components/modal.html` and `AppModal`.
 
-**References:** [AGENTS.md](AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
+**References:** [AGENTS.md](AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
 
 ---
 
@@ -1323,6 +1323,7 @@ See [Part II — Design System](#part-ii--design-system) above for principles, p
 | -------------- | -------------------------------------------- |
 | `variables.css`| Design tokens (colors, radius, fonts)         |
 | `reset.css`    | Reset, body, base layout                     |
+| `inputs.css`   | Default input, textarea, select styling      |
 | `navbar.css`   | Navbar, dropdowns, mobile menu               |
 | `home.css`     | Home page styles                             |
 | `footer.css`   | Footer styles                                |
@@ -1344,7 +1345,7 @@ Defined in `variables.css` (shadcn/UI-style zinc palette):
 | --------------------- | ------------- | -------------------------------------- |
 | `--radius`            | `0.375rem`    | Border radius (buttons, inputs, cards) |
 | `--radius-lg`         | `0.5rem`      | Larger radius (modals, dropdowns)      |
-| `--input-height`      | `2.25rem`     | Height of buttons and text inputs      |
+| `--input-height`      | `2.5rem`      | Min-height of buttons and text inputs  |
 | `--foreground`        | `#09090b`     | Main text                              |
 | `--muted-foreground`  | `#71717a`     | Muted text                              |
 | `--primary`           | `#18181b`     | Primary actions, navbar                |

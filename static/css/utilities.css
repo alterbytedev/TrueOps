@@ -13,26 +13,8 @@
 .btn.w-100 { width: 100%; }
 .btn.w-auto { width: auto; }
 
-.form-control {
-    display: block;
-    width: 100%;
-    height: var(--input-height);
-    padding: 0 0.75rem;
-    border: 1px solid var(--input);
-    border-radius: var(--radius);
-    font-size: 0.875rem;
-    color: var(--foreground);
-    background: var(--background);
-    transition: border-color var(--transition), box-shadow var(--transition);
-}
-.form-control:focus {
-    outline: none;
-    border-color: var(--ring);
-    box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) var(--ring);
-}
-.form-control::placeholder { color: var(--muted-foreground); }
-textarea.form-control { min-height: 5rem; resize: vertical; height: auto; padding: 0.5rem 0.75rem; }
-select.form-control { cursor: pointer; }
+/* form-control inherits from inputs.css; use for semantic grouping with form-label */
+.form-control { /* extends default input styling */ }
 
 .form-label {
     display: block;

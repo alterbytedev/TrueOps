@@ -27,7 +27,9 @@
     --radius-xl: 0.75rem;     /* 12px */
     --radius-pill: 9999px;
     --ring-offset: 2px;
-    --input-height: 2.25rem;   /* h-9 */
+    --focus-ring: rgba(59, 130, 246, 0.35);
+    --focus-ring-width: 2px;
+    --input-height: 2.5rem;   /* comfortable for 14px text */
     --transition: 0.15s ease;
     /* Elevation / shadows */
     --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.04);

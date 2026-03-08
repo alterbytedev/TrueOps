@@ -95,21 +95,9 @@
     color: var(--foreground);
 }
 
-.form-compact input[type="text"],
-.form-compact input[type="number"],
-.form-compact textarea {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-    border-radius: var(--radius);
-    background: var(--background);
-    border: 1px solid var(--input);
-    color: var(--foreground);
-}
-
+/* form-compact inputs inherit from inputs.css */
 .form-compact textarea {
     min-height: 70px;
-    resize: vertical;
 }
 
 .form-compact .btn {
@@ -227,7 +215,7 @@ a.btn {
 }
 
 .example-form-card .form-control {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
 }
 
 .example-form-back {
