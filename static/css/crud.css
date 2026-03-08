@@ -254,14 +254,15 @@ a.btn {
     }
 }
 
-/* Full-width page content — reusable for feature pages (forms, content, etc.) */
+/* Full-width page content — reusable for feature pages (forms, content, etc.)
+   Matches home.html width: comfortable on PC and phone */
 .page-content-full {
     width: 100%;
-    max-width: min(var(--content-max), 100%);
+    max-width: min(var(--content-max), 96vw);
     margin: 0 auto;
     flex-direction: column;
     align-items: stretch;
-    padding: var(--content-padding);
+    padding: 0 clamp(1rem, 3vw, 1.5rem) 2rem;
     gap: 1.25rem;
 }
 

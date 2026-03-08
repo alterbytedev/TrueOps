@@ -222,7 +222,7 @@ flowchart TB
 - **ORM** (Flask-SQLAlchemy): `User`, `DocumentationPage`; core CRUD and auth.
 - **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables (e.g. example_crud_items).
 - **External API helpers** (`lib/rest_client.py`): server-side API calls (e.g. JSONPlaceholder); keep secrets in env vars.
-- DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB_`*).
+- DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB`_*).
 
 ---
 
@@ -417,7 +417,7 @@ Use these instead of inline `style="background: ..."`.
 
 ## 11. Naming conventions
 
-- **CSS**: Use kebab-case (e.g. `crud-panel-title`, `app-modal-actions`). Prefix feature-specific blocks (e.g. `docs-`*, `crud-*`, `admin-*`) to avoid clashes.
+- **CSS**: Use kebab-case (e.g. `crud-panel-title`, `app-modal-actions`). Prefix feature-specific blocks (e.g. `docs-`*, `crud-`*, `admin-*`) to avoid clashes.
 - **Templates**: `snake_case.html` for pages; `components/modal.html` for shared partials.
 - **IDs**: Use kebab-case or snake_case for form fields and JS hooks (e.g. `item-name`, `edit_username`).
 
@@ -1480,7 +1480,7 @@ Legacy aliases: `--text-primary` → `--foreground`, `--text-secondary` → `--m
 
 ### Buttons
 
-Use `**.btn`** plus a variant. Buttons are full-width by default; add `**.w-auto**` for inline buttons.
+Use `**.btn`** plus a variant. Buttons are full-width by default; add `**.w-auto*`* for inline buttons.
 
 
 | Class                                  | Use                                      |
