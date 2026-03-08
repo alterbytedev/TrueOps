@@ -127,7 +127,7 @@ Add relevant checks based on touched areas:
 - Status: Done
 - Priority: P2
 - Target date:
-- Related files: `flask_app/routes/example_crud.py`, `app_db/example_api.py`, `templates/example_api_form.html`, `static/css/crud.css`
+- Related files: `flask_app/routes/example_api_form.py`, `lib/rest_client.py`, `templates/example_api_form.html`, `static/css/crud.css`
 
 ### Problem Statement
 Need a protected Flask page demonstrating form submission to an external API (JSONPlaceholder) via the backend, with secure API key handling for future use.

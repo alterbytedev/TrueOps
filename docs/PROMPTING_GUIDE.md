@@ -56,6 +56,14 @@ Add a Streamlit page: <put your Streamlit page here>.
 Follow AGENTS.md §8 "Add a Streamlit page". Create streamlit_pages/<name>.py with "import streamlit as st". In streamlit_app.py add st.Page(...) and add to st.navigation({...}). No new backend unless needed.
 ```
 
+### Forms that call external APIs
+
+```
+Add a form that submits to an external API: <put your API/form description here>.
+
+Follow AGENTS.md "Add a protected Flask route" and FRAMEWORK_REFERENCE.md §26a. API call must be server-side only (lib/rest_client.py or similar). Store secrets in env vars. Use @login_required, CSRF on forms. See example_api_form blueprint for reference.
+```
+
 ---
 
 ## Placeholder reference
@@ -76,7 +84,7 @@ Follow AGENTS.md §8 "Add a Streamlit page". Create streamlit_pages/<name>.py wi
 ## See also
 
 - [AGENTS.md](AGENTS.md) — Repo map, playbooks, route inventory, security rules
-- [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Architecture, design system, auth, roles, adding pages (beginner-friendly)
+- [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Architecture, design system, auth, roles, adding pages, [§26a forms that call external APIs](FRAMEWORK_REFERENCE.md#26a-forms-that-call-external-apis) (beginner-friendly)
 - [CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md) — Remove all demo features for a minimal framework
 - [SPECS.md](SPECS.md) — Spec-driven workflow for non-trivial changes
 - [../README.md](../README.md) — Quick start, routes, project layout

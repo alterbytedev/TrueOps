@@ -53,7 +53,7 @@ Minimum agent behavior:
   - `routes/`: blueprints per feature
   - `routes/__init__.py`: package marker (required for `from flask_app.routes.<module> import bp`)
   - `routes/permissions.py`: decorators `role_required`, `admin_required` (not a blueprint)
-  - `routes/auth.py`, `admin.py`, `home.py`, `docs.py`, `example_crud.py`, `iframe_app_streamlit.py`: blueprints
+  - `routes/auth.py`, `admin.py`, `home.py`, `docs.py`, `example_crud.py`, `example_api_form.py`, `iframe_app_streamlit.py`: blueprints
 - `app_db/`
   - `__init__.py`: re-exports `db`, `User`, `DocumentationPage`, `get_sql_engine`, `build_database_uri`, role helpers, etc.
   - `base.py`: shared SQLAlchemy instance (`db`)
@@ -64,8 +64,14 @@ Minimum agent behavior:
   - `docs.py`: docs query + persistence helpers
   - `docs_attachments.py`: docs attachment reference scan + orphan housekeeping helpers
   - `engine.py`: shared SQL engine for raw SQL features
-  - `example_crud.py`: feature table bootstrap helper (no `dummydata.py`; that table is expected to exist)
-- `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `example_form.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
+  - `example_crud.py`: feature table bootstrap helper; `ensure_example_crud_table()` creates `example_crud_items` on first use
+- `lib/`
+  - Reusable utilities and integrations used by Flask routes, Streamlit pages, or scripts when needed.
+  - **Prefer putting here:** REST/HTTP API clients (`rest_client.py`), external service helpers (Slack, email, Stripe), pure utility functions (formatting, parsing, validation), third-party SDK wrappers.
+  - **Keep elsewhere:** Database logic → `app_db/`; Flask routes/blueprints → `flask_app/`; feature-specific business logic tightly coupled to one feature → `app_db/<feature>.py` or the route itself.
+  - **Design:** Keep modules stateless and framework-agnostic where possible. Avoid importing Flask or Streamlit; use parameters or env vars for config. Makes code testable and reusable across routes, pages, and scripts.
+  - Current: `rest_client.py` — REST API helpers (e.g. JSONPlaceholder); server-side only; secrets via env vars.
+- `templates/`: Jinja pages (extend `base.html`; no inline styles). Includes `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `docs_index.html`, `docs_view.html`, `docs_editor.html`, `example_crud.html`, `example_form.html`, `example_api_form.html`, `iframe_app_streamlit.html`, `change_password.html`, `components/modal.html`. **Lucide Icons** loaded via CDN in `base.html`; use `<i data-lucide="icon-name"></i>` (see [lucide.dev/icons](https://lucide.dev/icons)).
 - `static/css/`: Modular stylesheets. `base.css` is the entry point that imports `variables.css`, `reset.css`, `inputs.css`, `navbar.css`, `home.css`, `footer.css`, `showcase.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`. See `docs/FRAMEWORK_REFERENCE.md` Part II — Design System and `static/css/RULE.md` for CSS contribution guidelines.
 - `static/images/`: Static assets (logos, images). Referenced from templates.
 - `streamlit_pages/`: Streamlit page modules (e.g. `home.py`, `example/*.py`). Registered in `streamlit_app.py` via `st.Page(...)` and `st.navigation(...)`.
@@ -100,6 +106,7 @@ Read these in order when starting a task:
 - `auth`
 - `admin`
 - `example_crud`
+- `example_api_form`
 - `docs`
 - `iframe_app_streamlit`
 
@@ -122,9 +129,10 @@ Read these in order when starting a task:
   - `/example-crud`
   - `/example-crud/create`
   - `/example-form` (GET: form page, POST: create item)
-  - `/example-api-form` (GET/POST: form submits to JSONPlaceholder API via backend)
   - `/example-crud/edit/<item_id>`
   - `/example-crud/delete/<item_id>`
+- `example_api_form`
+  - `/example-api-form` (GET/POST: form submits to JSONPlaceholder API via backend)
 - `docs`
   - `/docs`
   - `/docs/<slug>`

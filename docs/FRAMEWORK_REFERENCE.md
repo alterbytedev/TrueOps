@@ -9,6 +9,7 @@ This document merges **Architecture Diagrams**, **Design System**, and **Framewo
 ## Table of Contents
 
 **Part I — Architecture & Diagrams**
+
 1. [Runtime & process layout](#1-runtime--process-layout)
 2. [Request flow: user → login → app](#2-request-flow-user--login--app)
 3. [Flask app structure (create_app)](#3-flask-app-structure-create_app)
@@ -25,6 +26,7 @@ This document merges **Architecture Diagrams**, **Design System**, and **Framewo
 12. [Checklist for new pages](#12-checklist-for-new-pages)
 
 **Part III — User Guide**
+
 - [13. Architecture overview (key dirs)](#13-architecture-overview-key-dirs)
 - [14. Authentication](#14-authentication)
 - [15. Protecting pages with @login_required](#15-protecting-pages-with-login_required)
@@ -36,9 +38,11 @@ This document merges **Architecture Diagrams**, **Design System**, and **Framewo
 - [21. CSRF protection on forms](#21-csrf-protection-on-forms)
 - [22. Embedding Streamlit via iframe](#22-embedding-streamlit-via-iframe)
 - [23. Adding a new Streamlit dashboard page](#23-adding-a-new-streamlit-dashboard-page)
+- [23a. Streamlit CRUD patterns](#23a-streamlit-crud-patterns)
 - [24. Navigation bar — showing/hiding links by role](#24-navigation-bar--showinghiding-links-by-role)
 - [25. Managing users](#25-managing-users)
 - [26. Adding a full CRUD feature](#26-adding-a-full-crud-feature)
+- [26a. Forms that call external APIs](#26a-forms-that-call-external-apis)
 - [27. Database access patterns](#27-database-access-patterns)
 - [28. Environment variables](#28-environment-variables)
 - [29. Base CSS & style guide](#29-base-css--style-guide)
@@ -84,6 +88,8 @@ flowchart TB
     RUN -.->|"--prod"| basePath["Streamlit baseUrlPath\n/streamlit/"]
 ```
 
+
+
 - **run.py** starts both servers and (in `--prod`) configures Streamlit for the `/streamlit/` proxy path.
 - **Flask** is the auth/session gateway; **Streamlit** is the dashboard UI, either on its own port (dev) or under Nginx (prod).
 
@@ -122,6 +128,8 @@ sequenceDiagram
     end
 ```
 
+
+
 - All protected routes go through Flask; session is Flask-Login.
 - Streamlit is loaded inside an iframe; in dev the iframe points to `http://localhost:8501`, in prod to `/streamlit/`.
 
@@ -147,19 +155,24 @@ flowchart LR
     blueprints --> init_db
 ```
 
+
+
 ```mermaid
 flowchart TB
     subgraph blueprints["Blueprints"]
         home["home\n/"]
         auth["auth\n/login, /signup, /logout,\n/change-password, /auth-check"]
         admin["admin\n/admin, /admin/settings\n/admin/add|edit|delete"]
-        example_crud["example_crud\n/example-crud/*"]
+        example_crud["example_crud\n/example-crud/*\n/example-form"]
+        example_api_form["example_api_form\n/example-api-form"]
         docs["docs\n/docs, /docs/<slug>\n/docs/editor, /docs/upload-image\n/docs/attachments/*"]
         iframe["iframe_app_streamlit\n/iframe-app-streamlit"]
     end
 
     create_app --> blueprints
 ```
+
+
 
 - One Flask app; blueprints provide routes. Auth is enforced with `@login_required` and role checks where needed.
 
@@ -180,6 +193,10 @@ flowchart TB
         example["example_crud.py"]
     end
 
+    subgraph lib_pkg["lib"]
+        rest_client["rest_client.py\n(REST API helpers)"]
+    end
+
     subgraph usage["Usage"]
         routes["Flask routes"]
         scripts["scripts/"]
@@ -194,14 +211,18 @@ flowchart TB
     base --> example
 
     routes --> app_db
+    routes --> lib_pkg
     scripts --> app_db
 
     app_db --> PG[(PostgreSQL)]
 ```
 
+
+
 - **ORM** (Flask-SQLAlchemy): `User`, `DocumentationPage`; core CRUD and auth.
 - **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables (e.g. example_crud_items).
-- DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB_*`).
+- **External API helpers** (`lib/rest_client.py`): server-side API calls (e.g. JSONPlaceholder); keep secrets in env vars.
+- DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB_`*).
 
 ---
 
@@ -215,9 +236,9 @@ flowchart TB
         basic["Basic Page"]
         components["Streamlit Components"]
         chat_ui["Chat UI"]
-        table_view["PSQL Dummydata"]
-        table_pag["PSQL Pagination Table"]
-        table_editor["PSQL Data Editor"]
+        table_view["Table View Example CRUD"]
+        table_pag["Table Pagination Example CRUD"]
+        table_editor["Table Data Editor Example CRUD"]
     end
 
     nav --> Main["Main Menu"]
@@ -237,6 +258,8 @@ flowchart TB
     table_pag --> table_pag_file["streamlit_pages/example/table_pagination_example_crud.py"]
     table_editor --> table_editor_file["streamlit_pages/example/table_data_editor_example_crud.py"]
 ```
+
+
 
 - Streamlit runs as a separate process; pages live under `streamlit_pages/`. Business logic and DB access stay in `app_db`/Flask; Streamlit focuses on UI.
 
@@ -267,6 +290,8 @@ flowchart LR
     end
 ```
 
+
+
 - **Dev:** User hits Flask; Flask serves HTML with an iframe to `http://localhost:STREAMLIT_PORT`. User (or iframe) talks to Streamlit on that port.
 - **Prod:** Nginx fronts both; Streamlit is mounted at `/streamlit/`; Flask serves pages that embed iframe `src="/streamlit/"`.
 
@@ -274,13 +299,15 @@ flowchart LR
 
 ## Architecture summary
 
-| Layer            | Responsibility                                      |
-|-----------------|------------------------------------------------------|
-| **run.py**      | Start Flask + Streamlit; port cleanup; prod base path |
-| **Flask**       | Auth (Flask-Login), CSRF, session, all HTML routes   |
-| **Streamlit**   | Dashboard UI (multipage), no auth (gated by Flask)   |
-| **app_db**      | PostgreSQL: ORM (User, docs) + raw SQL helpers      |
-| **Templates**   | Jinja; base.html; CSRF on every POST form           |
+
+| Layer         | Responsibility                                        |
+| ------------- | ----------------------------------------------------- |
+| **run.py**    | Start Flask + Streamlit; port cleanup; prod base path |
+| **Flask**     | Auth (Flask-Login), CSRF, session, all HTML routes    |
+| **Streamlit** | Dashboard UI (multipage), no auth (gated by Flask)    |
+| **app_db**    | PostgreSQL: ORM (User, docs) + raw SQL helpers        |
+| **Templates** | Jinja; base.html; CSRF on every POST form             |
+
 
 All access to the app is through Flask first; the dashboard is shown via an iframe to Streamlit (direct in dev, via `/streamlit/` in prod).
 
@@ -313,12 +340,14 @@ HTML and CSS standards for the Flask-based internal tool framework. Use when add
 
 Set `{% block body_class %}` for layout:
 
-| Class | Use |
-|-------|-----|
-| *(none)* | Centered content (e.g. login card). |
-| `content-top` | Full-width, top-aligned (CRUD, admin, list pages). |
-| `docs-light` | Docs section: light background, left-aligned content. |
-| `page-dashboard` | Home/dashboard: full-height iframe, no padding. |
+
+| Class            | Use                                                   |
+| ---------------- | ----------------------------------------------------- |
+| *(none)*         | Centered content (e.g. login card).                   |
+| `content-top`    | Full-width, top-aligned (CRUD, admin, list pages).    |
+| `docs-light`     | Docs section: light background, left-aligned content. |
+| `page-dashboard` | Home/dashboard: full-height iframe, no padding.       |
+
 
 Use a single class or space-separated list, e.g. `content-top page-dashboard` for the dashboard.
 
@@ -388,7 +417,7 @@ Use these instead of inline `style="background: ..."`.
 
 ## 11. Naming conventions
 
-- **CSS**: Use kebab-case (e.g. `crud-panel-title`, `app-modal-actions`). Prefix feature-specific blocks (e.g. `docs-*`, `crud-*`, `admin-*`) to avoid clashes.
+- **CSS**: Use kebab-case (e.g. `crud-panel-title`, `app-modal-actions`). Prefix feature-specific blocks (e.g. `docs-`*, `crud-*`, `admin-*`) to avoid clashes.
 - **Templates**: `snake_case.html` for pages; `components/modal.html` for shared partials.
 - **IDs**: Use kebab-case or snake_case for form fields and JS hooks (e.g. `item-name`, `edit_username`).
 
@@ -417,10 +446,12 @@ How to use this framework to build authenticated, role-protected Flask pages and
 
 The app runs **two processes** started by `run.py`:
 
+
 | Process       | File               | Default Port | Purpose                                            |
 | ------------- | ------------------ | ------------ | -------------------------------------------------- |
-| **Flask**     | `flask_server.py`   | `5001`       | Authentication gateway, HTML pages, API            |
+| **Flask**     | `flask_server.py`  | `5001`       | Authentication gateway, HTML pages, API            |
 | **Streamlit** | `streamlit_app.py` | `8501`       | Data dashboards (embedded inside Flask via iframe) |
+
 
 In **development**, users visit `http://localhost:5001`. The home page (`/`) shows a portal; users navigate to `/iframe-app-streamlit` to load the Streamlit dashboard inside an iframe (pointing to `localhost:8501`). In **production** (`python3 run.py --prod`), Streamlit is reverse-proxied behind `/streamlit/` (typically via Nginx).
 
@@ -450,6 +481,7 @@ Authentication is handled by **Flask-Login**. The implementation lives in `flask
 
 ### Built-in auth routes
 
+
 | Route              | Method   | What it does                                                                                  |
 | ------------------ | -------- | --------------------------------------------------------------------------------------------- |
 | `/login`           | GET/POST | Login form + credential check                                                                 |
@@ -457,6 +489,7 @@ Authentication is handled by **Flask-Login**. The implementation lives in `flask
 | `/logout`          | GET      | Logs out the current user                                                                     |
 | `/change-password` | GET/POST | Change password form (logged-in users only)                                                   |
 | `/auth-check`      | GET      | Returns `200 Authenticated` or `401 Unauthorized`                                             |
+
 
 ### User loader (required by Flask-Login)
 
@@ -547,6 +580,7 @@ Defined in `app_db/user_roles.py`:
 ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin")
 ```
 
+
 | Role        | Typical permissions                          |
 | ----------- | -------------------------------------------- |
 | `viewer`    | Read-only access; default for new sign-ups   |
@@ -554,6 +588,7 @@ ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin")
 | `approval1` | Same as editor (used for approval workflows) |
 | `approval2` | Same as editor (used for approval workflows) |
 | `admin`     | Full access; user management, housekeeping   |
+
 
 ### How roles are stored
 
@@ -714,12 +749,14 @@ Full step-by-step for a new feature page visible to all logged-in users. Follow 
 
 ### Checklist (do all 4 steps)
 
-| Step | What to do | File |
-|------|------------|------|
-| 1 | Create the blueprint file with route and **all imports** | `flask_app/routes/my_feature.py` |
-| 2 | Create the HTML template | `templates/my_feature/index.html` (create folder `my_feature` if needed) |
-| 3 | **Import** the blueprint and **register** it in the app | `flask_app/__init__.py` |
-| 4 | Add a link in the nav bar | `templates/base.html` |
+
+| Step | What to do                                               | File                                                                     |
+| ---- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 1    | Create the blueprint file with route and **all imports** | `flask_app/routes/my_feature.py`                                         |
+| 2    | Create the HTML template                                 | `templates/my_feature/index.html` (create folder `my_feature` if needed) |
+| 3    | **Import** the blueprint and **register** it in the app  | `flask_app/__init__.py`                                                  |
+| 4    | Add a link in the nav bar                                | `templates/base.html`                                                    |
+
 
 ### Step 1 — Create the blueprint
 
@@ -937,10 +974,12 @@ Two steps: create the page file, then register it in `streamlit_app.py`. If the 
 
 ### Checklist
 
-| Step | What to do | File |
-|------|------------|------|
-| 1 | Create the Streamlit page script (must import `streamlit`) | `streamlit_pages/my_dashboard.py` |
-| 2 | Add a `st.Page(...)` variable and add it to the navigation in `streamlit_app.py` | `streamlit_app.py` |
+
+| Step | What to do                                                                       | File                              |
+| ---- | -------------------------------------------------------------------------------- | --------------------------------- |
+| 1    | Create the Streamlit page script (must import `streamlit`)                       | `streamlit_pages/my_dashboard.py` |
+| 2    | Add a `st.Page(...)` variable and add it to the navigation in `streamlit_app.py` | `streamlit_app.py`                |
+
 
 ### Step 1 — Create the page module
 
@@ -1001,27 +1040,53 @@ Use this list if a new page doesn't work or the app won't start.
 
 **Flask (new route / blueprint)**
 
-| Problem | Cause | Fix |
-|--------|--------|-----|
-| `NameError: name 'my_feature_bp' is not defined` | Blueprint used in `register_blueprint` but not imported | In `flask_app/__init__.py` add: `from flask_app.routes.my_feature import bp as my_feature_bp` |
-| 404 when opening `/my-feature` | Blueprint not registered, or wrong URL | Ensure `app.register_blueprint(my_feature_bp)` is inside `create_app()` and the route path is correct |
-| `TemplateNotFound` | Template path doesn't match `render_template(...)` | Create `templates/my_feature/index.html` if you use `render_template("my_feature/index.html")` |
-| Nav link 404 or build error | Wrong blueprint or function name in `url_for` | Use `url_for("my_feature.my_feature_page")` — same names as in the blueprint and the `def` |
-| "Access denied" or role page not visible | Forgot `role_required` import or wrong decorator order | Add `from flask_app.routes.permissions import role_required` and use order: `@bp.route` → `@login_required` → `@role_required` |
+
+| Problem                                          | Cause                                                   | Fix                                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `NameError: name 'my_feature_bp' is not defined` | Blueprint used in `register_blueprint` but not imported | In `flask_app/__init__.py` add: `from flask_app.routes.my_feature import bp as my_feature_bp`                                  |
+| 404 when opening `/my-feature`                   | Blueprint not registered, or wrong URL                  | Ensure `app.register_blueprint(my_feature_bp)` is inside `create_app()` and the route path is correct                          |
+| `TemplateNotFound`                               | Template path doesn't match `render_template(...)`      | Create `templates/my_feature/index.html` if you use `render_template("my_feature/index.html")`                                 |
+| Nav link 404 or build error                      | Wrong blueprint or function name in `url_for`           | Use `url_for("my_feature.my_feature_page")` — same names as in the blueprint and the `def`                                     |
+| "Access denied" or role page not visible         | Forgot `role_required` import or wrong decorator order  | Add `from flask_app.routes.permissions import role_required` and use order: `@bp.route` → `@login_required` → `@role_required` |
+
 
 **Streamlit (new dashboard page)**
 
-| Problem | Cause | Fix |
-|--------|--------|-----|
-| New page doesn't appear in sidebar | Page not added to `st.navigation(...)` | Add `my_dashboard_page` to one of the lists, e.g. `"Main Menu": [home_page, my_dashboard_page]` |
-| Blank page or "File not found" | Wrong path in `st.Page(...)` | Use `"streamlit_pages/my_dashboard.py"` (with `streamlit_pages/`, forward slashes) |
-| Error when opening the page | Missing `import streamlit as st` in the page file | Put `import streamlit as st` at the top of `streamlit_pages/my_dashboard.py` |
+
+| Problem                            | Cause                                             | Fix                                                                                             |
+| ---------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| New page doesn't appear in sidebar | Page not added to `st.navigation(...)`            | Add `my_dashboard_page` to one of the lists, e.g. `"Main Menu": [home_page, my_dashboard_page]` |
+| Blank page or "File not found"     | Wrong path in `st.Page(...)`                      | Use `"streamlit_pages/my_dashboard.py"` (with `streamlit_pages/`, forward slashes)              |
+| Error when opening the page        | Missing `import streamlit as st` in the page file | Put `import streamlit as st` at the top of `streamlit_pages/my_dashboard.py`                    |
+
 
 **Forms (Flask)**
 
-| Problem | Cause | Fix |
-|--------|--------|-----|
+
+| Problem                          | Cause                          | Fix                                                                                   |
+| -------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
 | "Your session expired" on submit | CSRF token missing in the form | In the form add: `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">` |
+
+
+---
+
+## 23a. Streamlit CRUD patterns
+
+The framework includes three Streamlit examples that display and edit PostgreSQL data. All use `app_db.get_sql_engine()` and the `example_crud_items` table. Business logic stays in `app_db`; Streamlit focuses on UI.
+
+
+| Page                               | File                                                        | Pattern                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Table View Example CRUD**        | `streamlit_pages/example/table_view_example_crud.py`        | Simple `st.dataframe` with `@st.cache_data`; read-only display                                    |
+| **Table Pagination Example CRUD**  | `streamlit_pages/example/table_pagination_example_crud.py`  | Paginated table with search (name/description); `LIMIT`/`OFFSET`                                  |
+| **Table Data Editor Example CRUD** | `streamlit_pages/example/table_data_editor_example_crud.py` | `st.data_editor` with inline editing; uses `app_db.example_crud.update_item()` to persist changes |
+
+
+### Key patterns
+
+- **Caching**: Use `@st.cache_data(ttl=60)` for DB queries to avoid repeated hits.
+- **Pagination**: Compute `total_pages` from `COUNT(*)`; use `LIMIT`/`OFFSET` in the main query.
+- **Data editor**: Compare edited DataFrame to original; call `update_item()` for changed rows; call `load_table.clear()` to invalidate cache after save.
 
 ---
 
@@ -1051,11 +1116,12 @@ The framework uses a context processor `can_show_editor_menu` (from `EDITOR_MENU
 {% if can_show_editor_menu %}
 <div class="nav-dropdown">
     <button class="nav-dropdown-toggle" type="button">
-        Editor Menu <span class="nav-dropdown-caret">▾</span>
+        Example Features <span class="nav-dropdown-caret">▾</span>
     </button>
     <div class="nav-dropdown-menu">
         <a href="{{ url_for('example_crud.example_crud') }}">Example CRUD</a>
         <a href="{{ url_for('example_crud.example_form') }}">Example Form</a>
+        <a href="{{ url_for('example_api_form.example_api_form') }}">Example API Form</a>
     </div>
 </div>
 {% endif %}
@@ -1250,6 +1316,55 @@ def delete_item(item_id):
 
 ---
 
+## 26a. Forms that call external APIs
+
+For forms that submit data to an external API (e.g. REST), make the API call **server-side only**. This keeps API keys and secrets out of the browser. The framework includes an example at `/example-api-form`.
+
+### How it works
+
+1. **Flask route** receives the POST; validates input; calls a `lib` helper that performs the HTTP request.
+2. **API helper** (`lib/rest_client.py`) uses `requests`; reads base URL and optional API key from environment variables.
+3. **Response** is passed back to the template for display (or stored in DB if needed).
+
+### Example — JSONPlaceholder
+
+> **FRAMEWORK CODE** — `flask_app/routes/example_api_form.py` and `lib/rest_client.py` — reference implementation.
+
+```python
+# lib/rest_client.py
+def post_to_jsonplaceholder(title: str, body: str, user_id: int = 1) -> tuple[dict | None, str | None]:
+    """POST to JSONPlaceholder /posts. Returns (response_json, error_message)."""
+    base_url = os.environ.get("EXAMPLE_API_BASE_URL", "https://jsonplaceholder.typicode.com").rstrip("/")
+    url = f"{base_url}/posts"
+    headers = {"Content-Type": "application/json; charset=UTF-8"}
+    api_key = os.environ.get("EXAMPLE_API_SECRET_KEY")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    payload = {"title": title, "body": body, "userId": user_id}
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=10)
+        response.raise_for_status()
+        return response.json(), None
+    except requests.RequestException as exc:
+        return None, str(exc)
+```
+
+### Storing secrets
+
+- Set `EXAMPLE_API_SECRET_KEY` (or similar) in your environment. Never commit secrets to git.
+- Use a `.env` file (add to `.gitignore`) or your deployment platform's secret store (e.g. Heroku Config Vars, AWS Secrets Manager).
+
+### Environment variables
+
+
+| Variable                 | Purpose                                                                 |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `EXAMPLE_API_BASE_URL`   | Override API base URL (default: `https://jsonplaceholder.typicode.com`) |
+| `EXAMPLE_API_SECRET_KEY` | Optional Bearer token for authenticated APIs                            |
+
+
+---
+
 ## 27. Database access patterns
 
 ### ORM (Flask-SQLAlchemy)
@@ -1297,19 +1412,23 @@ Always sourced from `app_db/config.py` via environment variables. Never hardcode
 
 ## 28. Environment variables
 
-| Variable         | Required | Default        | Purpose                                         |
-| ---------------- | -------- | -------------- | ----------------------------------------------- |
-| `DATABASE_URL`   | Yes*     | —              | Full PostgreSQL connection string               |
-| `DB_USER`        | Yes*     | —              | PostgreSQL user (alternative to `DATABASE_URL`) |
-| `DB_PASSWORD`    | Yes*     | —              | PostgreSQL password                             |
-| `DB_HOST`        | Yes*     | —              | PostgreSQL host                                 |
-| `DB_PORT`        | Yes*     | —              | PostgreSQL port                                 |
-| `DB_NAME`        | Yes*     | —              | PostgreSQL database name                        |
-| `SECRET_KEY`     | Prod     | `dev-only-...` | Flask secret key (required in production)       |
-| `FLASK_PORT`     | No       | `5001`         | Flask server port                               |
-| `STREAMLIT_PORT` | No       | `8501`         | Streamlit server port                           |
 
-Provide either `DATABASE_URL` **or** all five `DB_*` variables.
+| Variable                 | Required | Default                                | Purpose                                               |
+| ------------------------ | -------- | -------------------------------------- | ----------------------------------------------------- |
+| `DATABASE_URL`           | Yes*     | —                                      | Full PostgreSQL connection string                     |
+| `DB_USER`                | Yes*     | —                                      | PostgreSQL user (alternative to `DATABASE_URL`)       |
+| `DB_PASSWORD`            | Yes*     | —                                      | PostgreSQL password                                   |
+| `DB_HOST`                | Yes*     | —                                      | PostgreSQL host                                       |
+| `DB_PORT`                | Yes*     | —                                      | PostgreSQL port                                       |
+| `DB_NAME`                | Yes*     | —                                      | PostgreSQL database name                              |
+| `SECRET_KEY`             | Prod     | `dev-only-...`                         | Flask secret key (required in production)             |
+| `FLASK_PORT`             | No       | `5001`                                 | Flask server port                                     |
+| `STREAMLIT_PORT`         | No       | `8501`                                 | Streamlit server port                                 |
+| `EXAMPLE_API_BASE_URL`   | No       | `https://jsonplaceholder.typicode.com` | Base URL for Example API Form                         |
+| `EXAMPLE_API_SECRET_KEY` | No       | —                                      | Optional Bearer token for authenticated external APIs |
+
+
+Provide either `DATABASE_URL` **or** all five `DB_`* variables.
 
 ---
 
@@ -1319,21 +1438,23 @@ See [Part II — Design System](#part-ii--design-system) above for principles, p
 
 `static/css/base.css` is the **entry point** for all HTML pages (auth, admin, docs, CRUD, etc.). It is loaded by `templates/base.html` and imports modular stylesheets in cascade order:
 
-| Module         | Purpose                                      |
-| -------------- | -------------------------------------------- |
-| `variables.css`| Design tokens (colors, radius, fonts)         |
-| `reset.css`    | Reset, body, base layout                     |
-| `inputs.css`   | Default input, textarea, select styling      |
-| `navbar.css`   | Navbar, dropdowns, mobile menu               |
-| `home.css`     | Home page styles                             |
-| `footer.css`   | Footer styles                                |
-| `showcase.css` | Showcase / landing sections                  |
-| `components.css`| Buttons, forms, cards, alerts, modals       |
-| `docs.css`     | Docs section styles                          |
-| `utilities.css`| Flex, spacing, text utilities                |
-| `crud.css`     | CRUD pages (tables, panels, forms)           |
-| `admin.css`    | Admin panel styles                           |
-| `dashboard.css`| Dashboard / iframe layout                    |
+
+| Module           | Purpose                                 |
+| ---------------- | --------------------------------------- |
+| `variables.css`  | Design tokens (colors, radius, fonts)   |
+| `reset.css`      | Reset, body, base layout                |
+| `inputs.css`     | Default input, textarea, select styling |
+| `navbar.css`     | Navbar, dropdowns, mobile menu          |
+| `home.css`       | Home page styles                        |
+| `footer.css`     | Footer styles                           |
+| `showcase.css`   | Showcase / landing sections             |
+| `components.css` | Buttons, forms, cards, alerts, modals   |
+| `docs.css`       | Docs section styles                     |
+| `utilities.css`  | Flex, spacing, text utilities           |
+| `crud.css`       | CRUD pages (tables, panels, forms)      |
+| `admin.css`      | Admin panel styles                      |
+| `dashboard.css`  | Dashboard / iframe layout               |
+
 
 To add styles for a new feature, create a new module (e.g. `my_feature.css`) and add `@import url('my_feature.css');` in `base.css` in the appropriate position.
 
@@ -1341,25 +1462,28 @@ To add styles for a new feature, create a new module (e.g. `my_feature.css`) and
 
 Defined in `variables.css` (shadcn/UI-style zinc palette):
 
-| Variable              | Typical value | Use for                                |
-| --------------------- | ------------- | -------------------------------------- |
-| `--radius`            | `0.375rem`    | Border radius (buttons, inputs, cards) |
-| `--radius-lg`         | `0.5rem`      | Larger radius (modals, dropdowns)      |
-| `--input-height`      | `2.5rem`      | Min-height of buttons and text inputs  |
-| `--foreground`        | `#09090b`     | Main text                              |
-| `--muted-foreground`  | `#71717a`     | Muted text                              |
-| `--primary`           | `#18181b`     | Primary actions, navbar                |
-| `--primary-foreground`| `#fafafa`    | Text on primary background             |
-| `--muted`             | `#f4f4f5`     | Muted backgrounds (hover, panels)      |
-| `--border`            | `#e4e4e7`     | Default border color                   |
-| `--destructive`       | `#dc2626`     | Danger buttons, errors                 |
-| `--transition`        | `0.15s ease`  | Hover/focus transitions                |
+
+| Variable               | Typical value | Use for                                |
+| ---------------------- | ------------- | -------------------------------------- |
+| `--radius`             | `0.375rem`    | Border radius (buttons, inputs, cards) |
+| `--radius-lg`          | `0.5rem`      | Larger radius (modals, dropdowns)      |
+| `--input-height`       | `2.5rem`      | Min-height of buttons and text inputs  |
+| `--foreground`         | `#09090b`     | Main text                              |
+| `--muted-foreground`   | `#71717a`     | Muted text                             |
+| `--primary`            | `#18181b`     | Primary actions, navbar                |
+| `--primary-foreground` | `#fafafa`     | Text on primary background             |
+| `--muted`              | `#f4f4f5`     | Muted backgrounds (hover, panels)      |
+| `--border`             | `#e4e4e7`     | Default border color                   |
+| `--destructive`        | `#dc2626`     | Danger buttons, errors                 |
+| `--transition`         | `0.15s ease`  | Hover/focus transitions                |
+
 
 Legacy aliases: `--text-primary` → `--foreground`, `--text-secondary` → `--muted-foreground`, `--accent-color` → `--primary`, `--error-color` → `--destructive`, `--glass-border` → `--border`.
 
 ### Buttons
 
-Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto`** for inline buttons.
+Use `**.btn`** plus a variant. Buttons are full-width by default; add `**.w-auto**` for inline buttons.
+
 
 | Class                                  | Use                                      |
 | -------------------------------------- | ---------------------------------------- |
@@ -1370,6 +1494,7 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 | `btn btn-small`                        | Smaller height for table row actions     |
 | `btn w-auto`                           | Don't stretch to full width              |
 | `btn w-100`                            | Full width (explicit)                    |
+
 
 **Examples:**
 
@@ -1382,11 +1507,13 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 
 ### Forms
 
+
 | Class          | Element                       | Use                                       |
 | -------------- | ----------------------------- | ----------------------------------------- |
 | `form-group`   | `div`                         | Wraps label + input; adds bottom margin   |
 | `form-label`   | `label`                       | Label above input (muted, 0.875rem)       |
 | `form-control` | `input`, `select`, `textarea` | Styled field (border, radius, focus ring) |
+
 
 **Examples:**
 
@@ -1413,12 +1540,14 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 
 ### Cards
 
+
 | Class         | Use                                              |
 | ------------- | ------------------------------------------------ |
 | `card`        | Container (white background, border, 8px radius) |
 | `card-header` | Optional title area with bottom border           |
 | `card-body`   | Main content (optional wrapper)                  |
-| `card-footer` | Optional footer with top border                 |
+| `card-footer` | Optional footer with top border                  |
+
 
 **Example:**
 
@@ -1434,12 +1563,14 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 
 ### Alerts (flash / messages)
 
+
 | Class           | Use                        |
 | --------------- | -------------------------- |
 | `alert`         | Base (padding, radius)     |
 | `alert-danger`  | Error / warning (red tint) |
 | `alert-success` | Success (green tint)       |
 | `alert-info`    | Info (blue tint)           |
+
 
 **Example:**
 
@@ -1449,6 +1580,7 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 ```
 
 ### Layout & flexbox
+
 
 | Class                     | Effect                        |
 | ------------------------- | ----------------------------- |
@@ -1460,13 +1592,14 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 | `flex-row`                | `flex-direction: row`         |
 | `flex-column`             | `flex-direction: column`      |
 | `flex-wrap`               | `flex-wrap: wrap`             |
-| `flex-grow-1`             | `flex-grow: 1`                 |
+| `flex-grow-1`             | `flex-grow: 1`                |
 | `align-items-center`      | Align items vertically center |
 | `align-items-start`       | Align items to start          |
 | `justify-content-between` | Space between                 |
 | `justify-content-center`  | Center horizontally           |
 | `justify-content-end`     | Align to end                  |
 | `gap-1` … `gap-5`         | Gap 0.25rem … 1.5rem          |
+
 
 **Example:**
 
@@ -1479,6 +1612,7 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 
 ### Spacing
 
+
 | Class                      | Effect                           |
 | -------------------------- | -------------------------------- |
 | `m-0`                      | margin: 0                        |
@@ -1488,7 +1622,9 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 | `me-1`, `me-2`             | margin-right                     |
 | `p-0`, `p-2`, `p-3`, `p-4` | padding 0, 0.5rem, 0.75rem, 1rem |
 
+
 ### Text
+
 
 | Class          | Effect              |
 | -------------- | ------------------- |
@@ -1499,13 +1635,16 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 | `text-primary` | Primary text color  |
 | `small`        | font-size: 0.875rem |
 
+
 ### Row / Col (simple grid)
+
 
 | Class      | Use                     |
 | ---------- | ----------------------- |
 | `row`      | Flex container with gap |
 | `col`      | Flex child (grows)      |
 | `col-auto` | Flex child (no grow)    |
+
 
 **Example:**
 
@@ -1518,19 +1657,21 @@ Use **`.btn`** plus a variant. Buttons are full-width by default; add **`.w-auto
 
 ### Summary — quick reference
 
+
 | Need                | Classes                                                     |
 | ------------------- | ----------------------------------------------------------- |
 | Primary button      | `btn btn-primary` or `btn`                                  |
-| Secondary button   | `btn btn-secondary w-auto`                                 |
-| Danger button      | `btn btn-danger`                                            |
-| Input              | `form-control` (or plain `input`)                           |
-| Label              | `form-label`                                                |
-| Group label + input| `form-group`                                                |
-| Card               | `card` + optional `card-header`, `card-body`, `card-footer` |
-| Error message      | `alert alert-danger`                                        |
-| Flex row, spaced   | `d-flex justify-content-between align-items-center gap-3`    |
-| Muted text         | `text-muted`                                                |
-| No margin          | `m-0` or `mt-0`, `mb-0`                                     |
+| Secondary button    | `btn btn-secondary w-auto`                                  |
+| Danger button       | `btn btn-danger`                                            |
+| Input               | `form-control` (or plain `input`)                           |
+| Label               | `form-label`                                                |
+| Group label + input | `form-group`                                                |
+| Card                | `card` + optional `card-header`, `card-body`, `card-footer` |
+| Error message       | `alert alert-danger`                                        |
+| Flex row, spaced    | `d-flex justify-content-between align-items-center gap-3`   |
+| Muted text          | `text-muted`                                                |
+| No margin           | `m-0` or `mt-0`, `mb-0`                                     |
+
 
 ---
 
@@ -1603,3 +1744,4 @@ def secret(): ...
 <!-- Embed an internal tool in an iframe -->
 <iframe src="{{ tool_url }}" style="width:100%; height:calc(100vh - 60px); border:none;"></iframe>
 ```
+

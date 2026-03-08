@@ -1,8 +1,7 @@
-"""Backend API helper for example external API calls.
+"""Reusable REST API client helpers.
 
 API calls are made server-side only. For APIs requiring authentication,
-set EXAMPLE_API_SECRET_KEY (or similar) in your environment. Never expose
-secrets to the client.
+set env vars (e.g. EXAMPLE_API_SECRET_KEY). Never expose secrets to the client.
 """
 
 import os

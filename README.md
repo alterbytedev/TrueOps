@@ -115,16 +115,7 @@ docker run -d \
 
 **Linux:** use your distro’s PostgreSQL package. **macOS:** `brew services start postgresql@16`. **Windows:** install from the official PostgreSQL installer and create the database.
 
-Optional — create the `dummydata` table if you use that feature:
-
-```sql
-CREATE TABLE public.dummydata (
-  id serial NOT NULL PRIMARY KEY,
-  name text NOT NULL,
-  email text NOT NULL,
-  created_at timestamp without time zone NULL DEFAULT now()
-);
-```
+The `example_crud_items` table is auto-created on first use when you visit `/example-crud`.
 
 ### 6. Create the first admin user
 
@@ -153,7 +144,7 @@ python3 run.py
 | 2 | Create venv and activate it |
 | 3 | `pip install -r requirements.txt` |
 | 4 | Set `DATABASE_URL` or `DB_*` + `SECRET_KEY` (+ optional ports) |
-| 5 | Start PostgreSQL and create DB (and optional `dummydata` table) |
+| 5 | Start PostgreSQL and create DB (`example_crud_items` auto-created on first use) |
 | 6 | `python3 scripts/manage_admin.py create admin admin@example.com <password>` |
 | 7 | `python3 run.py` → open http://localhost:5001 |
 
@@ -179,6 +170,7 @@ flask_server.py      # Flask entrypoint
 streamlit_app.py   # Streamlit entrypoint
 flask_app/         # App factory, blueprints (routes/)
 app_db/            # DB config, models, engine, helpers
+lib/                # REST clients, utilities (rest_client.py)
 templates/         # Jinja HTML (extend base.html)
 static/css/        # base.css (imports variables, reset, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard)
 streamlit_pages/   # Streamlit pages
@@ -194,7 +186,7 @@ Detailed repo map and read-first order: **[docs/AGENTS.md](docs/AGENTS.md)**.
 - **Auth:** `/login`, `/signup`, `/logout`, `/change-password`, `/auth-check`
 - **Home:** `/` (protected; shows Streamlit iframe)
 - **Admin:** `/admin`, `/admin/settings` (admin only)
-- **CRUD examples:** `/example-crud`
+- **CRUD examples:** `/example-crud`, `/example-api-form`
 - **Docs:** `/docs`, `/docs/<slug>`, `/docs/editor/<id>`, etc.
 - **Streamlit iframe:** `/iframe-app-streamlit`
 
@@ -207,8 +199,7 @@ Full route list, blueprints, and how to protect or restrict by role: **[docs/FRA
 - **User** and **documentation_pages** are ORM-managed; `db.create_all()` runs at startup.
 - **Roles:** viewer, editor, approval1, approval2, admin; role column is ensured at startup.
 - **app_settings:** key-value (e.g. allow_signup); created at startup.
-- **example_crud_items** is created by a startup helper.
-- **dummydata** table must exist if you use that feature; DDL is in the [Quick Start](#quick-start-development) above.
+- **example_crud_items** is created by `ensure_example_crud_table()` when you first visit `/example-crud`.
 
 ---
 

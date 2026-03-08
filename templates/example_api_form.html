@@ -26,7 +26,7 @@
                 <p>For APIs that require authentication, set <code>EXAMPLE_API_SECRET_KEY</code> in your environment. Never commit secrets to git. Use a <code>.env</code> file (add to <code>.gitignore</code>) or your deployment platform's secret store (e.g. Heroku Config Vars, AWS Secrets Manager).</p>
             </div>
 
-            <form action="{{ url_for('example_crud.example_api_form') }}" method="POST" class="form-compact" autocomplete="off">
+            <form action="{{ url_for('example_api_form.example_api_form') }}" method="POST" class="form-compact" autocomplete="off">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label class="form-label" for="title">Title</label>

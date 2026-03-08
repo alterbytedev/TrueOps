@@ -38,3 +38,7 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 
 - Do not add inline `<style>` blocks in templates.
 - Do not use `style="..."` on elements; use classes from the design system.
+
+## See also
+
+- Full design token list: [docs/FRAMEWORK_REFERENCE.md](../docs/FRAMEWORK_REFERENCE.md) §29.
