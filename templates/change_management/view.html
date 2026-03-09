@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/modal.html" import modal %}
 
 {% block title %}{{ cr.title }}{% endblock %}
 {% block body_class %}content-top change-mgmt-view-page{% endblock %}
@@ -11,13 +12,25 @@
             Back to Change Requests
         </a>
         <div class="change-mgmt-toolbar-actions">
+            {% if can_mark_complete and cr.status == 'ready' %}
+            <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" style="display: inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-success btn-small">
+                    <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                    Mark as Complete
+                </button>
+            </form>
+            {% endif %}
             {% if can_edit %}
             <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small">
                 <i data-lucide="pencil" aria-hidden="true" style="margin-right: 0.4em;"></i>
                 Edit
             </a>
+            <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('deleteModal')">
+                <i data-lucide="trash-2" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                Delete
+            </button>
             {% endif %}
-       
         </div>
     </header>
 
@@ -113,40 +126,30 @@
                     </dl>
                 </header>
 
-                    {% if cr.background %}
                     <section class="change-mgmt-view-section">
                         <h2>Background</h2>
-                        <p class="change-mgmt-view-text">{{ cr.background }}</p>
+                        <p class="change-mgmt-view-text">{{ cr.background or '—' }}</p>
                     </section>
-                    {% endif %}
 
-                    {% if cr.current_state %}
                     <section class="change-mgmt-view-section">
                         <h2>Current state of system</h2>
-                        <p class="change-mgmt-view-text">{{ cr.current_state }}</p>
+                        <p class="change-mgmt-view-text">{{ cr.current_state or '—' }}</p>
                     </section>
-                    {% endif %}
 
-                    {% if cr.planned_changes %}
                     <section class="change-mgmt-view-section">
                         <h2>Planned config or changes</h2>
-                        <p class="change-mgmt-view-text">{{ cr.planned_changes }}</p>
+                        <p class="change-mgmt-view-text">{{ cr.planned_changes or '—' }}</p>
                     </section>
-                    {% endif %}
 
-                    {% if cr.rollback_plan %}
                     <section class="change-mgmt-view-section">
                         <h2>Rollback plan</h2>
-                        <p class="change-mgmt-view-text">{{ cr.rollback_plan }}</p>
+                        <p class="change-mgmt-view-text">{{ cr.rollback_plan or '—' }}</p>
                     </section>
-                    {% endif %}
 
-                    {% if cr.execute_at %}
                     <section class="change-mgmt-view-section">
                         <h2>When to execute</h2>
                         <p class="change-mgmt-view-text">{{ cr.execute_at.strftime('%b %d, %Y %H:%M') if cr.execute_at else '—' }}</p>
                     </section>
-                    {% endif %}
 
                     {% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
                     <section class="change-mgmt-view-section">
@@ -162,18 +165,6 @@
                         <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" style="display: inline;">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-primary">Approve (Step 2) — Ready to Execute</button>
-                        </form>
-                    </section>
-                    {% endif %}
-
-                    {% if can_mark_complete and cr.status == 'ready' %}
-                    <section class="change-mgmt-view-section">
-                        <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" style="display: inline;">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-primary">
-                                <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
-                                Mark as Complete
-                            </button>
                         </form>
                     </section>
                     {% endif %}
@@ -195,16 +186,18 @@
                     {% endif %}
                 </div>
             </div>
-            {% if cr.attachment_filename %}
             <aside class="change-mgmt-view-sidebar">
                 <div class="card change-mgmt-pdf-card">
                     <div class="change-mgmt-pdf-header">
                         <h3>Attachment</h3>
+                        {% if cr.attachment_filename %}
                         <a href="{{ attachment_url }}" target="_blank" rel="noopener" class="change-mgmt-pdf-link">
                             <i data-lucide="maximize-2" aria-hidden="true"></i>
                             Open in new tab
                         </a>
+                        {% endif %}
                     </div>
+                    {% if cr.attachment_filename %}
                     <div class="change-mgmt-pdf-viewer">
                         <iframe
                             src="{{ attachment_url }}"
@@ -212,10 +205,37 @@
                             class="change-mgmt-pdf-iframe"
                         ></iframe>
                     </div>
+                    {% else %}
+                    <div class="change-mgmt-no-attachment">
+                        <i data-lucide="file-x" aria-hidden="true"></i>
+                        <p>The requestor dint give us any attachment for this change request</p>
+                    </div>
+                    {% endif %}
                 </div>
             </aside>
-            {% endif %}
     </div>
 </div>
+
+{% if can_edit %}
+<!-- Delete Confirmation Modal -->
+{% call modal('deleteModal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-danger-icon">
+            <i data-lucide="trash-2" aria-hidden="true"></i>
+        </div>
+        <h2>Are you sure?</h2>
+        <p class="app-modal-body-muted">
+            You are about to delete change request <strong id="delete_item_label" class="text-primary">{{ cr.title }}</strong>. This action cannot be undone.
+        </p>
+        <div class="app-modal-actions">
+            <form method="POST" action="{{ url_for('change_management.delete', request_id=cr.id) }}" style="flex: 1;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger w-100">Delete</button>
+            </form>
+            <button type="button" class="btn btn-secondary" onclick="AppModal.close('deleteModal')">Cancel</button>
+        </div>
+    </div>
+{% endcall %}
+{% endif %}
 
 {% endblock %}

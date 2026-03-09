@@ -56,6 +56,16 @@
     color: #15803d;
 }
 
+/* Index table — clickable rows */
+.change-mgmt-index-table tbody tr.change-mgmt-table-row {
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.change-mgmt-index-table tbody tr.change-mgmt-table-row:hover {
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
 /* Form layout — full width with columns */
 .change-mgmt-form-wrapper {
     width: 100%;
@@ -737,6 +747,33 @@ body.change-mgmt-view-page .container > * {
     height: 100%;
     border: none;
     display: block;
+}
+
+.change-mgmt-no-attachment {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 200px;
+    padding: 2rem;
+    background: var(--muted);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-no-attachment svg,
+.change-mgmt-no-attachment .lucide {
+    width: 48px;
+    height: 48px;
+    opacity: 0.5;
+}
+
+.change-mgmt-no-attachment p {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
 }
 
 .change-mgmt-orphan-list {

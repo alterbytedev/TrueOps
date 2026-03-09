@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "components/modal.html" import modal %}
 
 {% block title %}Change Management{% endblock %}
 {% block body_class %}content-top{% endblock %}
@@ -28,7 +27,7 @@
 
         <div class="crud-panel">
             <div class="crud-table-wrapper">
-                <table class="crud-table">
+                <table class="crud-table change-mgmt-index-table">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -37,12 +36,11 @@
                             <th>Status</th>
                             <th>Created by</th>
                             <th>Updated</th>
-                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for item in items %}
-                        <tr>
+                        <tr class="change-mgmt-table-row" data-href="{{ url_for('change_management.view', request_id=item.id) }}">
                             <td>{{ item.id }}</td>
                             <td>
                                 <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
@@ -55,27 +53,10 @@
                             </td>
                             <td>{{ creators.get(item.created_by, 'Unknown') }}</td>
                             <td>{{ item.updated_at.strftime('%b %d, %Y') if item.updated_at else '—' }}</td>
-                            <td>
-                                <div class="actions">
-                                    <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="action-btn">View</a>
-                                    {% if can_mark_complete_fn(item, current_user) %}
-                                    <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=item.id) }}" style="display: inline;">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="action-btn">Mark Complete</button>
-                                    </form>
-                                    {% endif %}
-                                    {% if can_edit_fn(item, current_user) %}
-                                    <a href="{{ url_for('change_management.edit', request_id=item.id) }}" class="action-btn">Edit</a>
-                                    <button type="button" class="action-btn btn-delete delete-item-btn"
-                                        data-id="{{ item.id }}"
-                                        data-title="{{ item.title }}">Delete</button>
-                                    {% endif %}
-                                </div>
-                            </td>
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-muted">No change requests yet.</td>
+                            <td colspan="6" class="text-muted">No change requests yet.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -85,36 +66,14 @@
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
-{% call modal('deleteModal', 'modal-compact') %}
-    <div class="text-center">
-        <div class="app-modal-danger-icon">
-            <i data-lucide="trash-2" aria-hidden="true"></i>
-        </div>
-        <h2>Are you sure?</h2>
-        <p class="app-modal-body-muted">
-            You are about to delete change request <strong id="delete_item_label" class="text-primary">—</strong>. This action cannot be undone.
-        </p>
-        <div class="app-modal-actions">
-            <form id="confirm_delete_form" method="POST" action="#" style="flex: 1;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button id="confirm_delete_btn" type="submit" class="btn btn-danger w-100">Delete</button>
-            </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('deleteModal')">Cancel</button>
-        </div>
-    </div>
-{% endcall %}
-
 <script>
     (function () {
-        var deleteUrlPrefix = "{{ url_for('change_management.delete', request_id=0) }}".replace(/\/0\s*$/, '/');
-        document.querySelectorAll('.delete-item-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var id = btn.getAttribute('data-id');
-                var title = btn.getAttribute('data-title') || 'this change request';
-                document.getElementById('delete_item_label').textContent = title;
-                document.getElementById('confirm_delete_form').action = deleteUrlPrefix + id;
-                AppModal.open('deleteModal');
+        document.querySelectorAll('.change-mgmt-table-row[data-href]').forEach(function (row) {
+            row.addEventListener('click', function (e) {
+                var href = row.getAttribute('data-href');
+                if (href && !e.target.closest('a')) {
+                    window.location.href = href;
+                }
             });
         });
     })();

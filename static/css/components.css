@@ -116,6 +116,19 @@ label {
     box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) var(--destructive-ring);
 }
 
+.btn-success {
+    background: var(--status-success);
+    color: rgb(2, 2, 2);
+    border-color: var(--status-success);
+}
+
+.btn-success:hover {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: rgb(0, 0, 0);
+    box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) rgba(34, 197, 94, 0.4);
+}
+
 .btn-small {
     height: 2rem;
     padding: 0 0.75rem;
