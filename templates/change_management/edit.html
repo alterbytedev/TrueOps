@@ -9,7 +9,7 @@
         <nav class="change-mgmt-form-breadcrumb" aria-label="Breadcrumb">
             <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="change-mgmt-form-back">
                 <i data-lucide="arrow-left" aria-hidden="true"></i>
-                Change Request #{{ cr.id }}
+                {{ cr.display_id }}
             </a>
             <span class="change-mgmt-form-breadcrumb-sep" aria-hidden="true">/</span>
             <span class="change-mgmt-form-breadcrumb-current">Edit</span>
@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="change-mgmt-form-title">Edit Change Request</h1>
-                    <p class="change-mgmt-form-subtitle">Update change request #{{ cr.id }}. Modify the details below.</p>
+                    <p class="change-mgmt-form-subtitle">Update {{ cr.display_id }}. Modify the details below.</p>
                 </div>
             </header>
 

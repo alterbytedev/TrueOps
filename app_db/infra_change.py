@@ -1,11 +1,13 @@
+import re
 import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Set
 
-from sqlalchemy import text
+from sqlalchemy import or_, text
 
+from app_db.base import db
 from app_db.engine import get_sql_engine
 from app_db.models import ChangeRequest
 
@@ -117,12 +119,57 @@ def cleanup_orphaned_files(
     }
 
 
-def list_change_requests():
-    return (
-        ChangeRequest.query
-        .order_by(ChangeRequest.updated_at.desc())
+def list_change_requests(
+    search: str | None = None,
+    severity: str | None = None,
+    status: str | None = None,
+    *,
+    page: int = 1,
+    per_page: int = 24,
+):
+    q = ChangeRequest.query
+    if search:
+        search_clean = search.strip()
+        # Match #CR-006, CR-006, cr006, etc. (case-insensitive)
+        id_match = re.match(r"^#?cr-?(\d+)$", search_clean, re.IGNORECASE)
+        if id_match:
+            cr_id = int(id_match.group(1))
+            q = q.filter(ChangeRequest.id == cr_id)
+        else:
+            term = f"%{search_clean.lower()}%"
+            q = q.filter(
+                or_(
+                    db.func.lower(ChangeRequest.title).like(term),
+                    db.func.lower(ChangeRequest.background).like(term),
+                    db.func.lower(ChangeRequest.current_state).like(term),
+                    db.func.lower(ChangeRequest.planned_changes).like(term),
+                )
+            )
+    if severity and severity.strip():
+        q = q.filter(ChangeRequest.severity == severity.strip().lower())
+    if status and status.strip():
+        q = q.filter(ChangeRequest.status == status.strip().lower())
+
+    total = q.count()
+    safe_page = max(1, int(page or 1))
+    safe_per_page = max(1, min(100, int(per_page or 24)))
+    total_pages = max(1, (total + safe_per_page - 1) // safe_per_page)
+    safe_page = min(safe_page, total_pages)
+    offset = (safe_page - 1) * safe_per_page
+
+    items = (
+        q.order_by(ChangeRequest.updated_at.desc())
+        .limit(safe_per_page)
+        .offset(offset)
         .all()
     )
+    return {
+        "items": items,
+        "total": total,
+        "page": safe_page,
+        "per_page": safe_per_page,
+        "total_pages": total_pages,
+    }
 
 
 def get_change_request_by_id(request_id: int):

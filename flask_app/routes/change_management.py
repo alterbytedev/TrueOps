@@ -86,13 +86,37 @@ def _handle_pdf_upload():
 @bp.route("/change-management")
 @login_required
 def index():
-    items = list_change_requests()
-    creator_ids = {cr.created_by for cr in items}
-    creators = {u.id: u.username for u in User.query.filter(User.id.in_(creator_ids)).all()}
+    search = request.args.get("q", "").strip() or None
+    severity = request.args.get("severity", "").strip() or None
+    status = request.args.get("status", "").strip() or None
+    page = request.args.get("page", type=int, default=1)
+    per_page = request.args.get("per_page", type=int, default=24)
+
+    result = list_change_requests(
+        search=search,
+        severity=severity,
+        status=status,
+        page=page,
+        per_page=per_page,
+    )
+    result["page_end"] = min(
+        result["page"] * result["per_page"],
+        result["total"],
+    )
+    creator_ids = {cr.created_by for cr in result["items"]}
+    creators = (
+        {u.id: u.username for u in User.query.filter(User.id.in_(creator_ids)).all()}
+        if creator_ids
+        else {}
+    )
     return render_template(
         "change_management/index.html",
-        items=items,
+        result=result,
         creators=creators,
+        search=search or "",
+        severity=severity or "",
+        status=status or "",
+        per_page_options=(12, 24, 48, 96),
         current_user=current_user,
         can_edit_fn=_can_edit,
         can_mark_complete_fn=_can_mark_complete,

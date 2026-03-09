@@ -52,6 +52,11 @@ class ChangeRequest(db.Model):
     rejected_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
+    @property
+    def display_id(self) -> str:
+        """Human-readable ID, e.g. CR-001."""
+        return f"CR-{self.id:03d}"
+
 
 class DocumentationPage(db.Model):
     __tablename__ = "documentation_pages"

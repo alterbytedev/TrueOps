@@ -25,6 +25,37 @@
             </div>
         </div>
 
+        <form method="GET" action="{{ url_for('change_management.index') }}" class="change-mgmt-index-filters">
+            <div class="change-mgmt-filters-row">
+                <input type="text" name="q" value="{{ search }}" placeholder="Search by title, description, or ID (e.g. #CR-006)" class="form-control change-mgmt-search-input">
+                <select name="severity" class="form-control form-select change-mgmt-filter-select">
+                    <option value="">All severities</option>
+                    <option value="low" {% if severity == 'low' %}selected{% endif %}>Low</option>
+                    <option value="medium" {% if severity == 'medium' %}selected{% endif %}>Medium</option>
+                    <option value="high" {% if severity == 'high' %}selected{% endif %}>High</option>
+                </select>
+                <select name="status" class="form-control form-select change-mgmt-filter-select">
+                    <option value="">All statuses</option>
+                    <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
+                    <option value="approved_approval1" {% if status == 'approved_approval1' %}selected{% endif %}>Approved (Step 1)</option>
+                    <option value="ready" {% if status == 'ready' %}selected{% endif %}>Ready</option>
+                    <option value="complete" {% if status == 'complete' %}selected{% endif %}>Complete</option>
+                </select>
+                <label class="change-mgmt-per-page">
+                    <span class="change-mgmt-per-page-label">Per page</span>
+                    <select name="per_page" onchange="this.form.submit()" class="form-control form-select change-mgmt-per-page-select">
+                        {% for opt in per_page_options %}
+                        <option value="{{ opt }}" {% if result['per_page'] == opt %}selected{% endif %}>{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-secondary change-mgmt-search-btn">
+                    <i data-lucide="search" aria-hidden="true"></i>
+                    Search
+                </button>
+            </div>
+        </form>
+
         <div class="crud-panel">
             <div class="crud-table-wrapper">
                 <table class="crud-table change-mgmt-index-table">
@@ -39,9 +70,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for item in items %}
+                        {% for item in result['items'] %}
                         <tr class="change-mgmt-table-row" data-href="{{ url_for('change_management.view', request_id=item.id) }}">
-                            <td>{{ item.id }}</td>
+                            <td>#{{ item.display_id }}</td>
                             <td>
                                 <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
                             </td>
@@ -62,6 +93,22 @@
                     </tbody>
                 </table>
             </div>
+            {% if result['total'] > 0 %}
+            <nav class="change-mgmt-pagination" aria-label="Pagination">
+                <span class="change-mgmt-pagination-meta">
+                    Showing {{ (result['page'] - 1) * result['per_page'] + 1 }}-{{ result['page_end'] }} of {{ result['total'] }}
+                </span>
+                <div class="change-mgmt-pagination-links">
+                    {% if result['page'] > 1 %}
+                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">Previous</a>
+                    {% endif %}
+                    <span class="change-mgmt-pagination-page">Page {{ result['page'] }} of {{ result['total_pages'] }}</span>
+                    {% if result['page'] < result['total_pages'] %}
+                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">Next</a>
+                    {% endif %}
+                </div>
+            </nav>
+            {% endif %}
         </div>
     </div>
 </div>
