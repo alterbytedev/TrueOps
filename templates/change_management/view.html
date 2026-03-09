@@ -69,7 +69,7 @@
                                     <i data-lucide="user-check"></i>
                                     {% endif %}
                                 </span>
-                                <span class="change-mgmt-stepper-label">Approval 1</span>
+                                <span class="change-mgmt-stepper-label">Approval Step 1</span>
                                 {% if approver1_name and cr.status in ['approved_approval1', 'ready', 'complete'] %}
                                 <span class="change-mgmt-stepper-meta">{{ approver1_name }}</span>
                                 {% endif %}
@@ -84,7 +84,7 @@
                                     <i data-lucide="play-circle"></i>
                                     {% endif %}
                                 </span>
-                                <span class="change-mgmt-stepper-label">Ready to Proceed</span>
+                                <span class="change-mgmt-stepper-label">Approval Step 2 - Ready to Proceed</span>
                                 {% if approver2_name and cr.status in ['ready', 'complete'] %}
                                 <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
                                 {% endif %}
@@ -123,13 +123,17 @@
                             <dd>{{ approver2_name }}</dd>
                         </div>
                         {% endif %}
-                        {% if cr.rejection_reason %}
-                        <div class="change-mgmt-meta-item change-mgmt-rejection-info">
-                            <dt>Last rejected</dt>
-                            <dd>{{ rejector_name or '—' }}{% if cr.rejected_at %} on {{ cr.rejected_at.strftime('%b %d, %Y %H:%M') }}{% endif %}: {{ cr.rejection_reason }}</dd>
-                        </div>
-                        {% endif %}
                     </dl>
+                    {% if cr.rejection_reason %}
+                    <div class="change-mgmt-rejection-callout">
+                        <div class="change-mgmt-rejection-callout-header">
+                            <i data-lucide="alert-circle" aria-hidden="true"></i>
+                            <span class="change-mgmt-rejection-callout-label">Rejected</span>
+                        </div>
+                        <p class="change-mgmt-rejection-callout-meta">Rejected by: {{ rejector_name or '—' }}{% if cr.rejected_at %} · {{ cr.rejected_at.strftime('%b %d, %Y %H:%M') }}{% endif %}</p>
+                        <p class="change-mgmt-rejection-callout-reason">Reason: {{ cr.rejection_reason }}</p>
+                    </div>
+                    {% endif %}
                 </header>
 
                 <div class="change-mgmt-view-body">
@@ -154,8 +158,12 @@
                     </section>
 
                     <section class="change-mgmt-view-section">
-                        <h2>When to execute</h2>
-                        <p class="change-mgmt-view-text">{{ cr.execute_at.strftime('%b %d, %Y %H:%M') if cr.execute_at else '—' }}</p>
+                        <h2>Date and time of execution</h2>
+                            {% if cr.execute_at %}
+                            <p class="change-mgmt-view-text">{{ cr.execute_at.strftime('%b %d, %Y %H:%M') }}</p>
+                            {% else %}
+                            —
+                            {% endif %}                   
                     </section>
 
                     {% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
