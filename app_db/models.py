@@ -27,6 +27,9 @@ class User(UserMixin, db.Model):
 
 class ChangeRequest(db.Model):
     __tablename__ = "change_requests"
+    __table_args__ = (
+        db.Index("ix_change_requests_updated_at_id", "updated_at", "id"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
@@ -51,6 +54,7 @@ class ChangeRequest(db.Model):
     rejection_reason = db.Column(db.Text, nullable=True)
     rejected_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    completion_notes = db.Column(db.Text, nullable=True)
 
     @property
     def display_id(self) -> str:

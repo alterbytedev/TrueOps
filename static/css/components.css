@@ -284,6 +284,25 @@ label {
     stroke: #f43f5e;
 }
 
+.app-modal-success-icon {
+    background: #f0fdf4;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.25rem;
+}
+
+.app-modal-success-icon .lucide,
+.app-modal-success-icon svg {
+    width: 24px;
+    height: 24px;
+    color: #22c55e;
+    stroke: #22c55e;
+}
+
 .app-modal-body-muted {
     color: var(--muted-foreground);
     font-size: 0.875rem;

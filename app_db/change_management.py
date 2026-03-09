@@ -119,13 +119,26 @@ def cleanup_orphaned_files(
     }
 
 
+def _parse_cursor_datetime(raw: str | None) -> datetime | None:
+    """Parse ISO datetime string for cursor. Returns None if invalid."""
+    if not raw or not raw.strip():
+        return None
+    try:
+        return datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+
 def list_change_requests(
     search: str | None = None,
     severity: str | None = None,
     status: str | None = None,
     *,
-    page: int = 1,
     per_page: int = 24,
+    after_id: int | None = None,
+    after_updated_at: str | None = None,
+    before_id: int | None = None,
+    before_updated_at: str | None = None,
 ):
     q = ChangeRequest.query
     if search:
@@ -150,25 +163,98 @@ def list_change_requests(
     if status and status.strip():
         q = q.filter(ChangeRequest.status == status.strip().lower())
 
-    total = q.count()
-    safe_page = max(1, int(page or 1))
     safe_per_page = max(1, min(100, int(per_page or 24)))
-    total_pages = max(1, (total + safe_per_page - 1) // safe_per_page)
-    safe_page = min(safe_page, total_pages)
-    offset = (safe_page - 1) * safe_per_page
+    base_q = q
 
-    items = (
-        q.order_by(ChangeRequest.updated_at.desc())
-        .limit(safe_per_page)
-        .offset(offset)
-        .all()
-    )
+    # Cursor-based pagination: next page (older items)
+    if after_id is not None and after_updated_at:
+        after_dt = _parse_cursor_datetime(after_updated_at)
+        if after_dt is not None:
+            # (updated_at, id) < (after_updated_at, after_id) for DESC order
+            q = q.filter(
+                db.or_(
+                    ChangeRequest.updated_at < after_dt,
+                    db.and_(
+                        ChangeRequest.updated_at == after_dt,
+                        ChangeRequest.id < after_id,
+                    ),
+                )
+            )
+            items = (
+                q.order_by(ChangeRequest.updated_at.desc(), ChangeRequest.id.desc())
+                .limit(safe_per_page + 1)
+                .all()
+            )
+            has_next = len(items) > safe_per_page
+            items = items[:safe_per_page]
+            has_prev = True  # We came from a previous page
+            if items:
+                next_cursor = (items[-1].updated_at.isoformat(), items[-1].id)
+                prev_cursor = (items[0].updated_at.isoformat(), items[0].id)
+            else:
+                next_cursor = prev_cursor = None
+        else:
+            items = []
+            has_next = has_prev = False
+            next_cursor = prev_cursor = None
+    # Previous page (newer items)
+    elif before_id is not None and before_updated_at:
+        before_dt = _parse_cursor_datetime(before_updated_at)
+        if before_dt is not None:
+            # (updated_at, id) > (before_updated_at, before_id) for ASC order, then reverse
+            q = q.filter(
+                db.or_(
+                    ChangeRequest.updated_at > before_dt,
+                    db.and_(
+                        ChangeRequest.updated_at == before_dt,
+                        ChangeRequest.id > before_id,
+                    ),
+                )
+            )
+            items = (
+                q.order_by(ChangeRequest.updated_at.asc(), ChangeRequest.id.asc())
+                .limit(safe_per_page + 1)
+                .all()
+            )
+            has_prev = len(items) > safe_per_page
+            items = items[:safe_per_page]
+            items = list(reversed(items))  # Display in DESC order
+            has_next = True
+            if items:
+                next_cursor = (items[-1].updated_at.isoformat(), items[-1].id)
+                prev_cursor = (items[0].updated_at.isoformat(), items[0].id)
+            else:
+                next_cursor = prev_cursor = None
+        else:
+            items = []
+            has_next = has_prev = False
+            next_cursor = prev_cursor = None
+    # First page
+    else:
+        items = (
+            q.order_by(ChangeRequest.updated_at.desc(), ChangeRequest.id.desc())
+            .limit(safe_per_page + 1)
+            .all()
+        )
+        has_next = len(items) > safe_per_page
+        items = items[:safe_per_page]
+        has_prev = False
+        if items:
+            next_cursor = (items[-1].updated_at.isoformat(), items[-1].id)
+            prev_cursor = (items[0].updated_at.isoformat(), items[0].id)
+        else:
+            next_cursor = prev_cursor = None
+
+    total = base_q.count()
+
     return {
         "items": items,
         "total": total,
-        "page": safe_page,
         "per_page": safe_per_page,
-        "total_pages": total_pages,
+        "has_next": has_next,
+        "has_prev": has_prev,
+        "next_cursor": next_cursor,
+        "prev_cursor": prev_cursor,
     }
 
 
@@ -243,6 +329,32 @@ def delete_change_request(request_id: int) -> bool:
     db.session.delete(cr)
     db.session.commit()
     return True
+
+
+def ensure_change_request_completion_notes_column():
+    """Add completion_notes column to change_requests if it does not exist."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                ALTER TABLE IF EXISTS change_requests
+                ADD COLUMN IF NOT EXISTS completion_notes TEXT
+                """
+            )
+        )
+
+
+def ensure_change_request_pagination_index():
+    """Create composite index on (updated_at, id) for efficient cursor pagination."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_change_requests_updated_at_id
+                ON change_requests (updated_at, id)
+                """
+            )
+        )
 
 
 def ensure_change_request_rejection_columns():
@@ -334,12 +446,16 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
 VALID_STATUSES = ("draft", "approved_approval1", "ready", "complete")
 
 
-def mark_change_request_complete(request_id: int) -> ChangeRequest | None:
+def mark_change_request_complete(
+    request_id: int,
+    completion_notes: str | None = None,
+) -> ChangeRequest | None:
     """Mark a change request as complete. Caller must verify: status is ready and user is creator/admin/approval1/approval2."""
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "ready":
         return None
     cr.status = "complete"
+    cr.completion_notes = (completion_notes or "").strip() or None
     from app_db.base import db
     db.session.commit()
     return cr

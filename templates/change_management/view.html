@@ -13,13 +13,10 @@
         </a>
         <div class="change-mgmt-toolbar-actions">
             {% if can_mark_complete and cr.status == 'ready' %}
-            <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" style="display: inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-success btn-small">
-                    <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
-                    Mark as Complete
-                </button>
-            </form>
+            <button type="button" class="btn btn-success btn-small" onclick="AppModal.open('markCompleteModal')">
+                <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                Mark as Complete
+            </button>
             {% endif %}
             {% if can_edit %}
             <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small">
@@ -128,6 +125,15 @@
                         </div>
                         {% endif %}
                     </dl>
+                    {% if cr.status == 'complete' and cr.completion_notes %}
+                    <div class="change-mgmt-completion-callout">
+                        <div class="change-mgmt-completion-callout-header">
+                            <i data-lucide="circle-check" aria-hidden="true"></i>
+                            <span class="change-mgmt-completion-callout-label">Completion notes</span>
+                        </div>
+                        <div class="change-mgmt-markdown">{{ cr.completion_notes | markdown | safe }}</div>
+                    </div>
+                    {% endif %}
                     {% if cr.rejection_reason %}
                     <div class="change-mgmt-rejection-callout">
                         <div class="change-mgmt-rejection-callout-header">
@@ -290,6 +296,30 @@
             <div class="app-modal-actions">
                 <button type="submit" class="btn btn-danger">Reject</button>
                 <button type="button" class="btn btn-secondary" onclick="AppModal.close('reject2Modal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+{% endcall %}
+{% endif %}
+
+{% if can_mark_complete and cr.status == 'ready' %}
+<!-- Mark as Complete Modal -->
+{% call modal('markCompleteModal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-success-icon">
+            <i data-lucide="circle-check" aria-hidden="true"></i>
+        </div>
+        <h2>Mark as Complete</h2>
+        <p class="app-modal-body-muted">Provide completion notes. Describe the outcome, any issues, or confirmation that changes were applied.</p>
+        <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" class="change-mgmt-mark-complete-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="mark_complete_notes">Completion notes (required)</label>
+                <textarea id="mark_complete_notes" name="completion_notes" class="form-control" rows="4" required placeholder="Describe the outcome, any issues, or confirmation that changes were applied..."></textarea>
+            </div>
+            <div class="app-modal-actions">
+                <button type="submit" class="btn btn-success">Mark as Complete</button>
+                <button type="button" class="btn btn-secondary" onclick="AppModal.close('markCompleteModal')">Cancel</button>
             </div>
         </form>
     </div>

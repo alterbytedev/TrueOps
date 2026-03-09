@@ -89,20 +89,30 @@ def index():
     search = request.args.get("q", "").strip() or None
     severity = request.args.get("severity", "").strip() or None
     status = request.args.get("status", "").strip() or None
-    page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=24)
+    after_id = request.args.get("after_id", type=int)
+    after_updated_at = request.args.get("after_updated_at", "").strip() or None
+    before_id = request.args.get("before_id", type=int)
+    before_updated_at = request.args.get("before_updated_at", "").strip() or None
 
     result = list_change_requests(
         search=search,
         severity=severity,
         status=status,
-        page=page,
         per_page=per_page,
+        after_id=after_id,
+        after_updated_at=after_updated_at,
+        before_id=before_id,
+        before_updated_at=before_updated_at,
     )
-    result["page_end"] = min(
-        result["page"] * result["per_page"],
-        result["total"],
-    )
+    # For "Showing X–Y of Z": first page has start=1, other pages we omit range
+    n = len(result["items"])
+    if not result["has_prev"] and n > 0:
+        result["page_start"] = 1
+        result["page_end"] = n
+    else:
+        result["page_start"] = None
+        result["page_end"] = n
     creator_ids = {cr.created_by for cr in result["items"]}
     creators = (
         {u.id: u.username for u in User.query.filter(User.id.in_(creator_ids)).all()}
@@ -310,7 +320,11 @@ def mark_complete(request_id: int):
     if not _can_mark_complete(cr, current_user):
         flash("Access denied: only creator, admin, approval1, or approval2 can mark ready requests as complete.")
         return redirect(url_for("change_management.view", request_id=request_id))
-    result = mark_change_request_complete(request_id)
+    completion_notes = (request.form.get("completion_notes") or "").strip()
+    if not completion_notes:
+        flash("Completion notes are required when marking as complete.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    result = mark_change_request_complete(request_id, completion_notes=completion_notes)
     if not result:
         flash("Cannot mark complete: invalid request or status is not ready.")
     else:
