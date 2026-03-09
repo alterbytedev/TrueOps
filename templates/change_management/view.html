@@ -132,6 +132,7 @@
                     </dl>
                 </header>
 
+                <div class="change-mgmt-view-body">
                     <section class="change-mgmt-view-section">
                         <h2>Background</h2>
                         <p class="change-mgmt-view-text">{{ cr.background or '—' }}</p>
@@ -158,28 +159,32 @@
                     </section>
 
                     {% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
-                    <section class="change-mgmt-view-section">
-                        <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" style="display: inline;">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-primary">Approve (Step 1)</button>
-                        </form>
-                        <button type="button" class="btn btn-danger change-mgmt-reject-btn" onclick="AppModal.open('reject1Modal')">
-                            <i data-lucide="x-circle" aria-hidden="true" style="margin-right: 0.4em;"></i>
-                            Reject
-                        </button>
+                    <section class="change-mgmt-view-section change-mgmt-view-actions">
+                        <div class="change-mgmt-action-buttons">
+                            <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-action-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-primary">Approve (Step 1)</button>
+                            </form>
+                            <button type="button" class="btn btn-danger" onclick="AppModal.open('reject1Modal')">
+                                <i data-lucide="x-circle" aria-hidden="true"></i>
+                                Reject
+                            </button>
+                        </div>
                     </section>
                     {% endif %}
 
                     {% if can_edit and cr.status == 'approved_approval1' and current_user.role in ['approval2', 'admin'] %}
-                    <section class="change-mgmt-view-section">
-                        <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" style="display: inline;">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-primary">Approve (Step 2) — Ready to Execute</button>
-                        </form>
-                        <button type="button" class="btn btn-danger change-mgmt-reject-btn" onclick="AppModal.open('reject2Modal')">
-                            <i data-lucide="x-circle" aria-hidden="true" style="margin-right: 0.4em;"></i>
-                            Reject
-                        </button>
+                    <section class="change-mgmt-view-section change-mgmt-view-actions">
+                        <div class="change-mgmt-action-buttons">
+                            <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-action-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-primary">Approve (Step 2) — Ready to Execute</button>
+                            </form>
+                            <button type="button" class="btn btn-danger" onclick="AppModal.open('reject2Modal')">
+                                <i data-lucide="x-circle" aria-hidden="true"></i>
+                                Reject
+                            </button>
+                        </div>
                     </section>
                     {% endif %}
 
@@ -199,6 +204,7 @@
                     </section>
                     {% endif %}
                 </div>
+            </div>
             </div>
             <aside class="change-mgmt-view-sidebar">
                 <div class="card change-mgmt-pdf-card">
@@ -222,7 +228,7 @@
                     {% else %}
                     <div class="change-mgmt-no-attachment">
                         <i data-lucide="file-x" aria-hidden="true"></i>
-                        <p>The requestor dint give us any attachment for this change request</p>
+                        <p>The requestor didn't provide any attachment for this change request</p>
                     </div>
                     {% endif %}
                 </div>
