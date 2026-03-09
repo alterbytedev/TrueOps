@@ -139,22 +139,22 @@
                 <div class="change-mgmt-view-body">
                     <section class="change-mgmt-view-section">
                         <h2>Background</h2>
-                        <p class="change-mgmt-view-text">{{ cr.background or '—' }}</p>
+                        <div class="change-mgmt-markdown">{{ cr.background | markdown | safe }}</div>
                     </section>
 
                     <section class="change-mgmt-view-section">
                         <h2>Current state of system</h2>
-                        <p class="change-mgmt-view-text">{{ cr.current_state or '—' }}</p>
+                        <div class="change-mgmt-markdown">{{ cr.current_state | markdown | safe }}</div>
                     </section>
 
                     <section class="change-mgmt-view-section">
                         <h2>Planned config or changes</h2>
-                        <p class="change-mgmt-view-text">{{ cr.planned_changes or '—' }}</p>
+                        <div class="change-mgmt-markdown">{{ cr.planned_changes | markdown | safe }}</div>
                     </section>
 
                     <section class="change-mgmt-view-section">
                         <h2>Rollback plan</h2>
-                        <p class="change-mgmt-view-text">{{ cr.rollback_plan or '—' }}</p>
+                        <div class="change-mgmt-markdown">{{ cr.rollback_plan | markdown | safe }}</div>
                     </section>
 
                     <section class="change-mgmt-view-section">

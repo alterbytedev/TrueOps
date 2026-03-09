@@ -42,6 +42,7 @@
                             <div class="form-group">
                                 <label class="form-label" for="background">Background</label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="background" id="background" rows="3" placeholder="Context and motivation for this change">{{ cr.background or '' }}</textarea>
+                                <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ```code blocks```, links).</p>
                             </div>
                         </section>
 
@@ -53,23 +54,19 @@
                             <div class="form-group">
                                 <label class="form-label" for="current_state">Current state of system</label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="current_state" id="current_state" rows="3" placeholder="Describe the current configuration or state">{{ cr.current_state or '' }}</textarea>
+                                <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ```code blocks```, links).</p>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="planned_changes">Planned config or changes</label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="planned_changes" id="planned_changes" rows="4" placeholder="What changes will be made">{{ cr.planned_changes or '' }}</textarea>
+                                <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ``` code blocks```, links).</p>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="rollback_plan">Rollback plan</label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="rollback_plan" id="rollback_plan" rows="3" placeholder="How to revert if something goes wrong">{{ cr.rollback_plan or '' }}</textarea>
+                                <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ``` code blocks```, links).</p>
                             </div>
                         </section>
-                    </div>
-                    <aside class="change-mgmt-form-sidebar">
-                        <div class="change-mgmt-sidebar-card">
-                            <h3 class="change-mgmt-sidebar-title">
-                                <i data-lucide="settings" aria-hidden="true"></i>
-                                Details
-                            </h3>
                             <div class="form-group">
                                 <label class="form-label" for="execute_at">When to execute</label>
                                 <input class="form-control" type="datetime-local" name="execute_at" id="execute_at"

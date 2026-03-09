@@ -16,6 +16,7 @@ from flask_app.routes.home import bp as home_bp
 from flask_app.routes.docs import bp as docs_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
 from flask_app.routes.change_management import bp as change_management_bp
+from lib.markdown_utils import markdown_to_safe_html
 
 def create_app():
     project_root = Path(__file__).resolve().parent.parent
@@ -62,7 +63,9 @@ def create_app():
     app.register_blueprint(docs_bp)
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)
-    
+
+    app.jinja_env.filters["markdown"] = markdown_to_safe_html
+
     with app.app_context():
         db.create_all()
         ensure_user_role_column()

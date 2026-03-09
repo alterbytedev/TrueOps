@@ -697,6 +697,128 @@ body.change-mgmt-view-page .container > * {
     color: var(--foreground);
 }
 
+/* Markdown-rendered content (Background, Current state, Planned config) */
+.change-mgmt-markdown {
+    font-family: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: var(--foreground);
+}
+
+.change-mgmt-markdown p,
+.change-mgmt-markdown ul,
+.change-mgmt-markdown ol,
+.change-mgmt-markdown blockquote,
+.change-mgmt-markdown pre {
+    margin-bottom: 1rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.change-mgmt-markdown p:first-of-type {
+    margin-top: 0;
+}
+
+.change-mgmt-markdown p:last-child,
+.change-mgmt-markdown > *:last-child {
+    margin-bottom: 0;
+}
+
+.change-mgmt-markdown h1,
+.change-mgmt-markdown h2,
+.change-mgmt-markdown h3,
+.change-mgmt-markdown h4,
+.change-mgmt-markdown h5,
+.change-mgmt-markdown h6 {
+    color: var(--foreground);
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 1.25rem 0 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.change-mgmt-markdown h1:first-child,
+.change-mgmt-markdown h2:first-child,
+.change-mgmt-markdown h3:first-child {
+    margin-top: 0;
+}
+
+.change-mgmt-markdown blockquote {
+    border-left: 3px solid var(--border);
+    padding-left: 0.95rem;
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-markdown pre,
+.change-mgmt-markdown code,
+.change-mgmt-markdown a,
+.change-mgmt-markdown li {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.change-mgmt-markdown code {
+    font-family: Consolas, Monaco, "Liberation Mono", "Courier New", monospace;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.15rem 0.4rem;
+    font-size: 0.875em;
+}
+
+.change-mgmt-markdown pre {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    font-family: Consolas, Monaco, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    white-space: pre;
+    tab-size: 4;
+}
+
+.change-mgmt-markdown pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+}
+
+.change-mgmt-markdown a {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.change-mgmt-markdown a:hover {
+    text-decoration: underline;
+}
+
+.change-mgmt-markdown hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 1.25rem 0;
+}
+
+.change-mgmt-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+.change-mgmt-markdown th,
+.change-mgmt-markdown td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+}
+
+.change-mgmt-markdown th {
+    background: var(--muted);
+    font-weight: 600;
+}
+
 .change-mgmt-execute-badge {
     display: inline-block;
     vertical-align: middle;
