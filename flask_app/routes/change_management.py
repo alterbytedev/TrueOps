@@ -12,7 +12,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app_db import User
-from app_db.infra_change import (
+from app_db.change_management import (
     VALID_STATUSES,
     approve1 as db_approve1,
     approve2 as db_approve2,
@@ -332,17 +332,13 @@ def set_status(request_id: int):
 
 
 def _get_attachment_dir_and_path(filename: str):
-    """Return (dir_path, exists) for the given filename. Checks new path first, then legacy."""
+    """Return (dir_path, exists) for the given filename."""
     safe_name = os.path.basename(filename)
     if not safe_name:
         return None, False
-    new_dir = get_change_management_attachments_dir()
-    new_path = new_dir / safe_name
-    if new_path.exists():
-        return new_dir, True
-    legacy_dir = Path(__file__).resolve().parent.parent.parent / "uploads" / "attachments" / "infra_change"
-    if legacy_dir.exists() and (legacy_dir / safe_name).exists():
-        return legacy_dir, True
+    dir_path = get_change_management_attachments_dir()
+    if (dir_path / safe_name).exists():
+        return dir_path, True
     return None, False
 
 

@@ -38,7 +38,7 @@
                     <option value="">All statuses</option>
                     <option value="draft" {% if status == 'draft' %}selected{% endif %}>Draft</option>
                     <option value="approved_approval1" {% if status == 'approved_approval1' %}selected{% endif %}>Approved (Step 1)</option>
-                    <option value="ready" {% if status == 'ready' %}selected{% endif %}>Ready</option>
+                    <option value="ready" {% if status == 'ready' %}selected{% endif %}>Approved (Step 2) - Ready</option>
                     <option value="complete" {% if status == 'complete' %}selected{% endif %}>Complete</option>
                 </select>
                 <label class="change-mgmt-per-page">
@@ -51,7 +51,7 @@
                 </label>
                 <button type="submit" class="btn btn-secondary change-mgmt-search-btn">
                     <i data-lucide="search" aria-hidden="true"></i>
-                    Search
+                    Apply Filter or Search
                 </button>
             </div>
         </form>

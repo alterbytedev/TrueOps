@@ -6,7 +6,7 @@ from flask_wtf.csrf import CSRFError, generate_csrf
 
 from app_db import build_database_uri, db, ensure_user_role_column
 from app_db.app_settings import ensure_app_settings_table
-from app_db.infra_change import ensure_change_request_rejection_columns
+from app_db.change_management import ensure_change_request_rejection_columns
 from flask_app.extensions import csrf, login_manager
 from flask_app.routes.admin import bp as admin_bp
 from flask_app.routes.auth import bp as auth_bp

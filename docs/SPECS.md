@@ -169,7 +169,7 @@ Need a protected Flask page demonstrating form submission to an external API (JS
 - Status: Done
 - Priority: P1
 - Target date:
-- Related files: `flask_app/routes/change_management.py`, `app_db/infra_change.py`, `app_db/models.py`, `templates/change_management/*.html`, `static/css/change_management.css`
+- Related files: `flask_app/routes/change_management.py`, `app_db/change_management.py`, `app_db/models.py`, `templates/change_management/*.html`, `static/css/change_management.css`
 
 ### Problem Statement
 Need a protected Flask feature for change management with two-stage approval (approval1 → approval2), full CRUD for privileged roles, and PDF attachment support.
