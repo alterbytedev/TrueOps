@@ -48,6 +48,9 @@ class ChangeRequest(db.Model):
     )
     approved_by_1 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     approved_by_2 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    rejection_reason = db.Column(db.Text, nullable=True)
+    rejected_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
 
 class DocumentationPage(db.Model):

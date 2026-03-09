@@ -24,6 +24,8 @@ from app_db.infra_change import (
     get_change_management_attachments_dir,
     list_change_requests,
     mark_change_request_complete,
+    reject1 as db_reject1,
+    reject2 as db_reject2,
     set_change_request_status,
     update_change_request,
 )
@@ -138,6 +140,7 @@ def view(request_id: int):
     creator = User.query.get(cr.created_by)
     approver1 = User.query.get(cr.approved_by_1) if cr.approved_by_1 else None
     approver2 = User.query.get(cr.approved_by_2) if cr.approved_by_2 else None
+    rejector = User.query.get(cr.rejected_by) if cr.rejected_by else None
     attachment_url = None
     if cr.attachment_filename:
         token = _generate_attachment_token(cr.attachment_filename)
@@ -152,6 +155,7 @@ def view(request_id: int):
         creator_name=creator.username if creator else "Unknown",
         approver1_name=approver1.username if approver1 else None,
         approver2_name=approver2.username if approver2 else None,
+        rejector_name=rejector.username if rejector else None,
         can_edit=_can_edit(cr, current_user),
         can_mark_complete=_can_mark_complete(cr, current_user),
         is_admin=current_user.role == "admin",
@@ -237,6 +241,38 @@ def approve2(request_id: int):
         flash("Cannot approve: invalid request or wrong status.")
     else:
         flash("Second approval recorded. Change request is ready to execute.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/reject1/<int:request_id>", methods=["POST"])
+@login_required
+@role_required("approval1", "admin", message="Access denied: approval1 or admin required.")
+def reject1(request_id: int):
+    reason = (request.form.get("rejection_reason") or "").strip()
+    if not reason:
+        flash("Rejection reason is required.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    cr = db_reject1(request_id, current_user.id, reason)
+    if not cr:
+        flash("Cannot reject: invalid request or wrong status.")
+    else:
+        flash("Change request rejected. Creator can see your feedback and resubmit.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/reject2/<int:request_id>", methods=["POST"])
+@login_required
+@role_required("approval2", "admin", message="Access denied: approval2 or admin required.")
+def reject2(request_id: int):
+    reason = (request.form.get("rejection_reason") or "").strip()
+    if not reason:
+        flash("Rejection reason is required.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    cr = db_reject2(request_id, current_user.id, reason)
+    if not cr:
+        flash("Cannot reject: invalid request or wrong status.")
+    else:
+        flash("Change request rejected and reverted to draft.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
 

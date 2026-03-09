@@ -123,6 +123,12 @@
                             <dd>{{ approver2_name }}</dd>
                         </div>
                         {% endif %}
+                        {% if cr.rejection_reason %}
+                        <div class="change-mgmt-meta-item change-mgmt-rejection-info">
+                            <dt>Last rejected</dt>
+                            <dd>{{ rejector_name or '—' }}{% if cr.rejected_at %} on {{ cr.rejected_at.strftime('%b %d, %Y %H:%M') }}{% endif %}: {{ cr.rejection_reason }}</dd>
+                        </div>
+                        {% endif %}
                     </dl>
                 </header>
 
@@ -157,6 +163,10 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-primary">Approve (Step 1)</button>
                         </form>
+                        <button type="button" class="btn btn-danger change-mgmt-reject-btn" onclick="AppModal.open('reject1Modal')">
+                            <i data-lucide="x-circle" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                            Reject
+                        </button>
                     </section>
                     {% endif %}
 
@@ -166,6 +176,10 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-primary">Approve (Step 2) — Ready to Execute</button>
                         </form>
+                        <button type="button" class="btn btn-danger change-mgmt-reject-btn" onclick="AppModal.open('reject2Modal')">
+                            <i data-lucide="x-circle" aria-hidden="true" style="margin-right: 0.4em;"></i>
+                            Reject
+                        </button>
                     </section>
                     {% endif %}
 
@@ -215,6 +229,54 @@
             </aside>
     </div>
 </div>
+
+{% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
+<!-- Reject (Step 1) Modal -->
+{% call modal('reject1Modal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-danger-icon">
+            <i data-lucide="x-circle" aria-hidden="true"></i>
+        </div>
+        <h2>Reject Change Request</h2>
+        <p class="app-modal-body-muted">Provide a reason for rejection. The creator will see this feedback.</p>
+        <form method="POST" action="{{ url_for('change_management.reject1', request_id=cr.id) }}" class="change-mgmt-reject-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="reject1_reason">Reason (required)</label>
+                <textarea id="reject1_reason" name="rejection_reason" class="form-control" rows="4" required placeholder="Explain why this change request is being rejected..."></textarea>
+            </div>
+            <div class="app-modal-actions">
+                <button type="submit" class="btn btn-danger">Reject</button>
+                <button type="button" class="btn btn-secondary" onclick="AppModal.close('reject1Modal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+{% endcall %}
+{% endif %}
+
+{% if can_edit and cr.status == 'approved_approval1' and current_user.role in ['approval2', 'admin'] %}
+<!-- Reject (Step 2) Modal -->
+{% call modal('reject2Modal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-danger-icon">
+            <i data-lucide="x-circle" aria-hidden="true"></i>
+        </div>
+        <h2>Reject Change Request</h2>
+        <p class="app-modal-body-muted">Provide a reason for rejection. The change request will revert to draft.</p>
+        <form method="POST" action="{{ url_for('change_management.reject2', request_id=cr.id) }}" class="change-mgmt-reject-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="reject2_reason">Reason (required)</label>
+                <textarea id="reject2_reason" name="rejection_reason" class="form-control" rows="4" required placeholder="Explain why this change request is being rejected..."></textarea>
+            </div>
+            <div class="app-modal-actions">
+                <button type="submit" class="btn btn-danger">Reject</button>
+                <button type="button" class="btn btn-secondary" onclick="AppModal.close('reject2Modal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+{% endcall %}
+{% endif %}
 
 {% if can_edit %}
 <!-- Delete Confirmation Modal -->

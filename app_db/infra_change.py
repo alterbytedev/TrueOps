@@ -1,8 +1,12 @@
 import shutil
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Set
 
+from sqlalchemy import text
+
+from app_db.engine import get_sql_engine
 from app_db.models import ChangeRequest
 
 
@@ -194,12 +198,44 @@ def delete_change_request(request_id: int) -> bool:
     return True
 
 
+def ensure_change_request_rejection_columns():
+    """Add rejection columns to change_requests if they do not exist."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                ALTER TABLE IF EXISTS change_requests
+                ADD COLUMN IF NOT EXISTS rejection_reason TEXT
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                ALTER TABLE IF EXISTS change_requests
+                ADD COLUMN IF NOT EXISTS rejected_by INTEGER REFERENCES "user"(id)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                ALTER TABLE IF EXISTS change_requests
+                ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMP WITH TIME ZONE
+                """
+            )
+        )
+
+
 def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "draft":
         return None
     cr.status = "approved_approval1"
     cr.approved_by_1 = user_id
+    cr.rejection_reason = None
+    cr.rejected_by = None
+    cr.rejected_at = None
     from app_db.base import db
     db.session.commit()
     return cr
@@ -211,6 +247,38 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
         return None
     cr.status = "ready"
     cr.approved_by_2 = user_id
+    cr.rejection_reason = None
+    cr.rejected_by = None
+    cr.rejected_at = None
+    from app_db.base import db
+    db.session.commit()
+    return cr
+
+
+def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
+    """Reject at draft (Approval1). Status stays draft; store reason for feedback."""
+    cr = get_change_request_by_id(request_id)
+    if not cr or cr.status != "draft":
+        return None
+    cr.rejection_reason = reason
+    cr.rejected_by = user_id
+    cr.rejected_at = datetime.now(timezone.utc)
+    from app_db.base import db
+    db.session.commit()
+    return cr
+
+
+def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
+    """Reject at approved_approval1 (Approval2). Revert to draft, clear approvers."""
+    cr = get_change_request_by_id(request_id)
+    if not cr or cr.status != "approved_approval1":
+        return None
+    cr.status = "draft"
+    cr.approved_by_1 = None
+    cr.approved_by_2 = None
+    cr.rejection_reason = reason
+    cr.rejected_by = user_id
+    cr.rejected_at = datetime.now(timezone.utc)
     from app_db.base import db
     db.session.commit()
     return cr

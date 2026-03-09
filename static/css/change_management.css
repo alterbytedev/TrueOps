@@ -678,6 +678,27 @@ body.change-mgmt-view-page .container > * {
     padding-top: 1rem;
 }
 
+.change-mgmt-reject-btn {
+    margin-left: 0.5rem;
+}
+
+.change-mgmt-reject-form .form-group {
+    text-align: left;
+    margin-bottom: 1rem;
+}
+
+.change-mgmt-reject-form .app-modal-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.change-mgmt-rejection-info dd {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+}
+
 .change-mgmt-status-form {
     display: flex;
     gap: 0.5rem;

@@ -154,6 +154,8 @@ Read these in order when starting a task:
   - `/change-management/delete/<id>` (POST)
   - `/change-management/approve1/<id>` (POST)
   - `/change-management/approve2/<id>` (POST)
+  - `/change-management/reject1/<id>` (POST; approval1/admin when status is draft; requires rejection_reason)
+  - `/change-management/reject2/<id>` (POST; approval2/admin when status is approved_approval1; requires rejection_reason; reverts to draft)
   - `/change-management/mark-complete/<id>` (POST; creator, admin, approval1, approval2 when status is ready)
   - `/change-management/set-status/<id>` (POST; admin only)
   - `/change-management/attachments/<filename>` (serve PDF)

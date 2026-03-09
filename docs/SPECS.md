@@ -177,7 +177,7 @@ Need a protected Flask feature for change management with two-stage approval (ap
 ### Goals
 - User/Editor can propose new change requests
 - Two-stage approval: approval1 first, then approval2
-- Status flow: draft → approved_approval1 → ready → complete
+- Status flow: draft → approved_approval1 → ready → complete; Reject1 at draft (stores reason); Reject2 at approved_approval1 (reverts to draft)
 - Form fields: Title, Background, Current state, Planned changes, Rollback plan, Execute at, Severity, PDF attachment
 - Full CRUD for admin, approval1, approval2
 - Other users can edit their own requests (only when draft) and view all
@@ -191,11 +191,13 @@ Need a protected Flask feature for change management with two-stage approval (ap
 - [x] Edit/Delete: owner only when draft; admin/approval1/approval2 always
 - [x] Approve1 (approval1/admin) when status is draft
 - [x] Approve2 (approval2/admin) when status is approved_approval1
+- [x] Reject1 (approval1/admin) when status is draft — requires reason, stores feedback
+- [x] Reject2 (approval2/admin) when status is approved_approval1 — requires reason, reverts to draft
 - [x] Admin can change status (revert to draft, etc.)
 - [x] Admin attachments housekeeping for orphan PDFs
 - [x] Nav link "Change Management" appears for authenticated users
 
 ### Verification Evidence
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passes
-- Manual: Login, create change request, view, edit, approve flow, admin status change, housekeeping
+- Manual: Login, create change request, view, edit, approve flow, reject flow (with reason), admin status change, housekeeping
 
