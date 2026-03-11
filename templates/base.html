@@ -24,7 +24,7 @@
         <div class="nav-links" id="nav-menu">
             <a href="/">Home</a>
             {% if current_user.is_authenticated %}
-            <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}">Iframe App Streamlit</a>
+            <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}">Analytics</a>
             <a href="{{ url_for('docs.docs_index') }}">Docs</a>
             <a href="{{ url_for('change_management.index') }}">Change Management</a>
             {% if current_user.role in ['editor', 'approval1', 'approval2', 'admin'] %}
