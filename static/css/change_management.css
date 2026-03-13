@@ -22,17 +22,17 @@
 }
 
 .change-mgmt-severity-low {
-    background: rgba(34, 197, 94, 0.15);
-    color: #15803d;
+    background: color-mix(in srgb, var(--status-success) 15%, transparent);
+    color: var(--status-success-dark);
 }
 
 .change-mgmt-severity-medium {
-    background: rgba(234, 179, 8, 0.15);
-    color: #a16207;
+    background: color-mix(in srgb, var(--status-warning) 15%, transparent);
+    color: var(--status-warning-dark);
 }
 
 .change-mgmt-severity-high {
-    background: rgba(220, 38, 38, 0.15);
+    background: var(--destructive-muted);
     color: var(--destructive);
 }
 
@@ -42,18 +42,18 @@
 }
 
 .change-mgmt-status-approved_approval1 {
-    background: rgba(59, 130, 246, 0.15);
-    color: #1d4ed8;
+    background: color-mix(in srgb, var(--status-info) 15%, transparent);
+    color: var(--status-info-dark);
 }
 
 .change-mgmt-status-ready {
-    background: rgba(34, 197, 94, 0.15);
-    color: #15803d;
+    background: color-mix(in srgb, var(--status-success) 15%, transparent);
+    color: var(--status-success-dark);
 }
 
 .change-mgmt-status-complete {
-    background: rgba(34, 197, 94, 0.15);
-    color: #15803d;
+    background: color-mix(in srgb, var(--status-success) 15%, transparent);
+    color: var(--status-success-dark);
 }
 
 /* Index table — clickable rows */
@@ -609,8 +609,8 @@ body.change-mgmt-view-page .container > * {
     left: 0;
     top: 0;
     height: 100%;
-    background: linear-gradient(90deg, var(--accent, #3b82f6) 0%, #22c55e 100%);
-    border-radius: 2px;
+    background: linear-gradient(90deg, var(--status-info) 0%, var(--status-success) 100%);
+    border-radius: var(--radius-pill);
     transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -658,7 +658,7 @@ body.change-mgmt-view-page .container > * {
     border-radius: 50%;
     background: var(--muted);
     color: var(--muted-foreground);
-    transition: background 0.3s, color 0.3s, transform 0.2s;
+    transition: background var(--transition), color var(--transition), transform var(--transition);
 }
 
 .change-mgmt-stepper-icon .lucide {
@@ -667,20 +667,20 @@ body.change-mgmt-view-page .container > * {
 }
 
 .change-mgmt-stepper-step.is-complete .change-mgmt-stepper-icon {
-    background: rgba(34, 197, 94, 0.2);
-    color: #15803d;
+    background: color-mix(in srgb, var(--status-success) 20%, transparent);
+    color: var(--status-success-dark);
 }
 
 .change-mgmt-stepper-step.is-current .change-mgmt-stepper-icon {
-    background: var(--accent, #3b82f6);
+    background: var(--status-info);
     color: white;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-info) 20%, transparent);
     transform: scale(1.08);
 }
 
 .change-mgmt-stepper-step.is-current.is-complete .change-mgmt-stepper-icon {
-    background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);
+    background: linear-gradient(135deg, var(--status-success) 0%, var(--status-success-dark) 100%);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-success) 30%, transparent);
 }
 
 .change-mgmt-stepper-label {
@@ -1061,10 +1061,10 @@ body.change-mgmt-view-page .container > * {
 .change-mgmt-completion-callout {
     margin-top: 1rem;
     padding: 1rem 1.25rem;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
+    background: color-mix(in srgb, var(--status-success) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-success) 20%, transparent);
     border-left-width: 3px;
-    border-left-color: #22c55e;
+    border-left-color: var(--status-success);
     border-radius: var(--radius);
 }
 
@@ -1079,7 +1079,7 @@ body.change-mgmt-view-page .container > * {
 .change-mgmt-completion-callout-header svg {
     width: 1rem;
     height: 1rem;
-    color: #22c55e;
+    color: var(--status-success);
     flex-shrink: 0;
 }
 
@@ -1088,7 +1088,7 @@ body.change-mgmt-view-page .container > * {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #16a34a;
+    color: var(--status-success-dark);
 }
 
 .change-mgmt-completion-callout .change-mgmt-markdown {
@@ -1189,8 +1189,8 @@ body.change-mgmt-view-page .container > * {
     color: var(--muted-foreground);
 }
 
-.change-mgmt-no-attachment svg,
-.change-mgmt-no-attachment .lucide {
+.change-mgmt-no-attachment > svg,
+.change-mgmt-no-attachment > .lucide {
     width: 48px;
     height: 48px;
     opacity: 0.5;
@@ -1200,6 +1200,14 @@ body.change-mgmt-view-page .container > * {
     margin: 0;
     font-size: 0.875rem;
     font-weight: 500;
+}
+
+.change-mgmt-no-attachment .btn-small .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 1;
+    display: inline-block;
+    vertical-align: middle;
 }
 
 .change-mgmt-orphan-list {

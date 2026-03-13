@@ -199,5 +199,40 @@ Need a protected Flask feature for change management with two-stage approval (ap
 
 ### Verification Evidence
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passes
-- Manual: Login, create change request, view, edit, approve flow, reject flow (with reason), admin status change, housekeeping
+- 
+---
+
+## SPEC-003: Multi-Format Attachment Support in Change Management
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date:
+- Related files: `flask_app/routes/change_management.py`, `templates/change_management/create.html`, `templates/change_management/edit.html`, `templates/change_management/view.html`, `static/css/change_management.css`
+
+### Problem Statement
+The change management feature only supported PDF attachments with inline preview. Users need support for other common document types (Word, Excel, Markdown, Text) even if they don't support inline preview.
+
+### Goals
+- Support `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.md`, `.txt` uploads.
+- Keep inline preview for PDF only.
+- Provide a clear download button for non-PDF attachments.
+- Ensure consistent UI and icon alignment across all attachment types.
+- Increase max upload size to 20MB.
+
+### Acceptance Criteria
+- [x] Create/Edit forms accept all specified extensions.
+- [x] File upload handles MIME types correctly for all supported formats.
+- [x] View page renders PDF in iframe as before.
+- [x] View page renders a download link/button with a file icon for non-PDF files.
+- [x] Download button icons are correctly sized (16px) and aligned with text.
+- [x] Max upload size for attachments is 20MB.
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` passes.
+- Manual check: Uploaded .docx and .xlsx files; verified "Download File" button appears with correct icon size/alignment.
+- Manual check: Uploaded .pdf file; verified inline preview still works and opens in new tab correctly.
+- Manual check: Max size limit tested in route logic.
 

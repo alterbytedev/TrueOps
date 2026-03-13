@@ -37,7 +37,11 @@
     --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.04);
     /* Semantic colors (status, brand) */
     --status-success: #22c55e;
+    --status-success-dark: #15803d;
     --status-warning: #eab308;
+    --status-warning-dark: #a16207;
+    --status-info: #3b82f6;
+    --status-info-dark: #1d4ed8;
     --brand-whatsapp: #25d366;
     --brand-teams: #5059c9;
     /* Legacy aliases (map to shadcn tokens) */

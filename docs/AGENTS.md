@@ -240,7 +240,7 @@ Also:
 3. Keep business logic in `app_db`/Flask helpers, not in the Streamlit view.
 
 ### Full-width feature page layout (match home.html)
-**Every new Flask feature page** must use the same page width as `templates/home.html` for comfortable viewing on PC and phone:
+**Every new Flask feature page** must use the same page width as `templates/home.html` for comfortable viewing on PC and phone. **See §8.5 for complete layout standards, HTML skeleton, and visual quality checklist.**
 1. Add `{% block body_class %}content-top{% endblock %}` to the template.
 2. Wrap content in `<div class="container page-content-full">` (or use the same pattern as home: a wrapper with `max-width: min(var(--content-max), 96vw)` and responsive padding).
 3. Use design system classes inside (e.g. `card`, `form-compact`, `crud-panel`). See `templates/example_api_form.html` for reference.
@@ -255,6 +255,183 @@ Also:
 - **Usage**: `<i data-lucide="icon-name" aria-hidden="true"></i>` where `icon-name` is the Lucide identifier (e.g. `arrow-left`, `pencil`, `trash-2`).
 - **Browse**: [lucide.dev/icons](https://lucide.dev/icons)
 - **Sizing**: For inline icons, use parent classes `.docs-back` or `.docs-inline-action` (styled in `docs.css`). For modals, use `.app-modal-danger-icon` (in `components.css`). See `docs/FRAMEWORK_REFERENCE.md` §10.7.
+
+---
+
+## 8.5) Page Layout & UI/UX Standards
+
+**Goal**: Every generated page must look professional — well-aligned, visually harmonious, and polished. No messy layouts, no misaligned components, no inconsistent sizing.
+
+> **IMPORTANT — Layout Harmony Rule**: Always check that component sizes, spacing, and positioning are visually balanced across the entire page. Elements at the same hierarchy level must have matching padding, font sizes, border styles, and alignment. If something looks "off" or cramped, fix it before shipping. The page must look like a professionally designed product, not a rough prototype.
+
+### Canonical HTML skeleton (copy-paste for every new feature page)
+
+```html
+{% extends "base.html" %}
+{% block title %}Feature Name{% endblock %}
+{% block body_class %}content-top <feature>-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="<feature>-wrapper">
+        <!-- Breadcrumb / back link -->
+        <nav class="<feature>-breadcrumb" aria-label="Breadcrumb">
+            <a href="..." class="<feature>-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to List
+            </a>
+        </nav>
+
+        <!-- Card container -->
+        <div class="<feature>-card">
+            <header class="<feature>-header">
+                <div class="<feature>-header-icon" aria-hidden="true">
+                    <i data-lucide="icon-name"></i>
+                </div>
+                <div>
+                    <h1 class="<feature>-title">Page Title</h1>
+                    <p class="<feature>-subtitle">Brief description.</p>
+                </div>
+            </header>
+
+            <!-- Body: two-column grid -->
+            <div class="<feature>-grid">
+                <div class="<feature>-main">
+                    <section class="<feature>-section">
+                        <h2 class="<feature>-section-title">
+                            <i data-lucide="icon" aria-hidden="true"></i>
+                            Section Name
+                        </h2>
+                        <!-- form-group / content here -->
+                    </section>
+                </div>
+                <aside class="<feature>-sidebar">
+                    <!-- Sidebar card with metadata -->
+                </aside>
+            </div>
+
+            <footer class="<feature>-footer">
+                <div class="<feature>-actions">
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                    <a href="..." class="btn btn-secondary">Cancel</a>
+                </div>
+            </footer>
+        </div>
+    </div>
+</div>
+{% endblock %}
+```
+
+**Reference pages** (study before building):
+- **Form pages**: `templates/change_management/create.html` (gold standard for create/edit)
+- **Detail pages**: `templates/change_management/view.html` (gold standard for view/detail)
+- **Dashboard pages**: `templates/home.html` (gold standard for multi-section layout)
+
+### Form page anatomy (create / edit)
+
+Mandatory structure in this order:
+1. **Breadcrumb nav** — back link + separator + current page label
+2. **Card with header** — icon (48×48, dark bg) + title (h1) + subtitle
+3. **Two-column grid** — main form sections left, metadata sidebar right
+4. **Form sections** — each with uppercase section title, icon, `border-bottom` divider
+5. **Form groups** — `form-group` > `form-label` + `form-control` (+ optional `form-hint`)
+6. **Sidebar card** — sticky, with its own section title and form groups
+7. **Footer** — `border-top` divider, action buttons (primary + secondary)
+
+### View / detail page anatomy
+
+Mandatory structure:
+1. **Toolbar** — back link left, action buttons (Edit, Delete) right
+2. **Two-column grid** — main content card left, sidebar (PDF/attachment) right
+3. **Hero area** — title + status/severity badges + metadata grid (`<dl>`)
+4. **Body sections** — each `<h2>` with left border accent (`border-left: 3px`)
+5. **Action buttons** — approve/reject forms at bottom, inside card
+
+### Spacing & alignment rhythm
+
+Consistent spacing prevents messy layouts:
+
+| Element | Spacing | Token/value |
+|---|---|---|
+| Sections (siblings) | `margin-bottom` | `2rem` |
+| Form groups within section | `margin-bottom` | `1.25rem` |
+| Last child in group | `margin-bottom` | `0` (use `:last-child`) |
+| Card padding (desktop) | `padding` | `1.75rem 2rem` to `2rem` |
+| Card padding (mobile ≤960px) | `padding` | `1.25rem 1.5rem` |
+| Card appearance | | `border-radius: var(--radius-xl)`, `box-shadow: var(--shadow-md)`, `border: 1px solid var(--border)` |
+| Section title style | | `0.8125rem`, uppercase, `letter-spacing: 0.05em`, `border-bottom: 1px solid var(--border)`, icon optional |
+
+### Two-column grid pattern
+
+```css
+/* Form pages (create/edit) */
+.<feature>-grid {
+    display: grid;
+    grid-template-columns: 1fr minmax(280px, 360px);
+    gap: 2rem;
+    align-items: start;
+}
+
+/* View/detail pages */
+.<feature>-layout {
+    display: grid;
+    grid-template-columns: 1fr minmax(280px, 380px);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+/* Sidebar — sticky on desktop */
+.<feature>-sidebar {
+    position: sticky;
+    top: 1rem;
+}
+
+/* Mobile — collapse to single column */
+@media (max-width: 960px) {
+    .<feature>-grid,
+    .<feature>-layout {
+        grid-template-columns: 1fr;
+    }
+    .<feature>-sidebar {
+        position: static;
+    }
+}
+```
+
+### Button alignment & sizing
+
+- All action buttons: `margin-top: 0`, `min-height: 2.75rem`, `display: inline-flex`, `align-items: center`, `justify-content: center`, `gap: 0.5rem`
+- Button groups: `display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center`
+- Footer actions: separated by `border-top: 1px solid var(--border)` with `padding-top: 1.5rem`
+- **Mobile (≤960px)**: stack buttons vertically with `flex-direction: column` and `width: 100%`
+- Minimum touch target: `min-height: 2.75rem` (44px)
+
+### Typography hierarchy
+
+| Role | Size | Weight | Style |
+|---|---|---|---|
+| Page title (in card header) | `1.375rem` | `600` | `letter-spacing: -0.025em` |
+| Subtitle | `0.9375rem` | normal | `color: var(--muted-foreground)` |
+| Section title | `0.8125rem` | `600` | uppercase, `letter-spacing: 0.05em`, muted color |
+| Form label | `0.875rem` | `500` | `color: var(--foreground)` |
+| Body text | `0.9375rem` | normal | `line-height: 1.65` |
+| Hint / meta text | `0.8125rem` | normal | `color: var(--muted-foreground)` |
+| Badge / tag | `0.75rem` | `500` | `text-transform: capitalize` |
+
+### Layout harmony & professional appearance
+
+**These rules are non-negotiable** — every page must pass this visual check:
+
+1. **Component size harmony**: Elements at the same level must have matching dimensions. If one card has `padding: 1.5rem`, all sibling cards must too. If one button is `min-height: 2.75rem`, all buttons in the same group must be.
+2. **Alignment consistency**: All labels left-align. All inputs left-align to the same edge. All section titles use the same font size, weight, and spacing. No element should be visually "out of line" with its siblings.
+3. **Proportional spacing**: The gap between sections should always be larger than the gap between items within a section. Never use equal gaps at both levels — it makes the page feel flat.
+4. **Visual weight balance**: A two-column layout should not have one side visually heavier than the other. The main column should contain the bulk of content; the sidebar should be lighter (metadata, settings).
+5. **Consistent card styling**: All cards on the same page must use the same `border-radius`, `box-shadow`, `border`, and `background`. Mix-and-match card styles make the page look messy.
+6. **Whitespace rhythm**: Pad generously inside cards (`1.75rem–2rem`) and between sections (`2rem`). Cramped pages look unprofessional. When in doubt, add more whitespace.
+7. **Responsive collapse**: At `960px`, multi-column layouts must collapse to single-column. Sidebar goes below main content. Buttons stack vertically. Test both widths.
+8. **No orphan elements**: Every visible element should be inside a card or a clearly defined section. Floating elements outside containers look broken.
+9. **Color consistency**: Use only design tokens from `variables.css`. Never hardcode hex values. Status colors (`--status-success`, `--status-warning`, `--destructive`) must be used consistently for the same semantic meaning.
+10. **Icon consistency**: If one section title has an icon, all section titles should. Icons must be the same size within a group (`1rem` for section titles, `24px` for card header icons).
 
 ---
 
@@ -329,7 +506,7 @@ python3 -m compileall -q app_db flask_app flask_server.py scripts models.py
 Recommended if available:
 - `pytest`
 
-When changing templates/CSS, follow `docs/FRAMEWORK_REFERENCE.md` (Design System & Base CSS) and `static/css/RULE.md`:
+When changing templates/CSS, follow `docs/FRAMEWORK_REFERENCE.md` (Design System & Base CSS), `static/css/RULE.md`, and **§8.5 Page Layout & UI/UX Standards**:
 - **Page width (match home.html)**: Every new Flask feature page must use the same width pattern as `templates/home.html` — comfortable on PC (wide) and phone (responsive). Use `max-width: min(var(--content-max), 96vw)` and responsive padding (`clamp(1rem, 3vw, 1.5rem)` or `--content-padding`). See `.home-page` in `home.css` for reference.
 - **Content width tokens** (in `variables.css`): Choose by content type — `--content-max` (1280px) for dashboards/CRUD; `--content-reading-max` (960px) for long-form prose; `--content-narrow-max` (720px) for narrow forms. Use `--content-padding` for horizontal padding. Keeps page width consistent across PC (wide) and responsive on phone/tablet.
 - **Full-width feature pages**: Use `class="container page-content-full"` on the main content wrapper and `{% block body_class %}content-top{% endblock %}` for full-width, responsive layout. Ensure `.page-content-full` (in `crud.css`) matches the home page width behavior. Avoid narrow wrappers (e.g. 640px) that feel cramped on PC.
@@ -342,6 +519,23 @@ When changing templates/CSS, follow `docs/FRAMEWORK_REFERENCE.md` (Design System
 - **File organization**: Add styles to the appropriate module in `static/css/`; create new modules only when feature-scoped; add new imports in `base.css` if needed; keep one media query block per breakpoint at end of each file
 - **Module rules**: `variables.css` — tokens only; `utilities.css` — reusable utilities only; feature files (`home.css`, `docs.css`, etc.) — use `home-*`, `docs-*` prefixes
 - **No inline styles**: No inline `<style>` blocks in templates; no `style="..."` on elements — use classes from the design system
+
+**Visual quality checklist** (every template/CSS change must pass all):
+- ✅ Page extends `base.html` and uses `{% block body_class %}content-top <feature>-page{% endblock %}`
+- ✅ Content wrapped in `<div class="container page-content-full">`
+- ✅ No raw elements without design-system classes (`btn`, `form-control`, `card`, etc.)
+- ✅ All form groups use `form-group` > `form-label` + `form-control` pattern
+- ✅ Buttons use `btn btn-primary/secondary/danger` with consistent `min-height: 2.75rem`
+- ✅ Cards use `border-radius: var(--radius-xl)` + `box-shadow` + `border`
+- ✅ Two-column layouts collapse to single-column at `@media (max-width: 960px)`
+- ✅ Sidebar uses `position: sticky; top: 1rem` on desktop
+- ✅ Spacing between sections is consistent (`2rem` gap between siblings)
+- ✅ No inline `style="..."` attributes — all styling via CSS classes
+- ✅ Icons use Lucide with `aria-hidden="true"` and consistent sizing within groups
+- ✅ Mobile: buttons stack vertically, minimum touch target 44px
+- ✅ Component sizes are harmonious — sibling elements match in padding, height, border-radius
+- ✅ Alignment is pixel-consistent — labels, inputs, and cards align to the same grid edges
+- ✅ Page looks polished and professional, not a rough prototype — generous whitespace, balanced visual weight
 
 When changing docs/routing/features, verify:
 - Route names + blueprint names match all `url_for(...)`

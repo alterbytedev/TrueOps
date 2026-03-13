@@ -13,18 +13,18 @@
         </a>
         <div class="change-mgmt-toolbar-actions">
             {% if can_mark_complete and cr.status == 'ready' %}
-            <button type="button" class="btn btn-success btn-small" onclick="AppModal.open('markCompleteModal')">
-                <i data-lucide="circle-check" aria-hidden="true" style="margin-right: 0.4em;"></i>
+            <button type="button" class="btn btn-success btn-small gap-2" onclick="AppModal.open('markCompleteModal')">
+                <i data-lucide="circle-check" aria-hidden="true"></i>
                 Mark as Complete
             </button>
             {% endif %}
             {% if can_edit %}
-            <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small">
-                <i data-lucide="pencil" aria-hidden="true" style="margin-right: 0.4em;"></i>
+            <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small gap-2">
+                <i data-lucide="pencil" aria-hidden="true"></i>
                 Edit
             </a>
-            <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('deleteModal')">
-                <i data-lucide="trash-2" aria-hidden="true" style="margin-right: 0.4em;"></i>
+            <button type="button" class="btn btn-danger btn-small gap-2" onclick="AppModal.open('deleteModal')">
+                <i data-lucide="trash-2" aria-hidden="true"></i>
                 Delete
             </button>
             {% endif %}
@@ -230,19 +230,30 @@
                         <h3>Attachment</h3>
                         {% if cr.attachment_filename %}
                         <a href="{{ attachment_url }}" target="_blank" rel="noopener" class="change-mgmt-pdf-link">
-                            <i data-lucide="maximize-2" aria-hidden="true"></i>
-                            Open in new tab
+                            <i data-lucide="{% if is_pdf_attachment %}maximize-2{% else %}download{% endif %}" aria-hidden="true"></i>
+                            {% if is_pdf_attachment %}Open in new tab{% else %}Download{% endif %}
                         </a>
                         {% endif %}
                     </div>
                     {% if cr.attachment_filename %}
-                    <div class="change-mgmt-pdf-viewer">
-                        <iframe
-                            src="{{ attachment_url }}"
-                            title="PDF attachment"
-                            class="change-mgmt-pdf-iframe"
-                        ></iframe>
-                    </div>
+                        {% if is_pdf_attachment %}
+                        <div class="change-mgmt-pdf-viewer">
+                            <iframe
+                                src="{{ attachment_url }}"
+                                title="PDF attachment"
+                                class="change-mgmt-pdf-iframe"
+                            ></iframe>
+                        </div>
+                        {% else %}
+                        <div class="change-mgmt-no-attachment">
+                            <i data-lucide="file" aria-hidden="true"></i>
+                            <p>{{ cr.attachment_filename.rsplit('.', 1)[-1].upper() }} document attached.</p>
+                            <a href="{{ attachment_url }}" class="btn btn-secondary btn-small" style="margin-top: 0.75rem;">
+                                <i data-lucide="download" aria-hidden="true"></i>
+                                Download File
+                            </a>
+                        </div>
+                        {% endif %}
                     {% else %}
                     <div class="change-mgmt-no-attachment">
                         <i data-lucide="file-x" aria-hidden="true"></i>

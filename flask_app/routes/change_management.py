@@ -33,8 +33,17 @@ from flask_app.routes.permissions import admin_required, role_required
 
 bp = Blueprint("change_management", __name__)
 
-ALLOWED_PDF_EXTENSIONS = {".pdf"}
-MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt"}
+MAX_ATTACHMENT_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+ATTACHMENT_MIME_TYPES = {
+    ".pdf":  "application/pdf",
+    ".doc":  "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls":  "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".md":   "text/markdown",
+    ".txt":  "text/plain",
+}
 SEVERITY_CHOICES = ("low", "medium", "high")
 FULL_CRUD_ROLES = ("admin", "approval1", "approval2")
 
@@ -67,15 +76,15 @@ def _parse_execute_at(raw: str | None):
         return None
 
 
-def _handle_pdf_upload():
-    """Process uploaded PDF. Returns stored filename or None."""
+def _handle_attachment_upload():
+    """Process uploaded attachment (PDF, Word, Excel, Markdown, TXT). Returns stored filename or None."""
     f = request.files.get("attachment")
     if not f or not f.filename:
         return None
     ext = Path(secure_filename(f.filename)).suffix.lower()
-    if ext not in ALLOWED_PDF_EXTENSIONS:
+    if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
         return None
-    if request.content_length and request.content_length > MAX_PDF_UPLOAD_BYTES:
+    if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
         return None
     stored_name = f"{uuid.uuid4().hex}{ext}"
     dest = get_change_management_attachments_dir() / stored_name
@@ -146,7 +155,7 @@ def create():
         if severity not in SEVERITY_CHOICES:
             severity = "medium"
 
-        attachment_filename = _handle_pdf_upload()
+        attachment_filename = _handle_attachment_upload()
 
         create_change_request(
             title=title,
@@ -176,6 +185,7 @@ def view(request_id: int):
     approver2 = User.query.get(cr.approved_by_2) if cr.approved_by_2 else None
     rejector = User.query.get(cr.rejected_by) if cr.rejected_by else None
     attachment_url = None
+    is_pdf_attachment = False
     if cr.attachment_filename:
         token = _generate_attachment_token(cr.attachment_filename)
         attachment_url = url_for(
@@ -183,6 +193,7 @@ def view(request_id: int):
             filename=cr.attachment_filename,
             token=token,
         )
+        is_pdf_attachment = Path(cr.attachment_filename).suffix.lower() == ".pdf"
     return render_template(
         "change_management/view.html",
         cr=cr,
@@ -195,6 +206,7 @@ def view(request_id: int):
         is_admin=current_user.role == "admin",
         valid_statuses=VALID_STATUSES,
         attachment_url=attachment_url,
+        is_pdf_attachment=is_pdf_attachment,
     )
 
 
@@ -218,7 +230,7 @@ def edit(request_id: int):
         if severity not in SEVERITY_CHOICES:
             severity = "medium"
 
-        attachment_filename = _handle_pdf_upload()
+        attachment_filename = _handle_attachment_upload()
         if attachment_filename is None and cr.attachment_filename:
             attachment_filename = cr.attachment_filename
 
@@ -390,20 +402,25 @@ def _serve_attachment(filename: str):
     if not exists or not dir_path:
         abort(404)
     safe_name = os.path.basename(filename)
+    ext = Path(safe_name).suffix.lower()
+    mime = ATTACHMENT_MIME_TYPES.get(ext, "application/octet-stream")
+    # PDFs are served inline for browser preview; everything else forces download
+    is_pdf = ext == ".pdf"
     response = send_from_directory(
         dir_path,
         safe_name,
-        mimetype="application/pdf",
-        as_attachment=False,
+        mimetype=mime,
+        as_attachment=not is_pdf,
     )
-    response.headers["Content-Disposition"] = "inline"
+    if is_pdf:
+        response.headers["Content-Disposition"] = "inline"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
 @bp.route("/change-management/attachments/<path:filename>")
 def attachment(filename: str):
-    """Serve PDF. Use ?token=xxx for iframe (no cookies). Otherwise requires login."""
+    """Serve attachment. Use ?token=xxx for iframe embed (no cookies). Otherwise requires login."""
     token = request.args.get("token")
     if token and _verify_attachment_token(filename, token):
         return _serve_attachment(filename)

@@ -67,6 +67,14 @@
                                 <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ``` code blocks```, links).</p>
                             </div>
                         </section>
+                    </div>
+
+                    <aside class="change-mgmt-form-sidebar">
+                        <div class="change-mgmt-sidebar-card">
+                            <h3 class="change-mgmt-sidebar-title">
+                                <i data-lucide="settings" aria-hidden="true"></i>
+                                Details
+                            </h3>
                             <div class="form-group">
                                 <label class="form-label" for="execute_at">When to execute</label>
                                 <input class="form-control" type="datetime-local" name="execute_at" id="execute_at"
@@ -81,14 +89,15 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="attachment">Attachment (PDF)</label>
+                                <label class="form-label" for="attachment">Attachment</label>
                                 {% if cr.attachment_filename %}
-                                <p class="form-hint">Current: <a href="{{ url_for('change_management.attachment', filename=cr.attachment_filename) }}" target="_blank">View PDF</a>. Upload to replace.</p>
+                                <p class="form-hint">Current: <a href="{{ url_for('change_management.attachment', filename=cr.attachment_filename) }}" target="_blank">View / Download</a>. Upload a new file to replace.</p>
                                 {% endif %}
                                 <div class="change-mgmt-file-input-wrap">
-                                    <input class="form-control change-mgmt-file-input" type="file" name="attachment" id="attachment" accept=".pdf,application/pdf">
+                                    <input class="form-control change-mgmt-file-input" type="file" name="attachment" id="attachment"
+                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/markdown,text/plain">
                                 </div>
-                                <p class="form-hint">Optional. Leave empty to keep current.</p>
+                                <p class="form-hint">Optional. PDF, Word, Excel, Markdown, or TXT — max 20 MB. Leave empty to keep current.</p>
                             </div>
                         </div>
                     </aside>
