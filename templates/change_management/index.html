@@ -13,7 +13,7 @@
             </div>
             <div class="actions">
                 {% if current_user.role == "admin" %}
-                <a href="{{ url_for('change_management.admin_attachments_housekeeping') }}" class="btn btn-secondary w-auto">
+                <a href="{{ url_for('change_management.admin_attachments_housekeeping') }}" class="btn btn-secondary w-auto change-mgmt-toolbar-btn m-3">
                     <i data-lucide="folder-open" aria-hidden="true"></i>
                     Attachments Housekeeping
                 </a>

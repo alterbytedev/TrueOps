@@ -1163,7 +1163,7 @@ body.change-mgmt-view-page .container > * {
     border-radius: var(--radius-lg);
     overflow: hidden;
     width: 100%;
-    height: min(calc(100vh - 220px), 800px);
+    height: min(calc(100vh - 160px), 800px);
     min-height: 480px;
     background: var(--muted);
 }
