@@ -24,6 +24,15 @@ Minimum agent behavior:
 4. Verify against spec acceptance criteria.
 5. Record verification evidence in the spec change log/evidence section.
 
+## 1.2) Layout Consistency
+Every new Flask feature page (forms, detail views, dashboards, CRUD screens) **must follow the layout and responsive rhythm of** [templates/change_management/create.html](templates/change_management/create.html).
+
+- Page width: `body_class` must include `content-top`, and the main content must sit inside `<div class="container page-content-full">`.
+- Structure: breadcrumb/back link, card header (icon + title + subtitle), two-column grid (main column + sticky sidebar), and a footer with action buttons.
+- Responsiveness: collapse the grid to a single column and stack the action buttons at `@media (max-width: 960px)`.
+
+Refer to §8.5 for the canonical HTML skeleton, spacing tokens, and visual quality checklist that enforce these dimensions.
+
 ---
 
 ## 2) System Snapshot
@@ -260,7 +269,7 @@ Also:
 
 ## 8.5) Page Layout & UI/UX Standards
 
-**Goal**: Every generated page must look professional — well-aligned, visually harmonious, and polished. No messy layouts, no misaligned components, no inconsistent sizing.
+**Goal**: Every generated page must look professional — well-aligned, visually harmonious, and polished. No messy layouts, no misaligned components, no inconsistent sizing. The canonical reference implementation is [templates/change_management/create.html](templates/change_management/create.html); every new feature page must match its page width, component layout, and responsiveness (breadcrumb + card header, two-column grid, responsive collapse at 960px).
 
 > **IMPORTANT — Layout Harmony Rule**: Always check that component sizes, spacing, and positioning are visually balanced across the entire page. Elements at the same hierarchy level must have matching padding, font sizes, border styles, and alignment. If something looks "off" or cramped, fix it before shipping. The page must look like a professionally designed product, not a rough prototype.
 

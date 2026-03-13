@@ -1,0 +1,15 @@
+---
+description: Layout UI/UX standard for new Flask feature pages
+globs: templates/**/*.html,static/css/**/*.css
+alwaysApply: false
+---
+
+# Layout Standard
+
+Every new Flask feature page must follow the layout in [templates/change_management/create.html](../templates/change_management/create.html):
+
+- `body_class` includes `content-top`, and content sits inside `<div class="container page-content-full">`.
+- Breadcrumb navigation leads into a card with a header (icon + title + subtitle), followed by a two-column grid (main + sticky sidebar) and a footer with action buttons.
+- The layout collapses at `@media (max-width: 960px)` so the sidebar and buttons stack vertically, keeping the page responsive.
+
+See [docs/AGENTS.md](../docs/AGENTS.md) §8.5 for the canonical HTML skeleton, spacing tokens, and visual quality checklist that reinforce these rules.

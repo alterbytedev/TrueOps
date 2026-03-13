@@ -38,6 +38,7 @@ Use these when the feature type is clear. Replace only the placeholder.
 Add a protected Flask page: <put your page or feature here>.
 
 Follow @AGENTS.md "Add a protected Flask route". Use @login_required, url_for, CSRF on forms. If new blueprint: import and register in flask_app/__init__.py. Extend base.html, use design system classes (static/css/).
+Use the layout from templates/change_management/create.html (breadcrumb, card header, two-column grid, responsive footer). See AGENTS.md §8.5 for the canonical structure.
 ```
 
 ### New CRUD feature
@@ -46,6 +47,7 @@ Follow @AGENTS.md "Add a protected Flask route". Use @login_required, url_for, C
 Add a CRUD feature: <put your CRUD feature here>.
 
 Follow @AGENTS.md "Add a CRUD feature". Put DB in app_db/<feature>.py (raw SQL via get_sql_engine or ORM per 9). New blueprint → register in flask_app/__init__.py. Templates extend base.html; POST forms include csrf_token. Add nav in base.html if user-facing.
+Ensure the template follows the change_management/create.html layout (`content-top`, `container page-content-full`, card with grid). Reference AGENTS.md §8.5.
 ```
 
 ### New Streamlit page

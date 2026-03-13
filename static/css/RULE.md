@@ -42,3 +42,11 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 ## See also
 
 - Full design token list: [docs/FRAMEWORK_REFERENCE.md](../docs/FRAMEWORK_REFERENCE.md) §29.
+
+## Layout for new feature pages
+
+- When you add or update templates/CSS for a feature page, match the layout in [templates/change_management/create.html](../templates/change_management/create.html). Keep:
+  - `body_class` containing `content-top` and content wrapped in `<div class="container page-content-full">`.
+  - Breadcrumb → card header → two-column grid (main column + sidebar) → footer with action buttons.
+  - Responsive collapse at `@media (max-width: 960px)` so the sidebar drops below and actions stack vertically.
+- Keep your CSS aligned with the `change-mgmt-*` naming rhythm (see `static/css/change_management.css`) and the spacing tokens called out in [docs/AGENTS.md](../docs/AGENTS.md) §8.5.

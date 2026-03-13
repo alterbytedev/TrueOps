@@ -431,6 +431,7 @@ Use these instead of inline `style="background: ..."`.
 4. Buttons use `btn` + variant; forms use `form-group`, `form-label`, `form-control`.
 5. Do not add a duplicate flash block; base already shows flashed messages.
 6. For modals, use `components/modal.html` and `AppModal`.
+7. Layout: match the structure and width tokens from [templates/change_management/create.html](templates/change_management/create.html) (breadcrumb, card header, two-column grid, footer, responsive collapse). See [AGENTS.md](AGENTS.md) §8.5.
 
 **References:** [AGENTS.md](AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
 
@@ -786,12 +787,53 @@ Create the folder `templates/my_feature/` and the file `templates/my_feature/ind
 {% extends "base.html" %}
 
 {% block title %}My Feature{% endblock %}
+{% block body_class %}content-top my-feature-page{% endblock %}
 
 {% block content %}
-<h1>My Feature</h1>
-<p>This page is only visible to logged-in users.</p>
+<div class="container page-content-full">
+    <div class="my-feature-wrapper">
+        <nav class="my-feature-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('home.index') }}" class="my-feature-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to home
+            </a>
+            <span aria-hidden="true" class="my-feature-sep">/</span>
+            <span class="my-feature-current">My Feature</span>
+        </nav>
+
+        <div class="my-feature-card">
+            <header class="my-feature-header">
+                <div class="my-feature-header-icon" aria-hidden="true">
+                    <i data-lucide="layers"></i>
+                </div>
+                <div>
+                    <h1 class="my-feature-title">My Feature</h1>
+                    <p class="my-feature-subtitle">Short description of the feature page.</p>
+                </div>
+            </header>
+
+            <div class="my-feature-grid">
+                <div class="my-feature-main">
+                    <!-- main column content -->
+                </div>
+                <aside class="my-feature-sidebar">
+                    <!-- sidebar content -->
+                </aside>
+            </div>
+
+            <footer class="my-feature-footer">
+                <div class="my-feature-actions">
+                    <button class="btn btn-primary" type="button">Primary action</button>
+                    <a class="btn btn-secondary" href="{{ url_for('home.index') }}">Cancel</a>
+                </div>
+            </footer>
+        </div>
+    </div>
+</div>
 {% endblock %}
 ```
+
+Use this skeleton as the starting point; fill in the main and sidebar sections with your feature-specific content. This structure matches [templates/change_management/create.html](templates/change_management/create.html) so the page width, grid, and responsiveness are already aligned with the standard. Remember to keep every POST form inside this grid wrapped with `form-group` and `form-control` as described in AGENTS.md §8.5.
 
 The path in `render_template("my_feature/index.html")` must match this path under `templates/`.
 
