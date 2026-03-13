@@ -1,38 +1,65 @@
 # Streamlit Gatekeeper
 
-Flask authentication gateway for Streamlit, with PostgreSQL-backed users and CRUD feature patterns.
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/flask-3.1-green)](https://flask.palletsprojects.com/)
+[![Streamlit](https://img.shields.io/badge/streamlit-1.53-red)](https://streamlit.io/)
+[![PostgreSQL](https://img.shields.io/badge/postgres-14%2B-blue)](https://www.postgresql.org/)
+[![Ruff](https://img.shields.io/badge/linter-ruff-purple)](https://docs.astral.sh/ruff/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+
+Flask authentication gateway for Streamlit dashboards, with PostgreSQL-backed users, role-based access control, audit logging, and enterprise-grade defaults.
 
 ---
 
-## What This Starter Does
+## Features
 
-- **Protect Streamlit** behind Flask login/session (dashboard only after auth).
-- **User management** in PostgreSQL with roles (viewer, editor, approval1, approval2, admin).
-- **Admin panel** for users and site settings (e.g. disable sign-up).
-- **Templates** for protected Flask pages and Streamlit dashboard pages.
+- **Auth gateway** — Protect any Streamlit dashboard behind Flask login/session
+- **Role-based access** — Five roles out of the box: `viewer`, `editor`, `approval1`, `approval2`, `admin`
+- **Admin panel** — Add/edit/delete users, toggle self-service signup, view audit log
+- **Audit logging** — Immutable record of all security events (login, user changes, settings)
+- **Rate limiting** — Brute-force protection on auth endpoints (Flask-Limiter)
+- **Security headers** — `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, CSP
+- **Database migrations** — Flask-Migrate (Alembic) for safe schema evolution
+- **Change management** — Two-stage approval workflow built-in
+- **Documentation system** — Markdown-based docs with editor, tags, and file attachments
+- **CRUD templates** — Copy-paste patterns for raw SQL and ORM feature tables
+- **Health check** — `/health` endpoint for monitoring and systemd probes
+- **Custom error pages** — Styled 404 and 500 pages
+- **Developer tools** — Makefile, Ruff linting/formatting, pre-commit hooks, `.env.example`
+- **Beginner-friendly** — Tutorial, prompting guide, and detailed framework reference
 
 ---
 
-## Architecture at a Glance
+## Architecture
 
-`run.py` starts two processes:
+```mermaid
+flowchart TB
+    subgraph entry["Entry point"]
+        RUN["run.py"]
+    end
 
+    RUN --> FLASK["Flask :5001\n(auth, pages, API)"]
+    RUN --> STREAMLIT["Streamlit :8501\n(dashboards)"]
 
-| Process       | Port (default) | Role                           |
-| ------------- | -------------- | ------------------------------ |
-| **Flask**     | 5001           | Auth gateway, HTML pages, API  |
-| **Streamlit** | 8501           | Dashboards (iframe from Flask) |
+    FLASK --> DB[(PostgreSQL)]
+    FLASK -->|"iframe (auth-gated)"| STREAMLIT
 
+    subgraph flask_internals["Flask internals"]
+        AUTH["Auth / Login"]
+        ROLES["Role checks"]
+        CSRF["CSRF protect"]
+        LIMITER["Rate limiter"]
+        AUDIT["Audit log"]
+    end
 
-In production (`run.py --prod`), Flask is served by **Gunicorn** (WSGI) and Streamlit under `/streamlit/` behind Nginx.
+    FLASK --- flask_internals
+```
 
-**Stack:** Flask, Gunicorn, Flask-Login, Flask-WTF CSRF, Flask-SQLAlchemy, PostgreSQL (`psycopg2`), Streamlit.
+`run.py` starts two processes. Users hit Flask first; the Streamlit dashboard is embedded inside an iframe protected by `@login_required`. In production, Nginx proxies `/streamlit/` to the Streamlit process.
 
 ---
 
 ## Quick Start (Development)
-
-Use this flow on **Windows**, **Linux**, or **macOS** to run the app locally.
 
 ### 1. Clone and enter the project
 
@@ -43,38 +70,50 @@ cd streamlit-starter
 
 ### 2. Create a virtual environment
 
-**Linux / macOS:**
-
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-```
-
-**Windows (Command Prompt):**
-
-```cmd
-python -m venv .venv
-.venv\Scripts\activate.bat
-```
-
-**Windows (PowerShell):**
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+source .venv/bin/activate          # Linux / macOS
+# .venv\Scripts\activate.bat       # Windows CMD
+# .venv\Scripts\Activate.ps1       # Windows PowerShell
 ```
 
 ### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
+# or:  make install
+```
+
+For development (linting, tests, pre-commit):
+
+```bash
+pip install -r requirements-dev.txt
+# or:  make install-dev
 ```
 
 ### 4. Set environment variables
 
-**Option A — Individual DB variables**
+Copy the template and fill in your values:
 
-Linux/macOS:
+```bash
+cp .env.example .env
+# Edit .env with your DATABASE_URL and SECRET_KEY
+```
+
+Then load them (Linux/macOS):
+
+```bash
+export $(cat .env | grep -v '^#' | xargs)
+```
+
+**Option A — Single `DATABASE_URL`:**
+
+```bash
+export DATABASE_URL=postgresql+psycopg2://appuser:strongpassword@127.0.0.1:5432/appdb
+export SECRET_KEY=change-this-secret-key-in-dev
+```
+
+**Option B — Individual DB variables:**
 
 ```bash
 export DB_USER=appuser
@@ -83,27 +122,9 @@ export DB_HOST=127.0.0.1
 export DB_PORT=5432
 export DB_NAME=appdb
 export SECRET_KEY=change-this-secret-key-in-dev
-export FLASK_PORT=5001
-export STREAMLIT_PORT=8501
-export TEST_DATABASE_URL="postgresql+psycopg2://appuser:strongpassword@localhost:5432/appdb"
-```
-
-Windows (CMD): use `set VAR=value` for each. Windows (PowerShell): use `$env:VAR="value"` for each.
-
-**Option B — Single `DATABASE_URL` (any OS):**
-
-```bash
-export DATABASE_URL=postgresql+psycopg2://appuser:strongpassword@127.0.0.1:5432/appdb
-export SECRET_KEY=change-this-secret-key-in-dev
-export FLASK_PORT=5001
-export STREAMLIT_PORT=8501
 ```
 
 ### 5. Start PostgreSQL
-
-Ensure PostgreSQL is running and the database exists.
-
-**Docker (all platforms):**
 
 ```bash
 docker run -d \
@@ -116,54 +137,103 @@ docker run -d \
   postgres:16
 ```
 
-**Linux:** use your distro’s PostgreSQL package. **macOS:** `brew services start postgresql@16`. **Windows:** install from the official PostgreSQL installer and create the database.
-
-The `example_crud_items` table is auto-created on first use when you visit `/example-crud`.
-
 ### 6. Create the first admin user
 
 ```bash
-python3 scripts/manage_admin.py create admin admin@example.com admin123
+python3 scripts/manage_admin.py create admin admin@example.com Admin1pass
 ```
 
-On Windows use `python` if that’s how Python is on your PATH.
+> **Password rules (new in v1.1):** Passwords require at least 8 characters, one uppercase letter, one lowercase letter, and one digit.
 
 ### 7. Run the app
 
 ```bash
 python3 run.py
+# or:  make run
 ```
 
-- **Flask:** [http://localhost:5001](http://localhost:5001) (or your `FLASK_PORT`)
-- **Streamlit:** reached from the Flask home page after login (iframe to port 8501 by default)
+- **Flask:** [http://localhost:5001](http://localhost:5001)
+- **Streamlit:** reached via the home page after login (iframe to port 8501)
+- **Health check:** [http://localhost:5001/health](http://localhost:5001/health)
 
-**Ports in use:** On Linux/macOS, `run.py` tries to free the ports first; you can also run `python3 scripts/kill_ports.py`. On Windows, `lsof` is not available — stop the process using the port (Task Manager or `taskkill`) or use different `FLASK_PORT` / `STREAMLIT_PORT`.
+**Development checklist:**
 
-### Development checklist
+| Step | Action |
+|------|--------|
+| 1 | Clone repo, `cd` into project |
+| 2 | Create venv and activate |
+| 3 | `pip install -r requirements.txt` |
+| 4 | Set `DATABASE_URL` + `SECRET_KEY` |
+| 5 | Start PostgreSQL |
+| 6 | `python3 scripts/manage_admin.py create admin admin@example.com Admin1pass` |
+| 7 | `python3 run.py` → open [http://localhost:5001](http://localhost:5001) |
 
+**Production deployment:** see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
-| Step | Action                                                                          |
-| ---- | ------------------------------------------------------------------------------- |
-| 1    | Clone repo, `cd` into project                                                   |
-| 2    | Create venv and activate it                                                     |
-| 3    | `pip install -r requirements.txt`                                               |
-| 4    | Set `DATABASE_URL` or `DB_`* + `SECRET_KEY` (+ optional ports)                  |
-| 5    | Start PostgreSQL and create DB (`example_crud_items` auto-created on first use) |
-| 6    | `python3 scripts/manage_admin.py create admin admin@example.com <password>`     |
-| 7    | `python3 run.py` → open [http://localhost:5001](http://localhost:5001)          |
+---
 
+## Adding Your First Feature
 
-**Production (server) deployment:** see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+New to the codebase? Read the step-by-step tutorial:
+
+**[docs/TUTORIAL.md](docs/TUTORIAL.md)** — builds a complete feature from scratch:
+- Part 1: Protected Flask page
+- Part 2: Full CRUD with database table
+- Part 3: Streamlit dashboard page
+- Part 4: Tests
+
+For quick reference, use the **[docs/PROMPTING_GUIDE.md](docs/PROMPTING_GUIDE.md)** prompt templates when asking an AI assistant to add features.
+
+---
+
+## Common Commands
+
+| Command | Purpose |
+|---------|---------|
+| `make run` | Start app (development) |
+| `make run-prod` | Start with Gunicorn (production wiring) |
+| `make test` | Run all tests with coverage |
+| `make lint` | Check code style (Ruff) |
+| `make format` | Format code (Ruff) |
+| `make migrate` | Apply DB migrations (`flask db upgrade`) |
+| `make admin USERNAME=x EMAIL=x PASSWORD=x` | Create admin user |
+| `make hooks` | Install pre-commit git hooks |
+| `make help` | Show all Makefile targets |
+
+Or directly:
+
+| Command | Purpose |
+|---------|---------|
+| `python3 run.py` | Run app (development) |
+| `python3 run.py --prod` | Run with Gunicorn + Streamlit (expects Nginx) |
+| `python3 scripts/manage_admin.py create <user> <email> <pass>` | Create/promote admin |
+| `python3 scripts/manage_admin.py list` | List users |
+| `python3 scripts/kill_ports.py` | Free Flask/Streamlit ports (Linux/macOS) |
+| `pip install -r requirements-dev.txt && pytest` | Run tests |
+| `flask db upgrade` | Apply pending DB migrations |
 
 ---
 
 ## Environment Variables
 
-- **Database:** `DATABASE_URL` **or** `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`.
-- **Required in production:** `SECRET_KEY`.
-- **Optional:** `FLASK_PORT` (default `5001`), `STREAMLIT_PORT` (default `8501`), `GUNICORN_WORKERS` (default `4`, production only).
+| Variable | Required | Default | Purpose |
+|----------|----------|---------|---------|
+| `DATABASE_URL` | Yes* | — | Full PostgreSQL connection string |
+| `DB_USER` | Yes* | — | PostgreSQL user (alternative to `DATABASE_URL`) |
+| `DB_PASSWORD` | Yes* | — | PostgreSQL password |
+| `DB_HOST` | Yes* | — | PostgreSQL host |
+| `DB_PORT` | Yes* | — | PostgreSQL port |
+| `DB_NAME` | Yes* | — | PostgreSQL database name |
+| `SECRET_KEY` | Prod | `dev-only-...` | Flask secret key (required in production) |
+| `FLASK_PORT` | No | `5001` | Flask server port |
+| `STREAMLIT_PORT` | No | `8501` | Streamlit server port |
+| `GUNICORN_WORKERS` | No | `4` | Worker count (production) |
+| `EXAMPLE_API_BASE_URL` | No | JSONPlaceholder | Base URL for example API form |
+| `EXAMPLE_API_SECRET_KEY` | No | — | Bearer token for authenticated external APIs |
+| `TEST_DATABASE_URL` | No | → `DATABASE_URL` | Dedicated test database |
+| `LOG_DIR` | No | `logs/` | Directory for rotating log files (production) |
 
-PostgreSQL only; no SQLite. Do not hardcode credentials. Production env and full variable table: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#3-environment-variables-reference)**.
+Provide either `DATABASE_URL` **or** all five `DB_*` variables. See `.env.example` for a template.
 
 ---
 
@@ -174,87 +244,84 @@ run.py              # Starts Flask + Streamlit (Gunicorn in prod)
 flask_server.py     # Flask dev server entrypoint
 wsgi.py             # WSGI entrypoint for Gunicorn
 streamlit_app.py    # Streamlit entrypoint
-flask_app/          # App factory, blueprints (routes/)
-app_db/             # DB config, models, engine, helpers
-lib/                 # REST clients, utilities (rest_client.py)
+flask_app/          # App factory, blueprints (routes/), extensions
+app_db/             # DB config, models, engine, helpers, audit
+lib/                # REST clients, utilities (rest_client.py)
 templates/          # Jinja HTML (extend base.html)
-static/css/         # base.css (imports variables, reset, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard)
+static/css/         # Modular stylesheets (base.css imports all)
 streamlit_pages/    # Streamlit pages
 scripts/            # manage_admin, kill_ports, docs_attachments_housekeeping
-tests/              # Unit and integration tests (core auth/config/permissions)
+tests/              # Unit and integration tests
+docs/               # Reference, tutorial, deployment, specs
+Makefile            # Common developer commands
 ```
-
-Detailed repo map and read-first order: **[docs/AGENTS.md](docs/AGENTS.md)**.
 
 ---
 
 ## Routes (Summary)
 
 - **Auth:** `/login`, `/signup`, `/logout`, `/change-password`, `/auth-check`
-- **Home:** `/` (protected; shows Streamlit iframe)
+- **Home:** `/` (protected; shows portal)
 - **Admin:** `/admin`, `/admin/settings` (admin only)
 - **CRUD examples:** `/example-crud`, `/example-api-form`
 - **Docs:** `/docs`, `/docs/<slug>`, `/docs/editor/<id>`, etc.
 - **Streamlit iframe:** `/iframe-app-streamlit`
+- **Change management:** `/change-management` and related routes
+- **Health:** `/health` (unauthenticated; JSON)
 
-Full route list, blueprints, and how to protect or restrict by role: **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)**.
+Full route list and blueprints: **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)**.
 
 ---
 
 ## Database Notes
 
 - **User** and **documentation_pages** are ORM-managed; `db.create_all()` runs at startup.
-- **Roles:** viewer, editor, approval1, approval2, admin; role column is ensured at startup.
-- **app_settings:** key-value (e.g. allow_signup); created at startup.
-- **example_crud_items** is created by `ensure_example_crud_table()` when you first visit `/example-crud`.
-
----
-
-## Common Commands
-
-
-| Command                                                                       | Purpose                                            |
-| ----------------------------------------------------------------------------- | -------------------------------------------------- |
-| `python3 run.py`                                                              | Run app (development)                              |
-| `python3 run.py --prod`                                                       | Run with Gunicorn + Streamlit (expects Nginx)      |
-| `python3 scripts/manage_admin.py create <user> <email> <pass>`                | Create/promote admin                               |
-| `python3 scripts/manage_admin.py list`                                        | List users                                         |
-| `python3 scripts/kill_ports.py`                                               | Free Flask/Streamlit ports (Linux/macOS)           |
-| `python3 scripts/docs_attachments_housekeeping.py --include-legacy`           | Docs attachments dry-run                           |
-| `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` | Syntax check                                       |
-| `pip install -r requirements-dev.txt && pytest`                               | Run tests (see [docs/TESTING.md](docs/TESTING.md)) |
-
+- **Schema migrations** via Flask-Migrate: `flask db migrate -m "desc"` → `flask db upgrade`.
+- **Roles:** viewer, editor, approval1, approval2, admin; role column ensured at startup.
+- **app_settings:** key-value (e.g. `allow_signup`); created at startup.
+- **audit_logs:** written by `log_audit()` on every security event.
+- PostgreSQL only; no SQLite. Do not hardcode credentials.
 
 ---
 
 ## Documentation (Where to Go for More)
 
-
-| Document                                                       | Purpose                                                                                                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **[docs/PROMPTING_GUIDE.md](docs/PROMPTING_GUIDE.md)**         | Prompt templates and placeholders for adding new features (follow AGENTS.md).                                                                                                              |
-| **[docs/CLEAN_FRAMEWORK.md](docs/CLEAN_FRAMEWORK.md)**         | Remove all demo features (example CRUD, docs, iframe-app-streamlit, Streamlit example pages) for a minimal framework.                                                                      |
-| **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**                   | **Production only:** server setup, systemd, Nginx, env file, troubleshooting.                                                                                                              |
-| **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)** | Architecture diagrams, design system (HTML/CSS), and user guide: auth, roles, protecting pages, adding Flask/Streamlit pages, CSRF, nav by role, CRUD pattern, DB patterns, CSS reference. |
-| **[docs/AGENTS.md](docs/AGENTS.md)**                           | Repo map, route/blueprint inventory, playbooks (add route, CRUD, Streamlit page), security rules, for contributors and automation.                                                         |
-| **[docs/TESTING.md](docs/TESTING.md)**                         | How to run tests and add tests for new features.                                                                                                                                           |
-| **[docs/SPECS.md](docs/SPECS.md)**                             | Spec-driven workflow for non-trivial changes; template and status.                                                                                                                         |
-
-
----
-
-## Troubleshooting (development)
-
-- **Missing PostgreSQL configuration** — Set `DATABASE_URL` or all `DB`_* vars; ensure the database and user exist.
-- **Port in use** — On Linux/macOS run `python3 scripts/kill_ports.py`. On Windows, stop the process using the port or set different `FLASK_PORT` / `STREAMLIT_PORT`.
-- **Session / CSRF issues** — Use a stable `SECRET_KEY`; every POST form needs the CSRF token (see [docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)).
-- **404 or BuildError** — Check blueprint registration in `flask_app/__init__.py` and `url_for("blueprint.endpoint")` names. See [docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md#common-mistakes-when-adding-pages) (common mistakes).
-
-Production issues: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-troubleshooting)**.
+| Document | Purpose |
+|----------|---------|
+| **[docs/TUTORIAL.md](docs/TUTORIAL.md)** | End-to-end beginner walkthrough: add a page, CRUD, Streamlit page, tests |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Dev setup, code style, PR process, common mistakes |
+| **[docs/PROMPTING_GUIDE.md](docs/PROMPTING_GUIDE.md)** | Prompt templates for adding features with AI |
+| **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)** | Architecture, design system, auth, roles, adding pages, CRUD, DB patterns |
+| **[docs/AGENTS.md](docs/AGENTS.md)** | Repo map, route inventory, playbooks, security rules (for contributors and AI agents) |
+| **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** | Production server setup: systemd, Nginx, env, troubleshooting |
+| **[docs/TESTING.md](docs/TESTING.md)** | How to run and write tests |
+| **[docs/CLEAN_FRAMEWORK.md](docs/CLEAN_FRAMEWORK.md)** | Remove demo features for a minimal starting point |
+| **[docs/SPECS.md](docs/SPECS.md)** | Spec-driven workflow for non-trivial changes |
+| **[CHANGELOG.md](CHANGELOG.md)** | Version history and what changed in each release |
 
 ---
 
-## Roadmap
+## Troubleshooting (Development)
 
-- Docs workflow: approval lifecycle and audit history by role.
+- **Missing PostgreSQL configuration** — Set `DATABASE_URL` or all `DB_*` vars; ensure the DB and user exist.
+- **Port in use** — Run `make kill-ports` (Linux/macOS) or use different `FLASK_PORT`/`STREAMLIT_PORT`.
+- **Session / CSRF issues** — Use a stable `SECRET_KEY`; every POST form needs the CSRF token.
+- **404 or BuildError** — Check blueprint registration in `flask_app/__init__.py` and `url_for("blueprint.endpoint")` names.
+- **Rate limit hit in development** — The default in-memory limiter resets on restart; use different IPs or increase limits in `flask_app/extensions.py`.
+- **Audit log not persisting** — Ensure `AuditLog` table is created (`db.create_all()` runs at startup).
 
+Production issues: **[docs/DEPLOYMENT.md#troubleshooting](docs/DEPLOYMENT.md#4-troubleshooting)**.
+
+---
+
+## Contributing
+
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full guide.
+
+Quick start for contributors:
+```bash
+make install-dev   # install all dev deps
+make hooks         # install pre-commit hooks
+make test          # run tests
+make lint          # check code style
+```

@@ -1,7 +1,32 @@
+"""Database URI builder from environment variables.
+
+Supports two configuration styles:
+
+- Single ``DATABASE_URL`` environment variable (preferred).
+- Individual ``DB_USER``, ``DB_PASSWORD``, ``DB_HOST``, ``DB_PORT``, ``DB_NAME``
+  variables (alternative).
+
+Raises ``RuntimeError`` on startup if neither set of variables is present.
+"""
+
+from __future__ import annotations
+
 import os
 
 
 def build_database_uri() -> str:
+    """Build and return the SQLAlchemy database URI from environment variables.
+
+    Checks ``DATABASE_URL`` first; falls back to constructing a URI from the
+    individual ``DB_*`` variables.
+
+    Returns:
+        A ``postgresql+psycopg2://`` connection string.
+
+    Raises:
+        RuntimeError: When neither ``DATABASE_URL`` nor all ``DB_*`` variables
+            are set.
+    """
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
         return database_url

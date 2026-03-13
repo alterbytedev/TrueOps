@@ -1,16 +1,23 @@
+"""Authentication routes: login, signup, logout, change-password, auth-check."""
+
+from __future__ import annotations
+
 from typing import Optional
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app_db import User, db
-from flask_app.extensions import login_manager
+from app_db.audit import log_audit
+from app_db.models import MIN_PASSWORD_LENGTH, validate_password
+from flask_app.extensions import limiter, login_manager
 
 bp = Blueprint("auth", __name__)
 
 
 @login_manager.user_loader
 def load_user(user_id: str) -> Optional[User]:
+    """Load a user by session ID for Flask-Login."""
     try:
         user_pk = int(user_id)
     except (TypeError, ValueError):
@@ -19,13 +26,16 @@ def load_user(user_id: str) -> Optional[User]:
 
 
 @bp.route("/login", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
 def login():
+    """Display and handle the login form."""
     if current_user.is_authenticated:
         return redirect(url_for("home.index"))
 
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
+
         if not username:
             flash("Invalid username or password")
         else:
@@ -33,14 +43,29 @@ def login():
 
             if user and user.check_password(password):
                 login_user(user)
+                log_audit(
+                    action="auth.login.success",
+                    resource_type="user",
+                    resource_id=user.id,
+                    details=f"User '{username}' logged in",
+                    user_id=user.id,
+                    username=user.username,
+                )
                 return redirect(url_for("home.index"))
+
+            log_audit(
+                action="auth.login.failure",
+                details=f"Failed login attempt for username '{username}'",
+            )
             flash("Invalid username or password")
 
     return render_template("login.html")
 
 
 @bp.route("/signup", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
 def signup():
+    """Display and handle the self-service registration form."""
     from app_db.app_settings import get_allow_signup
 
     if current_user.is_authenticated:
@@ -59,26 +84,36 @@ def signup():
             flash("Username is required.")
         elif not email:
             flash("Email is required.")
-        elif len(password) < 8:
-            flash("Password must be at least 8 characters.")
         else:
-            user_exists = User.query.filter(
-                (User.username == username) | (User.email == email)
-            ).first()
-            if user_exists:
-                flash("Username or email already exists")
+            password_error = validate_password(password)
+            if password_error:
+                flash(password_error)
             else:
-                try:
-                    new_user = User()
-                    new_user.username = username
-                    new_user.email = email
-                    new_user.set_password(password)
-                    db.session.add(new_user)
-                    db.session.commit()
-                    flash("Account created! Please login.")
-                    return redirect(url_for("auth.login"))
-                except ValueError:
-                    flash("Invalid password.")
+                user_exists = User.query.filter(
+                    (User.username == username) | (User.email == email)
+                ).first()
+                if user_exists:
+                    flash("Username or email already exists")
+                else:
+                    try:
+                        new_user = User()
+                        new_user.username = username
+                        new_user.email = email
+                        new_user.set_password(password)
+                        db.session.add(new_user)
+                        db.session.commit()
+                        log_audit(
+                            action="user.signup",
+                            resource_type="user",
+                            resource_id=new_user.id,
+                            details=f"New user '{username}' self-registered",
+                            user_id=new_user.id,
+                            username=new_user.username,
+                        )
+                        flash("Account created! Please login.")
+                        return redirect(url_for("auth.login"))
+                    except ValueError:
+                        flash("Invalid password.")
 
     return render_template("signup.html")
 
@@ -86,16 +121,22 @@ def signup():
 @bp.route("/logout")
 @login_required
 def logout():
+    """Log out the current user and redirect to the login page."""
+    log_audit(
+        action="auth.logout",
+        resource_type="user",
+        resource_id=current_user.id,
+        details=f"User '{current_user.username}' logged out",
+    )
     logout_user()
     return redirect(url_for("auth.login"))
 
 
-MIN_PASSWORD_LENGTH = 8
-
-
 @bp.route("/change-password", methods=["GET", "POST"])
 @login_required
+@limiter.limit("5 per minute")
 def change_password():
+    """Allow logged-in users to change their own password."""
     if request.method == "POST":
         current = request.form.get("current_password") or ""
         new_password = request.form.get("new_password") or ""
@@ -109,8 +150,9 @@ def change_password():
             flash("Current password is incorrect.")
             return render_template("change_password.html")
 
-        if len(new_password) < MIN_PASSWORD_LENGTH:
-            flash("New password must be at least 8 characters.")
+        password_error = validate_password(new_password)
+        if password_error:
+            flash(password_error)
             return render_template("change_password.html")
 
         if new_password != confirm:
@@ -120,6 +162,12 @@ def change_password():
         try:
             current_user.set_password(new_password)
             db.session.commit()
+            log_audit(
+                action="user.password_change",
+                resource_type="user",
+                resource_id=current_user.id,
+                details=f"User '{current_user.username}' changed their password",
+            )
             flash("Your password has been updated.")
             return redirect(url_for("home.index"))
         except ValueError:
@@ -130,6 +178,7 @@ def change_password():
 
 @bp.route("/auth-check")
 def auth_check():
+    """Lightweight endpoint for Streamlit auth polling (returns 200 or 401)."""
     if current_user.is_authenticated:
         return "Authenticated", 200
     return "Unauthorized", 401

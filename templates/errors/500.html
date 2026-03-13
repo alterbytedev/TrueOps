@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}500 — Server Error{% endblock %}
+{% block body_class %}{% endblock %}
+
+{% block content %}
+<div class="error-page">
+    <div class="error-card">
+        <div class="error-code">500</div>
+        <h1 class="error-title">Something Went Wrong</h1>
+        <p class="error-message">
+            An unexpected error occurred on the server. The team has been notified.
+            Please try again in a few moments.
+        </p>
+        <div class="error-actions">
+            <a href="{{ url_for('home.index') }}" class="btn btn-primary w-auto">
+                <i data-lucide="home" aria-hidden="true"></i>
+                Go Home
+            </a>
+            <a href="javascript:location.reload()" class="btn btn-secondary w-auto">
+                <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                Try Again
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,102 +1,136 @@
-import subprocess
-import time
-import sys
+"""Application launcher for development and production modes.
+
+Development (default):
+    python3 run.py
+
+Production (Gunicorn + Streamlit behind Nginx):
+    python3 run.py --prod
+"""
+
+from __future__ import annotations
+
+import logging
 import os
 import signal
+import subprocess
+import sys
+import time
 
-def get_config_ports():
-    """Load ports from environment variables with safe defaults."""
-    flask_port = int(os.environ.get("FLASK_PORT", "5001"))
-    streamlit_port = int(os.environ.get("STREAMLIT_PORT", "8501"))
-    return {"FLASK": flask_port, "STREAMLIT": streamlit_port}
+logger = logging.getLogger(__name__)
 
-def cleanup_ports():
-    """Automatically kill any processes currently using the configured ports."""
+
+def _setup_launcher_logging() -> None:
+    """Configure minimal logging for the launcher process itself."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        stream=sys.stdout,
+    )
+
+
+def get_config_ports() -> dict[str, int]:
+    """Load server ports from environment variables with safe defaults."""
+    return {
+        "FLASK": int(os.environ.get("FLASK_PORT", "5001")),
+        "STREAMLIT": int(os.environ.get("STREAMLIT_PORT", "8501")),
+    }
+
+
+def cleanup_ports() -> None:
+    """Kill any processes currently using the configured ports (Linux/macOS)."""
     config = get_config_ports()
-    ports = [config["FLASK"], config["STREAMLIT"]]
-    for port in ports:
+    for name, port in config.items():
         try:
-            # -t returns only the PID
             output = subprocess.check_output(["lsof", "-t", f"-i:{port}"]).decode().strip()
             if output:
-                pids = output.split('\n')
-                for pid in pids:
+                for pid in output.split("\n"):
                     if pid:
                         os.kill(int(pid), signal.SIGTERM)
-        except (subprocess.CalledProcessError, ValueError):
+                        logger.info("Freed port %d (killed PID %s) for %s", port, pid, name)
+        except (subprocess.CalledProcessError, ValueError, OSError):
             pass
 
-def run_app():
-    # 0. Clean up any zombie processes first
+
+def run_app() -> None:
+    """Start Flask and Streamlit as subprocesses."""
+    _setup_launcher_logging()
     cleanup_ports()
-    
-    # Detect production mode from command line
+
     is_prod = "--prod" in sys.argv
-    
-    print(f"🚀 Starting App in {'PRODUCTION' if is_prod else 'DEVELOPMENT'} mode...")
-    
-    # 1. Get Port Config
+    logger.info("Starting app in %s mode", "PRODUCTION" if is_prod else "DEVELOPMENT")
+
     config = get_config_ports()
     flask_port = config["FLASK"]
     streamlit_port = config["STREAMLIT"]
 
-    # 2. Configure Streamlit Command
+    # ── Streamlit subprocess ──────────────────────────────────────────────────
     streamlit_cmd = [
-        sys.executable, "-m", "streamlit", "run", "streamlit_app.py",
-        "--server.port", str(streamlit_port),
-        "--server.address", "127.0.0.1",
-        "--server.headless", "true"
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        "streamlit_app.py",
+        "--server.port",
+        str(streamlit_port),
+        "--server.address",
+        "127.0.0.1",
+        "--server.headless",
+        "true",
     ]
-    
-    # In production, Streamlit needs to know it's being served under /streamlit/
     if is_prod:
         streamlit_cmd.extend(["--server.baseUrlPath", "/streamlit/"])
-        print("📁 Streamlit configured for /streamlit/ proxy path")
+        logger.info("Streamlit configured for /streamlit/ proxy path")
 
     streamlit_proc = subprocess.Popen(streamlit_cmd)
-    
-    # 2. Configure Flask Environment
+
+    # ── Flask / Gunicorn subprocess ───────────────────────────────────────────
     flask_env = os.environ.copy()
     flask_env["FLASK_DEBUG"] = "False" if is_prod else "True"
     flask_env["FLASK_PORT"] = str(flask_port)
     flask_env["STREAMLIT_PORT"] = str(streamlit_port)
 
     if is_prod:
-        # Production: use Gunicorn (WSGI server)
         workers = os.environ.get("GUNICORN_WORKERS", "4")
         gunicorn_cmd = [
-            sys.executable, "-m", "gunicorn", "wsgi:app",
-            "-w", workers,
-            "-b", f"127.0.0.1:{flask_port}",
-            "--timeout", "120",
-            "--access-logfile", "-",
-            "--error-logfile", "-",
+            sys.executable,
+            "-m",
+            "gunicorn",
+            "wsgi:app",
+            "-w",
+            workers,
+            "-b",
+            f"127.0.0.1:{flask_port}",
+            "--timeout",
+            "120",
+            "--access-logfile",
+            "-",
+            "--error-logfile",
+            "-",
             "--capture-output",
         ]
-        print(f"🌐 Starting Gunicorn (workers={workers})...")
+        logger.info("Starting Gunicorn (workers=%s) on port %d", workers, flask_port)
         flask_proc = subprocess.Popen(gunicorn_cmd, env=flask_env)
     else:
-        # Development: use Flask dev server
-        print(f"🌐 Starting Flask server (Debug: ON)...")
+        logger.info("Starting Flask dev server on port %d (debug=ON)", flask_port)
         flask_proc = subprocess.Popen([sys.executable, "flask_server.py"], env=flask_env)
-    
-    print("\n✅ Systems are running!")
+
     if is_prod:
-        print("👉 Access via Nginx at: http://your-domain-or-ip")
-        print("⚠️  Warning: In --prod mode, the app expects Nginx to be running.")
+        logger.info("Access via Nginx at: http://your-domain-or-ip")
+        logger.warning("In --prod mode, the app expects Nginx to be running.")
     else:
-        print(f"👉 Access the app at: http://localhost:{flask_port}")
-        
-    print("Press Ctrl+C to stop both servers.")
-    
+        logger.info("App is running at: http://localhost:%d", flask_port)
+
+    logger.info("Press Ctrl+C to stop both servers.")
+
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n🛑 Stopping servers...")
+        logger.info("Stopping servers...")
         streamlit_proc.terminate()
         flask_proc.terminate()
-        print("Done.")
+        logger.info("Done.")
+
 
 if __name__ == "__main__":
     run_app()

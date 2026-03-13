@@ -1,78 +1,129 @@
+"""ORM models for the application.
+
+Core entities managed via Flask-SQLAlchemy. Add new domain models here
+or in a dedicated `app_db/<feature>.py` for feature-scoped tables.
+"""
+
+from __future__ import annotations
+
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app_db.base import db
 from app_db.user_roles import normalize_role
 
+# Minimum acceptable password length (shared constant — also used by route validators).
+MIN_PASSWORD_LENGTH = 8
+
+
+def validate_password(password: str) -> str | None:
+    """Validate password complexity.
+
+    Returns an error message string if invalid, or None if the password passes.
+
+    Rules:
+    - At least 8 characters
+    - At least one uppercase letter
+    - At least one lowercase letter
+    - At least one digit
+    """
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Password must be at least {MIN_PASSWORD_LENGTH} characters."
+    if not any(c.isupper() for c in password):
+        return "Password must contain at least one uppercase letter."
+    if not any(c.islower() for c in password):
+        return "Password must contain at least one lowercase letter."
+    if not any(c.isdigit() for c in password):
+        return "Password must contain at least one digit."
+    return None
+
 
 class User(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(150), unique=True, nullable=False)
-    email = db.Column(db.String(150), unique=True, nullable=False)
-    password = db.Column(db.String(256), nullable=False)
-    role = db.Column(db.String(32), nullable=False, default="viewer")
+    """Authenticated user account with role-based access control."""
 
-    def set_password(self, password):
+    id: int = db.Column(db.Integer, primary_key=True)
+    username: str = db.Column(db.String(150), unique=True, nullable=False)
+    email: str = db.Column(db.String(150), unique=True, nullable=False)
+    password: str = db.Column(db.String(256), nullable=False)
+    role: str = db.Column(db.String(32), nullable=False, default="viewer")
+
+    def set_password(self, password: str) -> None:
+        """Hash and store the password. Raises ValueError for blank input."""
         if password is None or not isinstance(password, str) or not password.strip():
             raise ValueError("Password must be a non-empty string")
         self.password = generate_password_hash(password)
 
-    def check_password(self, password):
+    def check_password(self, password: str) -> bool:
+        """Return True if *password* matches the stored hash."""
         return check_password_hash(self.password, password)
 
-    def set_role(self, role: str):
-        normalized = normalize_role(role)
-        self.role = normalized
+    def set_role(self, role: str) -> None:
+        """Normalize and store a role. Unknown values fall back to 'viewer'."""
+        self.role = normalize_role(role)
+
+    def __repr__(self) -> str:
+        return f"<User id={self.id} username={self.username!r} role={self.role!r}>"
 
 
 class ChangeRequest(db.Model):
+    """A change management request that goes through a two-stage approval workflow."""
+
     __tablename__ = "change_requests"
     __table_args__ = (
         db.Index("ix_change_requests_updated_at_id", "updated_at", "id"),
     )
 
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False)
-    background = db.Column(db.Text, nullable=True)
-    current_state = db.Column(db.Text, nullable=True)
-    planned_changes = db.Column(db.Text, nullable=True)
-    rollback_plan = db.Column(db.Text, nullable=True)
+    id: int = db.Column(db.Integer, primary_key=True)
+    title: str = db.Column(db.String(200), nullable=False)
+    background: str | None = db.Column(db.Text, nullable=True)
+    current_state: str | None = db.Column(db.Text, nullable=True)
+    planned_changes: str | None = db.Column(db.Text, nullable=True)
+    rollback_plan: str | None = db.Column(db.Text, nullable=True)
     execute_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    severity = db.Column(db.String(20), nullable=False)
-    attachment_filename = db.Column(db.String(255), nullable=True)
-    status = db.Column(db.String(32), nullable=False)
-    created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
+    severity: str = db.Column(db.String(20), nullable=False)
+    attachment_filename: str | None = db.Column(db.String(255), nullable=True)
+    status: str = db.Column(db.String(32), nullable=False)
+    created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
         onupdate=db.func.now(),
         nullable=False,
     )
-    approved_by_1 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
-    approved_by_2 = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
-    rejection_reason = db.Column(db.Text, nullable=True)
-    rejected_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    approved_by_1: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    approved_by_2: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    rejection_reason: str | None = db.Column(db.Text, nullable=True)
+    rejected_by: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    completion_notes = db.Column(db.Text, nullable=True)
+    completion_notes: str | None = db.Column(db.Text, nullable=True)
 
     @property
     def display_id(self) -> str:
         """Human-readable ID, e.g. CR-001."""
         return f"CR-{self.id:03d}"
 
+    def __repr__(self) -> str:
+        return f"<ChangeRequest id={self.id} status={self.status!r}>"
+
 
 class DocumentationPage(db.Model):
+    """A markdown-based documentation page with slug-based URL and tagging."""
+
     __tablename__ = "documentation_pages"
 
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False)
-    slug = db.Column(db.String(220), nullable=False, unique=True, index=True)
-    summary = db.Column(db.String(320), nullable=True)
-    content_html = db.Column(db.Text, nullable=False)
-    tags_csv = db.Column(db.String(500), nullable=True)
-    created_by = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
+    id: int = db.Column(db.Integer, primary_key=True)
+    title: str = db.Column(db.String(200), nullable=False)
+    slug: str = db.Column(db.String(220), nullable=False, unique=True, index=True)
+    summary: str | None = db.Column(db.String(320), nullable=True)
+    content_html: str = db.Column(db.Text, nullable=False)
+    tags_csv: str | None = db.Column(db.String(500), nullable=True)
+    created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
@@ -80,3 +131,6 @@ class DocumentationPage(db.Model):
         nullable=False,
         index=True,
     )
+
+    def __repr__(self) -> str:
+        return f"<DocumentationPage id={self.id} slug={self.slug!r}>"

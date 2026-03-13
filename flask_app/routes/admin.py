@@ -3,6 +3,7 @@ from flask_login import current_user, login_required
 
 from app_db import ROLE_CHOICES, User, db, normalize_role
 from app_db.app_settings import get_allow_signup, set_allow_signup
+from app_db.audit import get_recent_audit_logs, log_audit
 from flask_app.routes.permissions import role_required
 
 bp = Blueprint("admin", __name__)
@@ -17,11 +18,13 @@ MIN_PASSWORD_LENGTH = 8
 @role_required("admin", message="Access denied: Admins only.")
 def admin():
     users = User.query.all()
+    audit_logs = get_recent_audit_logs(limit=100)
     return render_template(
         "admin.html",
         users=users,
         roles=ROLE_CHOICES,
         allow_signup_setting=get_allow_signup(),
+        audit_logs=audit_logs,
     )
 
 
@@ -32,6 +35,11 @@ def admin_settings():
     allow_signup_raw = (request.form.get("allow_signup") or "").strip().lower()
     allowed = allow_signup_raw in ("1", "true", "yes", "on")
     set_allow_signup(allowed)
+    log_audit(
+        action="settings.allow_signup",
+        resource_type="setting",
+        details=f"allow_signup set to {allowed}",
+    )
     flash("Site settings updated.")
     return redirect(url_for("admin.admin"))
 
@@ -75,6 +83,12 @@ def admin_add_user():
         new_user.set_password(password)
         db.session.add(new_user)
         db.session.commit()
+        log_audit(
+            action="user.create",
+            resource_type="user",
+            resource_id=new_user.id,
+            details=f"Admin created user '{username}' with role '{role}'",
+        )
         flash(f"User {username} added successfully with role '{role}'")
     except ValueError:
         flash("Invalid password.")
@@ -130,6 +144,12 @@ def admin_edit_user(user_id):
             return redirect(url_for("admin.admin"))
 
     db.session.commit()
+    log_audit(
+        action="user.edit",
+        resource_type="user",
+        resource_id=user.id,
+        details=f"Admin updated user '{user.username}' — role='{role}'",
+    )
     flash(f"User {user.username} updated with role '{role}'")
     return redirect(url_for("admin.admin"))
 
@@ -143,7 +163,14 @@ def admin_delete_user(user_id):
         return redirect(url_for("admin.admin"))
 
     user = User.query.get_or_404(user_id)
+    deleted_username = user.username
     db.session.delete(user)
     db.session.commit()
-    flash(f"User {user.username} deleted")
+    log_audit(
+        action="user.delete",
+        resource_type="user",
+        resource_id=user_id,
+        details=f"Admin deleted user '{deleted_username}'",
+    )
+    flash(f"User {deleted_username} deleted")
     return redirect(url_for("admin.admin"))

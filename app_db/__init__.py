@@ -1,3 +1,4 @@
+from app_db.audit import AuditLog, get_recent_audit_logs, log_audit
 from app_db.base import db
 from app_db.config import build_database_uri
 from app_db.docs import (
@@ -9,15 +10,16 @@ from app_db.docs import (
 )
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
-from app_db.models import ChangeRequest, DocumentationPage, User
+from app_db.models import ChangeRequest, DocumentationPage, User, validate_password
 from app_db.user_roles import (
     EDITOR_MENU_ROLES,
     ROLE_CHOICES,
     ensure_user_role_column,
-    normalize_role
+    normalize_role,
 )
 
 __all__ = [
+    "AuditLog",
     "ChangeRequest",
     "db",
     "User",
@@ -34,4 +36,7 @@ __all__ = [
     "ROLE_CHOICES",
     "normalize_role",
     "ensure_user_role_column",
+    "log_audit",
+    "get_recent_audit_logs",
+    "validate_password",
 ]

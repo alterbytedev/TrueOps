@@ -1,0 +1,56 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [
+    ".venv",
+    "venv",
+    "migrations",
+    "__pycache__",
+    ".git",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+    "C4",  # flake8-comprehensions
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # do not perform function calls in default arguments (Flask patterns)
+    "SIM108", # ternary operator (readability preference)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app_db", "flask_app", "lib"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+exclude = ["migrations/", ".venv/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = [
+    "--cov=app_db.config",
+    "--cov=app_db.user_roles",
+    "--cov=app_db.base",
+    "--cov=app_db.engine",
+    "--cov=app_db.models",
+    "--cov=lib.rest_client",
+    "--cov=lib.markdown_utils",
+    "--cov=flask_app.routes.permissions",
+    "--cov=flask_app.routes.auth",
+    "--cov=flask_app.routes.admin",
+    "--cov-report=term-missing",
+]

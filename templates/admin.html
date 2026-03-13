@@ -58,6 +58,40 @@
     </div>
 
     <div class="admin-settings-section">
+        <div class="crud-panel mb-4">
+            <h2 class="crud-panel-title">Audit Log <span class="text-muted small">(last 100 events)</span></h2>
+            <div class="crud-table-wrapper">
+                <table class="crud-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Resource</th>
+                            <th>Details</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in audit_logs %}
+                        <tr>
+                            <td class="small text-muted" style="white-space:nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') if entry.created_at else '—' }}</td>
+                            <td>{{ entry.username or '—' }}</td>
+                            <td><code class="small">{{ entry.action }}</code></td>
+                            <td class="small">{{ entry.resource_type or '' }}{% if entry.resource_id %} #{{ entry.resource_id }}{% endif %}</td>
+                            <td class="small text-muted">{{ entry.details or '' }}</td>
+                            <td class="small text-muted">{{ entry.ip_address or '—' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-muted text-center small">No audit events yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-settings-section">
         <div class="crud-panel admin-settings-form">
             <h2 class="crud-panel-title">Site settings</h2>
             <form action="{{ url_for('admin.admin_settings') }}" method="POST" class="admin-settings-form-inner">
