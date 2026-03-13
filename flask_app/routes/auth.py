@@ -122,11 +122,20 @@ def signup():
 @login_required
 def logout():
     """Log out the current user and redirect to the login page."""
+    # Some test doubles (e.g. _MockUser) may not define a ``username`` attribute,
+    # so fall back to a stable identifier when building the audit message.
+    username = getattr(current_user, "username", None)
+    if not username:
+        if hasattr(current_user, "get_id"):
+            username = str(current_user.get_id())
+        else:
+            username = str(getattr(current_user, "id", "unknown"))
+
     log_audit(
         action="auth.logout",
         resource_type="user",
         resource_id=current_user.id,
-        details=f"User '{current_user.username}' logged out",
+        details=f"User '{username}' logged out",
     )
     logout_user()
     return redirect(url_for("auth.login"))
