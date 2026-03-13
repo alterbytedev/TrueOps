@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Create Service Desk Ticket{% endblock %}
+{% block body_class %}content-top service-desk-page service-desk-create-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="service-desk-wrapper">
+        <nav class="service-desk-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('service_desk.index') }}" class="service-desk-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Tickets
+            </a>
+            <span class="service-desk-breadcrumb-sep">/</span>
+            <span class="service-desk-breadcrumb-current">Create Ticket</span>
+        </nav>
+
+        <div class="service-desk-card">
+            <header class="service-desk-card-header">
+                <div class="service-desk-card-icon" aria-hidden="true">
+                    <i data-lucide="file-plus"></i>
+                </div>
+                <div>
+                    <h1 class="service-desk-title">Create Service Desk Ticket</h1>
+                    <p class="service-desk-subtitle">Capture incident/request details, priority, and attachments in one secure place.</p>
+                </div>
+            </header>
+
+            <form method="POST" action="{{ url_for('service_desk.create') }}" enctype="multipart/form-data" class="service-desk-form" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="service-desk-grid">
+                    <div class="service-desk-main">
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="clipboard-list" aria-hidden="true"></i>
+                                Issue details
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="title">Title</label>
+                                <input class="form-control" type="text" name="title" id="title" maxlength="300" placeholder="Descriptive summary" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="description">Description</label>
+                                <textarea class="form-control service-desk-textarea" name="description" id="description" rows="5" placeholder="Describe the incident or request" required></textarea>
+                                <p class="form-hint">Markdown supported for lists, code blocks, and emphasis.</p>
+                            </div>
+                        </section>
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="settings" aria-hidden="true"></i>
+                                Workflow and context
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="category">Category</label>
+                                <input class="form-control" type="text" name="category" id="category" placeholder="e.g., Access, Hardware, App" maxlength="100">
+                            </div>
+                        </section>
+                    </div>
+                    <aside class="service-desk-sidebar">
+                        <div class="service-desk-sidebar-card">
+                            <h3 class="service-desk-sidebar-title">
+                                <i data-lucide="sliders" aria-hidden="true"></i>
+                                Routing
+                            </h3>
+                            <div class="form-group">
+                                <label class="form-label" for="type">Type</label>
+                                <select class="form-control form-select" name="type" id="type" required>
+                                    {% for value in types %}
+                                    <option value="{{ value }}" {% if value == "incident" %}selected{% endif %}>{{ value.title() }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="priority">Priority</label>
+                                <select class="form-control form-select" name="priority" id="priority" required>
+                                    {% for value in priorities %}
+                                    <option value="{{ value }}" {% if value == "medium" %}selected{% endif %}>{{ value.title() }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="due_at">Due at</label>
+                                <input class="form-control" type="datetime-local" name="due_at" id="due_at">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="attachment">Attachment</label>
+                                <input class="form-control" type="file" name="attachment" id="attachment"
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt">
+                                <p class="form-hint">Optional. PDF, Word, Excel, Markdown, or TXT — max 20 MB.</p>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+                <footer class="service-desk-footer">
+                    <div class="service-desk-actions">
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="send" aria-hidden="true"></i>
+                            Submit Ticket
+                        </button>
+                        <a href="{{ url_for('service_desk.index') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -109,6 +109,91 @@ class ChangeRequest(db.Model):
         return f"<ChangeRequest id={self.id} status={self.status!r}>"
 
 
+class ServiceDeskTicket(db.Model):
+    """An incident/request/ticket tracked by the Service Desk area."""
+
+    __tablename__ = "service_desk_tickets"
+    __table_args__ = (
+        db.Index("ix_service_desk_tickets_updated_at_id", "updated_at", "id"),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    type: str = db.Column(db.String(20), nullable=False, default="incident")
+    title: str = db.Column(db.String(300), nullable=False)
+    description: str = db.Column(db.Text, nullable=False)
+    priority: str = db.Column(db.String(20), nullable=False, default="medium")
+    status: str = db.Column(db.String(32), nullable=False, default="open")
+    category: str | None = db.Column(db.String(100), nullable=True)
+    requester_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    assignee_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    due_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    resolved_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    closed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    attachment_filename: str | None = db.Column(db.String(255), nullable=True)
+    timer_started_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    timer_paused_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    accumulated_active_seconds: int = db.Column(db.Integer, nullable=False, default=0)
+    accumulated_paused_seconds: int = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        server_default=db.func.now(),
+        onupdate=db.func.now(),
+        nullable=False,
+    )
+
+    @property
+    def display_number(self) -> str:
+        return f"SD-{self.id:04d}"
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskTicket id={self.id} status={self.status!r}>"
+
+
+class ServiceDeskPendingLog(db.Model):
+    """Log of each time a ticket was set to pending (SLA timer paused)."""
+
+    __tablename__ = "service_desk_pending_log"
+    # Index created in ensure_service_desk_tables() with IF NOT EXISTS to avoid duplicate on startup
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    ticket_id: int = db.Column(
+        db.Integer, db.ForeignKey("service_desk_tickets.id"), nullable=False, index=True
+    )
+    reason: str = db.Column(db.Text, nullable=False)
+    paused_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    resumed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    paused_duration_seconds: int | None = db.Column(db.Integer, nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskPendingLog id={self.id} ticket_id={self.ticket_id}>"
+
+
+class ServiceDeskComment(db.Model):
+    """A comment or internal note attached to a Service Desk ticket."""
+
+    __tablename__ = "service_desk_comments"
+    __table_args__ = (
+        db.Index("ix_service_desk_comments_ticket_id_created_at", "ticket_id", "created_at"),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    ticket_id: int = db.Column(
+        db.Integer, db.ForeignKey("service_desk_tickets.id"), nullable=False, index=True
+    )
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    body: str = db.Column(db.Text, nullable=False)
+    is_internal: bool = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskComment id={self.id} ticket_id={self.ticket_id}>"
+
+
 class DocumentationPage(db.Model):
     """A markdown-based documentation page with slug-based URL and tagging."""
 

@@ -119,6 +119,7 @@ Read these in order when starting a task:
 - `docs`
 - `iframe_app_streamlit`
 - `change_management`
+- `service_desk`
 - `markdown_viewer`
 
 ### Route groups (high-level)
@@ -169,6 +170,16 @@ Read these in order when starting a task:
   - `/change-management/set-status/<id>` (POST; admin only)
   - `/change-management/attachments/<filename>` (serve PDF)
   - `/change-management/admin/attachments-housekeeping` (GET/POST; admin only)
+- `service_desk`
+  - `/service-desk`
+  - `/service-desk/create`
+  - `/service-desk/<int:ticket_id>`
+  - `/service-desk/edit/<int:ticket_id>`
+  - `/service-desk/delete/<int:ticket_id>`
+  - `/service-desk/assign/<int:ticket_id>`
+  - `/service-desk/comment/<int:ticket_id>`
+  - `/service-desk/set-status/<int:ticket_id>`
+  - `/service-desk/attachments/<path:filename>`
 - `markdown_viewer`
   - `/markdown/<path:filepath>` (protected; renders .md files from repo)
 

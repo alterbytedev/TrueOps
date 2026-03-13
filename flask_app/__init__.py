@@ -28,6 +28,7 @@ from app_db.change_management import (
     ensure_change_request_pagination_index,
     ensure_change_request_rejection_columns,
 )
+from app_db.service_desk import ensure_service_desk_tables
 from flask_app.extensions import csrf, limiter, login_manager
 from flask_app.logging_config import configure_logging
 from flask_app.routes.admin import bp as admin_bp
@@ -39,6 +40,7 @@ from flask_app.routes.example_crud import bp as example_crud_bp
 from flask_app.routes.health import bp as health_bp
 from flask_app.routes.home import bp as home_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
+from flask_app.routes.service_desk import bp as service_desk_bp
 from lib.markdown_utils import markdown_to_safe_html
 
 logger = logging.getLogger(__name__)
@@ -165,6 +167,7 @@ def create_app() -> Flask:
     app.register_blueprint(docs_bp)
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)
+    app.register_blueprint(service_desk_bp)
 
     # ── Jinja filters ─────────────────────────────────────────────────────────
     app.jinja_env.filters["markdown"] = markdown_to_safe_html
@@ -177,5 +180,6 @@ def create_app() -> Flask:
         ensure_change_request_rejection_columns()
         ensure_change_request_completion_notes_column()
         ensure_change_request_pagination_index()
+        ensure_service_desk_tables()
 
     return app

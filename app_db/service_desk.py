@@ -1,0 +1,489 @@
+"""CRUD and helpers for Service Desk tickets."""
+
+from __future__ import annotations
+
+import shutil
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List
+
+from sqlalchemy import or_, text
+
+from app_db.base import db
+from app_db.engine import get_sql_engine
+from app_db.models import ServiceDeskComment, ServiceDeskPendingLog, ServiceDeskTicket
+
+MAX_ATTACHMENT_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+ALLOWED_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt"}
+ATTACHMENT_MIME_TYPES = {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".md": "text/markdown",
+    ".txt": "text/plain",
+    ".json": "application/json",
+}
+
+VALID_TYPES = ("incident", "request", "ticket")
+VALID_PRIORITIES = ("critical", "high", "medium", "low")
+VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
+
+
+def get_project_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+def get_service_desk_attachments_dir() -> Path:
+    target = get_project_root() / "uploads" / "service_desk"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def get_service_desk_trash_dir() -> Path:
+    target = get_service_desk_attachments_dir() / ".trash"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def ensure_service_desk_tables():
+    """Ensure the Service Desk tables exist with the required columns."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_tickets (
+                    id SERIAL PRIMARY KEY,
+                    type VARCHAR(20) NOT NULL DEFAULT 'incident',
+                    title VARCHAR(300) NOT NULL,
+                    description TEXT NOT NULL,
+                    priority VARCHAR(20) NOT NULL DEFAULT 'medium',
+                    status VARCHAR(32) NOT NULL DEFAULT 'open',
+                    category VARCHAR(100),
+                    requester_id INTEGER NOT NULL REFERENCES "user"(id),
+                    assignee_id INTEGER REFERENCES "user"(id),
+                    due_at TIMESTAMP WITH TIME ZONE,
+                    resolved_at TIMESTAMP WITH TIME ZONE,
+                    closed_at TIMESTAMP WITH TIME ZONE,
+                    attachment_filename VARCHAR(255),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_comments (
+                    id SERIAL PRIMARY KEY,
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id),
+                    user_id INTEGER NOT NULL REFERENCES "user"(id),
+                    body TEXT NOT NULL,
+                    is_internal BOOLEAN NOT NULL DEFAULT false,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_tickets_updated_at_id
+                ON service_desk_tickets (updated_at, id)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_comments_ticket_id_created_at
+                ON service_desk_comments (ticket_id, created_at)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS timer_started_at TIMESTAMP WITH TIME ZONE"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS timer_paused_at TIMESTAMP WITH TIME ZONE"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS accumulated_active_seconds INTEGER NOT NULL DEFAULT 0"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS accumulated_paused_seconds INTEGER NOT NULL DEFAULT 0"
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_pending_log (
+                    id SERIAL PRIMARY KEY,
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id),
+                    reason TEXT NOT NULL,
+                    paused_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                    resumed_at TIMESTAMP WITH TIME ZONE,
+                    paused_duration_seconds INTEGER
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_pending_log_ticket_id
+                ON service_desk_pending_log (ticket_id)
+                """
+            )
+        )
+
+
+def list_tickets(
+    search: str | None = None,
+    *,
+    ticket_type: str | None = None,
+    priority: str | None = None,
+    status: str | None = None,
+    assignee_id: int | None = None,
+    requester_id: int | None = None,
+    per_page: int = 24,
+    page: int = 1,
+) -> Dict[str, object]:
+    q = ServiceDeskTicket.query
+    if search:
+        term = f"%{search.strip().lower()}%"
+        q = q.filter(
+            or_(
+                db.func.lower(ServiceDeskTicket.title).like(term),
+                db.func.lower(ServiceDeskTicket.description).like(term),
+                db.func.lower(ServiceDeskTicket.category).like(term),
+            )
+        )
+    if ticket_type and ticket_type in VALID_TYPES:
+        q = q.filter(ServiceDeskTicket.type == ticket_type)
+    if priority and priority in VALID_PRIORITIES:
+        q = q.filter(ServiceDeskTicket.priority == priority)
+    if status and status in VALID_STATUSES:
+        q = q.filter(ServiceDeskTicket.status == status)
+    if assignee_id:
+        q = q.filter(ServiceDeskTicket.assignee_id == assignee_id)
+    if requester_id:
+        q = q.filter(ServiceDeskTicket.requester_id == requester_id)
+
+    safe_per_page = max(1, min(100, per_page or 24))
+    safe_page = max(1, page or 1)
+    total = q.count()
+    items = (
+        q.order_by(ServiceDeskTicket.updated_at.desc(), ServiceDeskTicket.id.desc())
+        .limit(safe_per_page)
+        .offset((safe_page - 1) * safe_per_page)
+        .all()
+    )
+    has_next = safe_page * safe_per_page < total
+    has_prev = safe_page > 1
+    return {
+        "items": items,
+        "total": total,
+        "per_page": safe_per_page,
+        "page": safe_page,
+        "has_next": has_next,
+        "has_prev": has_prev,
+    }
+
+
+def get_ticket_by_id(ticket_id: int) -> ServiceDeskTicket | None:
+    return ServiceDeskTicket.query.get(ticket_id)
+
+
+def create_ticket(
+    *,
+    ticket_type: str,
+    title: str,
+    description: str,
+    priority: str,
+    requester_id: int,
+    category: str | None = None,
+    due_at=None,
+    attachment_filename: str | None = None,
+) -> ServiceDeskTicket:
+    ticket_type = ticket_type if ticket_type in VALID_TYPES else "incident"
+    priority = priority if priority in VALID_PRIORITIES else "medium"
+    now = datetime.now(timezone.utc)
+    ticket = ServiceDeskTicket(
+        type=ticket_type,
+        title=title,
+        description=description,
+        priority=priority,
+        requester_id=requester_id,
+        category=category,
+        due_at=due_at,
+        attachment_filename=attachment_filename,
+        timer_started_at=now,
+    )
+    db.session.add(ticket)
+    db.session.commit()
+    return ticket
+
+
+def update_ticket(
+    ticket_id: int,
+    *,
+    title: str,
+    description: str,
+    category: str | None = None,
+    priority: str | None = None,
+    due_at=None,
+    attachment_filename: str | None = None,
+) -> ServiceDeskTicket | None:
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        return None
+    ticket.title = title
+    ticket.description = description
+    ticket.category = category
+    if priority and priority in VALID_PRIORITIES:
+        ticket.priority = priority
+    ticket.due_at = due_at
+    ticket.attachment_filename = attachment_filename
+    db.session.commit()
+    return ticket
+
+
+def delete_ticket(ticket_id: int) -> bool:
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        return False
+    db.session.delete(ticket)
+    db.session.commit()
+    return True
+
+
+def add_comment(
+    ticket_id: int,
+    user_id: int,
+    body: str,
+    *,
+    is_internal: bool = False,
+) -> ServiceDeskComment | None:
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        return None
+    comment = ServiceDeskComment(
+        ticket_id=ticket_id,
+        user_id=user_id,
+        body=body,
+        is_internal=is_internal,
+    )
+    db.session.add(comment)
+    db.session.commit()
+    return comment
+
+
+def list_comments(ticket_id: int) -> List[ServiceDeskComment]:
+    return (
+        ServiceDeskComment.query.filter_by(ticket_id=ticket_id)
+        .order_by(ServiceDeskComment.created_at.desc())
+        .all()
+    )
+
+
+def assign_ticket(ticket_id: int, assignee_id: int) -> ServiceDeskTicket | None:
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        return None
+    ticket.assignee_id = assignee_id
+    db.session.commit()
+    return ticket
+
+
+def _bank_active_seconds(ticket: ServiceDeskTicket, now: datetime) -> None:
+    if ticket.timer_started_at:
+        delta = max(0, int((now - ticket.timer_started_at).total_seconds()))
+        ticket.accumulated_active_seconds = (ticket.accumulated_active_seconds or 0) + delta
+        ticket.timer_started_at = None
+
+
+def _bank_paused_seconds(ticket: ServiceDeskTicket, now: datetime) -> None:
+    if ticket.timer_paused_at:
+        delta = max(0, int((now - ticket.timer_paused_at).total_seconds()))
+        ticket.accumulated_paused_seconds = (ticket.accumulated_paused_seconds or 0) + delta
+        ticket.timer_paused_at = None
+
+
+def get_pending_logs(ticket_id: int) -> List[ServiceDeskPendingLog]:
+    return (
+        ServiceDeskPendingLog.query.filter_by(ticket_id=ticket_id)
+        .order_by(ServiceDeskPendingLog.paused_at.desc())
+        .all()
+    )
+
+
+def compute_current_active_seconds(ticket: ServiceDeskTicket) -> int:
+    """Total active seconds (accumulated + live delta if timer is running)."""
+    base = ticket.accumulated_active_seconds or 0
+    if ticket.status in ("resolved", "closed"):
+        return base
+    if ticket.timer_started_at and not ticket.timer_paused_at:
+        now = datetime.now(timezone.utc)
+        base += max(0, int((now - ticket.timer_started_at).total_seconds()))
+    return base
+
+
+def compute_current_paused_seconds(ticket: ServiceDeskTicket) -> int:
+    """Total paused seconds (accumulated + live delta if currently paused)."""
+    base = ticket.accumulated_paused_seconds or 0
+    if ticket.status in ("resolved", "closed"):
+        return base
+    if ticket.timer_paused_at:
+        now = datetime.now(timezone.utc)
+        base += max(0, int((now - ticket.timer_paused_at).total_seconds()))
+    return base
+
+
+def set_ticket_status(
+    ticket_id: int,
+    new_status: str,
+    *,
+    resolved_at=None,
+    closed_at=None,
+    pending_reason: str | None = None,
+) -> ServiceDeskTicket | None:
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        return None
+    if new_status not in VALID_STATUSES:
+        return None
+    now = datetime.now(timezone.utc)
+    old_status = ticket.status
+
+    if new_status == "pending":
+        _bank_active_seconds(ticket, now)
+        ticket.timer_paused_at = now
+        ticket.timer_started_at = None
+        log_entry = ServiceDeskPendingLog(
+            ticket_id=ticket_id,
+            reason=(pending_reason or "").strip() or "No reason provided",
+            paused_at=now,
+        )
+        db.session.add(log_entry)
+    elif old_status == "pending" and new_status in ("open", "in_progress"):
+        _bank_paused_seconds(ticket, now)
+        ticket.timer_started_at = now
+        ticket.timer_paused_at = None
+        latest = (
+            ServiceDeskPendingLog.query.filter_by(ticket_id=ticket_id)
+            .order_by(ServiceDeskPendingLog.paused_at.desc())
+            .first()
+        )
+        if latest and latest.resumed_at is None:
+            latest.resumed_at = now
+            latest.paused_duration_seconds = max(
+                0, int((now - latest.paused_at).total_seconds())
+            )
+    elif new_status in ("resolved", "closed"):
+        if ticket.timer_started_at:
+            _bank_active_seconds(ticket, now)
+        if ticket.timer_paused_at:
+            _bank_paused_seconds(ticket, now)
+        ticket.timer_started_at = None
+        ticket.timer_paused_at = None
+        latest = (
+            ServiceDeskPendingLog.query.filter_by(ticket_id=ticket_id)
+            .order_by(ServiceDeskPendingLog.paused_at.desc())
+            .first()
+        )
+        if latest and latest.resumed_at is None:
+            latest.resumed_at = now
+            latest.paused_duration_seconds = max(
+                0, int((now - latest.paused_at).total_seconds())
+            )
+
+    ticket.status = new_status
+    if new_status == "resolved":
+        ticket.resolved_at = resolved_at or now
+    if new_status == "closed":
+        ticket.closed_at = closed_at or now
+    db.session.commit()
+    return ticket
+
+
+def collect_attachment_filenames() -> List[str]:
+    return [
+        fn
+        for (fn,) in ServiceDeskTicket.query.with_entities(
+            ServiceDeskTicket.attachment_filename
+        ).all()
+        if fn
+    ]
+
+
+def find_orphaned_attachments() -> Dict[str, List[str]]:
+    referenced = set(collect_attachment_filenames())
+    attachments = get_service_desk_attachments_dir()
+    orphaned = []
+    existing = []
+    for file_path in attachments.iterdir():
+        if file_path.name.startswith("."):
+            continue
+        existing.append(file_path.name)
+        if file_path.name not in referenced:
+            orphaned.append(file_path.name)
+    return {"referenced": sorted(referenced), "existing": sorted(existing), "orphaned": sorted(orphaned)}
+
+
+def cleanup_orphaned_attachments(*, apply_changes: bool, delete_permanently: bool, min_age_minutes: int) -> Dict[str, List[str]]:
+    referenced = set(collect_attachment_filenames())
+    scan_dir = get_service_desk_attachments_dir()
+    trash_dir = get_service_desk_trash_dir()
+    now = time.time()
+    min_age_seconds = max(0, min_age_minutes) * 60
+    moved = []
+    deleted = []
+    skipped_recent = []
+    orphaned = []
+
+    for file_path in scan_dir.iterdir():
+        if file_path.name.startswith("."):
+            continue
+        if file_path.name in referenced:
+            continue
+        age = now - file_path.stat().st_mtime
+        if age < min_age_seconds:
+            skipped_recent.append(file_path.name)
+            continue
+        orphaned.append(file_path.name)
+        if not apply_changes:
+            continue
+        if delete_permanently:
+            file_path.unlink(missing_ok=True)
+            deleted.append(file_path.name)
+        else:
+            dest = trash_dir / file_path.name
+            counter = 2
+            while dest.exists():
+                dest = trash_dir / f"{file_path.stem}_{counter}{file_path.suffix}"
+                counter += 1
+            shutil.move(str(file_path), str(dest))
+            moved.append(file_path.name)
+
+    return {
+        "referenced": sorted(referenced),
+        "orphaned": sorted(orphaned),
+        "moved": sorted(moved),
+        "deleted": sorted(deleted),
+        "skipped_recent": sorted(skipped_recent),
+        "apply_changes": apply_changes,
+        "delete_permanently": delete_permanently,
+        "min_age_minutes": min_age_minutes,
+    }

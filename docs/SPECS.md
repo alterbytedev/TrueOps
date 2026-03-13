@@ -236,3 +236,90 @@ The change management feature only supported PDF attachments with inline preview
 - Manual check: Uploaded .pdf file; verified inline preview still works and opens in new tab correctly.
 - Manual check: Max size limit tested in route logic.
 
+---
+
+## SPEC-004: Service Desk Incidents, Requests & Tickets
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Draft
+- Priority: P1
+- Target date:
+- Related files: `flask_app/routes/service_desk.py`, `app_db/service_desk.py`, `app_db/models.py`, `templates/service_desk/*.html`, `static/css/service_desk.css`, `docs/AGENTS.md`, `templates/base.html`
+
+### Problem Statement
+The portal lacks a commercial-grade Service Desk flow where authenticated users can raise incidents, requests, and tickets with assignments, comments, attachments, and status tracking. Without it, the portal still forces teams to manage tickets outside the system.
+
+### Goals
+- Deliver a protected Flask blueprint that lists and manages Service Desk tickets with search/filter, pagination, assignments, and comments.
+- Allow tickets to describe their type/priority/category/due dates and include supporting attachments (PDF, Word, Excel, Markdown, TXT) served securely.
+- Match the AGENTS.md layout and CSRF/auth rules, providing polished templates, Lucide icons, breadcrumbs, form/footer actions, and responsive two-column grids.
+
+### Non-Goals
+- SLA automation, alerting, or Streamlit equivalents.
+- Persisting attachments outside `uploads/service_desk`.
+
+### Constraints
+- Follow AGENTS.md “Add a protected Flask route” playbook and §8.5 layout requirements.
+- Use Flask-Login + Flask-WTF CSRF; every POST form must include `csrf_token()`.
+- Core data must live in PostgreSQL via SQLAlchemy models; use raw SQL only for migration guards.
+- File uploads limited to approved extensions/size; store attachments under `uploads/service_desk`.
+
+### Current State Notes
+- Change Management already provides layout/reference; Service Desk must reuse tokens and navigation.
+- No existing tickets table or blueprint; new routes must be registered in `flask_app/__init__.py`.
+
+### Proposed Design
+#### API / Route changes
+- Add `service_desk` blueprint with the following endpoints: `/service-desk`, `/service-desk/create`, `/service-desk/<int:ticket_id>`, `/service-desk/edit/<int:ticket_id>`, `/service-desk/delete/<int:ticket_id>`, `/service-desk/assign/<int:ticket_id>`, `/service-desk/comment/<int:ticket_id>`, `/service-desk/set-status/<int:ticket_id>`, and `/service-desk/attachments/<path:filename>`.
+- Protect routes with `@login_required`; enforce permission checks so only requesters/assignees/editor+/admin can edit/assign/set status.
+- POST handlers validate required fields, use `url_for` for redirects, and include CSRF tokens in templates. Attachment downloads use signed tokens when embedded.
+
+#### Data model / SQL changes
+- Introduce ORM models `ServiceDeskTicket` and `ServiceDeskComment` in `app_db/models.py`, with `ticket_number`, metadata, timestamps, and relationships.
+- Provide helpers in `app_db/service_desk.py` for CRUD operations, listing with filters, comment/activity logging, assignment updates, status transitions, and attachment directory/migration ensures.
+- Ensure tables/columns exist at startup (`CREATE TABLE IF NOT EXISTS ...`).
+
+#### UI / Template changes
+- Create templates `templates/service_desk/index.html`, `create.html`, `view.html`, `edit.html` that extend `base.html`, include `{% block body_class %}content-top service-desk-page{% endblock %}`, wrap content in `<div class="container page-content-full">`, and follow the canonical skeleton (breadcrumb, header with icon/title/subtitle, two-column grid, footer actions).
+- Build `static/css/service_desk.css` for grid, sidebar, tables, badges, and responsive behaviour; import it in `static/css/base.css`.
+- Use Lucide icons, consistent spacing tokens, form-control classes, and ensure all form fields (including attachments) contain CSRF tokens.
+
+#### Streamlit changes (if any)
+- None.
+
+### Implementation Plan
+1. Add the models/helper module, spec entry, and startup table ensures.
+2. Implement the `service_desk` blueprint with CRUD, assignment, comment, status, and attachment routes.
+3. Create templates and CSS, ensuring layout compliance and CSRF-protected forms.
+4. Update navigation/docs and add integration tests covering auth+actions.
+
+### Acceptance Criteria
+- [ ] `/service-desk` requires login, supports search/filters/pagination, and lists ticket metadata.
+- [ ] Create/edit forms include CSRF tokens, persist attachments, and allow type/priority/category choices.
+- [ ] View template shows metadata, assignments, comments, and exposes actions (assign/status/comment) appropriately.
+- [ ] Attachments persist in `uploads/service_desk` and support secure preview/download (PDF inline, others download).
+- [ ] Blueprint registered, spec/docs updated, and nav link visible to authenticated users.
+- [ ] Integration tests cover unauthenticated redirects and basic create/view access.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
+- Manual: log in, create an incident with attachment, add comment/assignment, change status, verify updates.
+- Manual: ensure CSRF tokens appear in every POST form and attachments download securely.
+
+### Risks and Mitigations
+- Risk: Unauthorized edits/assignments → enforce API roles (requester/assignee/editor+).
+- Risk: File uploads without directory → helper ensures `uploads/service_desk` exists before writing.
+
+### Rollback Plan
+- Remove the blueprint/templates/css/nav updates; data remains safe because tables created `IF NOT EXISTS`.
+
+### Change Log
+- 2026-03-14: Drafted SPEC-004 for Service Desk feature to track requirements.
+
+### Verification Evidence
+- Command output summary:
+- Manual test summary:
+- Open follow-ups:
+

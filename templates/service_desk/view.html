@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% from "components/modal.html" import modal %}
+
+{% block title %}{{ ticket.display_number }}{% endblock %}
+{% block body_class %}content-top service-desk-page service-desk-view-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="service-desk-wrapper">
+        <nav class="service-desk-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('service_desk.index') }}" class="service-desk-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Tickets
+            </a>
+            <span class="service-desk-breadcrumb-sep">/</span>
+            <span class="service-desk-breadcrumb-current">{{ ticket.display_number }}</span>
+        </nav>
+
+        {% set service_desk_status_steps = [
+            {"value": "open", "icon": "inbox", "label": "Open"},
+            {"value": "in_progress", "icon": "loader", "label": "In Progress"},
+            {"value": "pending", "icon": "clock", "label": "Pending"},
+            {"value": "resolved", "icon": "check-circle", "label": "Resolved"},
+            {"value": "closed", "icon": "circle-check", "label": "Closed"},
+        ] %}
+        {% set service_desk_status_stages = {
+            "open": 1,
+            "in_progress": 2,
+            "pending": 3,
+            "resolved": 4,
+            "closed": 5,
+        } %}
+        {% set current_stage = service_desk_status_stages.get(ticket.status, 1) %}
+        <div class="service-desk-status-stepper" role="progressbar" aria-valuenow="{{ current_stage }}" aria-valuemin="1" aria-valuemax="5" aria-label="Ticket status progress" aria-valuetext="{{ ticket.status.replace('_',' ') | title }}">
+            <div class="service-desk-stepper-track">
+                <div class="service-desk-stepper-progress service-desk-stepper-progress-{{ ticket.status }}"></div>
+            </div>
+            <ol class="service-desk-stepper-steps">
+                {% for step in service_desk_status_steps %}
+                    {% set step_stage = service_desk_status_stages.get(step.value, loop.index0 + 1) %}
+                    {% set step_classes = "service-desk-stepper-step" %}
+                    {% if step_stage < current_stage %}
+                        {% set step_classes = step_classes + " is-complete" %}
+                    {% elif step_stage == current_stage %}
+                        {% set step_classes = step_classes + " is-current" %}
+                        {% if ticket.status == "closed" %}
+                            {% set step_classes = step_classes + " is-complete" %}
+                        {% endif %}
+                    {% endif %}
+                    <li class="{{ step_classes }}">
+                        <span class="service-desk-stepper-icon" aria-hidden="true">
+                            {% if step.value == ticket.status and ticket.status == "closed" %}
+                            <i data-lucide="circle-check"></i>
+                            {% elif step_stage < current_stage %}
+                            <i data-lucide="check"></i>
+                            {% else %}
+                            <i data-lucide="{{ step.icon }}"></i>
+                            {% endif %}
+                        </span>
+                        <span class="service-desk-stepper-label">{{ step.label }}</span>
+                        {% if step.value == "in_progress" and ticket.assignee_id %}
+                        <span class="service-desk-stepper-meta">Assigned to {{ user_map.get(ticket.assignee_id, "Team") }}</span>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        <header class="service-desk-view-toolbar">
+            <div class="service-desk-view-badges">
+                <span class="service-desk-badge service-desk-badge--priority">{{ ticket.priority }}</span>
+                <span class="service-desk-badge service-desk-badge--status">{{ ticket.status }}</span>
+            </div>
+            <div class="service-desk-view-actions">
+                {% if can_edit %}
+                <a href="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" class="btn btn-secondary btn-small">
+                    <i data-lucide="pencil" aria-hidden="true"></i>
+                    Edit
+                </a>
+                {% endif %}
+                {% if can_delete %}
+                <form method="POST" action="{{ url_for('service_desk.delete', ticket_id=ticket.id) }}" class="service-desk-inline-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-small">
+                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                        Delete
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="service-desk-view-layout">
+            <div class="service-desk-view-main">
+                <div class="card service-desk-view-card">
+                    <header class="service-desk-view-hero">
+                        <div>
+                            <h1>{{ ticket.title }}</h1>
+                            <p class="service-desk-subtitle">{{ ticket.category or "General" }}</p>
+                        </div>
+                        <div class="service-desk-meta-stack">
+                            <div>
+                                <span class="service-desk-meta-label">Requester</span>
+                                <p>{{ user_map.get(ticket.requester_id, "Unknown") }}</p>
+                            </div>
+                            <div>
+                                <span class="service-desk-meta-label">Assignee</span>
+                                <p>{{ user_map.get(ticket.assignee_id, "Unassigned") if ticket.assignee_id else "Unassigned" }}</p>
+                            </div>
+                            <div>
+                                <span class="service-desk-meta-label">Updated</span>
+                                <p>{{ ticket.updated_at.strftime('%b %d, %Y %H:%M') if ticket.updated_at else '—' }}</p>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div class="service-desk-view-body">
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="file-text" aria-hidden="true"></i>
+                                Description
+                            </h2>
+                            <p class="service-desk-description">{{ ticket.description }}</p>
+                        </section>
+
+                        {% if ticket.attachment_filename and attachment_url %}
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="paperclip" aria-hidden="true"></i>
+                                Attachment
+                            </h2>
+                            <a href="{{ attachment_url }}" target="_blank" rel="noopener" class="btn btn-secondary">
+                                <i data-lucide="download" aria-hidden="true"></i>
+                                Download Attachment
+                            </a>
+                        </section>
+                        {% endif %}
+
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="message-circle" aria-hidden="true"></i>
+                                Comments &amp; Activity
+                            </h2>
+                            {% if comments %}
+                            <ul class="service-desk-comments">
+                                {% for comment in comments %}
+                                <li class="service-desk-comment">
+                                    <header class="service-desk-comment-header">
+                                        <strong>{{ user_map.get(comment.user_id, "Unknown") }}</strong>
+                                        <span>{{ comment.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+                                        {% if comment.is_internal %}
+                                        <span class="service-desk-pill service-desk-pill--status">Internal</span>
+                                        {% endif %}
+                                    </header>
+                                    <p>{{ comment.body }}</p>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <p class="text-muted">No comments yet.</p>
+                            {% endif %}
+                        </section>
+
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="plus-circle" aria-hidden="true"></i>
+                                Add Comment
+                            </h2>
+                            <form method="POST" action="{{ url_for('service_desk.comment', ticket_id=ticket.id) }}" class="service-desk-comment-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="form-group">
+                                    <label class="form-label" for="comment_body">Comment</label>
+                                    <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
+                                </div>
+                                {% if is_staff %}
+                                <div class="form-group service-desk-checkbox">
+                                    <label>
+                                        <input type="checkbox" name="is_internal" value="1">
+                                        Internal note (visible to staff only)
+                                    </label>
+                                </div>
+                                {% endif %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i data-lucide="send" aria-hidden="true"></i>
+                                    Post Comment
+                                </button>
+                            </form>
+                        </section>
+                    </div>
+                </div>
+            </div>
+            <aside class="service-desk-view-sidebar">
+                <div class="service-desk-sidebar-card">
+                    <h3 class="service-desk-sidebar-title">
+                        <i data-lucide="user-check" aria-hidden="true"></i>
+                        Assignment
+                    </h3>
+                    <form method="POST" action="{{ url_for('service_desk.assign', ticket_id=ticket.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                            <label class="form-label" for="assignee_id">Assignee</label>
+                            <select class="form-control form-select" name="assignee_id" id="assignee_id">
+                                <option value="">Assign to team</option>
+                                {% for user in users %}
+                                <option value="{{ user.id }}" {% if ticket.assignee_id == user.id %}selected{% endif %}>{{ user.username }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Update Assignee</button>
+                    </form>
+                </div>
+
+                <div class="service-desk-sidebar-card">
+                    <h3 class="service-desk-sidebar-title">
+                        <i data-lucide="refresh-ccw" aria-hidden="true"></i>
+                        Status
+                    </h3>
+                    <form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="statusForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                            <label class="form-label" for="status">New status</label>
+                            <select class="form-control form-select" name="status" id="status" required>
+                                {% for value in statuses %}
+                                <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-secondary" id="statusSubmitBtn">Change Status</button>
+                    </form>
+                </div>
+
+                <div class="service-desk-sidebar-card sd-timer-card" id="slaTimerCard"
+                     data-status="{{ ticket.status }}"
+                     data-timer-started-at="{{ timer_started_at_iso or '' }}"
+                     data-timer-paused-at="{{ timer_paused_at_iso or '' }}"
+                     data-accumulated-active="{{ active_seconds }}"
+                     data-accumulated-paused="{{ paused_seconds }}">
+                    <h3 class="service-desk-sidebar-title">
+                        <i data-lucide="timer" aria-hidden="true"></i>
+                        SLA Timer
+                    </h3>
+                    {% if ticket.status in ['resolved', 'closed'] %}
+                    <div class="sd-timer-summary">
+                        <p class="sd-timer-status sd-timer-status--stopped">Stopped</p>
+                        <dl class="sd-timer-summary-list">
+                            <div><dt>Total active time</dt><dd id="timerActiveDisplay" data-seconds="{{ active_seconds }}"></dd></div>
+                            <div><dt>Total paused time</dt><dd id="timerPausedDisplay" data-seconds="{{ paused_seconds }}"></dd></div>
+                            <div><dt>Total elapsed</dt><dd id="timerTotalDisplay" data-seconds="{{ active_seconds + paused_seconds }}"></dd></div>
+                            <div><dt>Times paused</dt><dd>{{ pending_logs|length }}</dd></div>
+                        </dl>
+                    </div>
+                    {% else %}
+                    <p class="sd-timer-status sd-timer-status--{{ 'paused' if ticket.status == 'pending' else 'running' }}">
+                        {{ 'Paused' if ticket.status == 'pending' else 'Running' }}
+                    </p>
+                    <div class="sd-timer-values">
+                        <div>
+                            <span class="sd-timer-label">Active</span>
+                            <span class="sd-timer-value" id="timerActiveLive" aria-live="polite">{{ active_seconds }}</span>
+                        </div>
+                        <div>
+                            <span class="sd-timer-label">Paused</span>
+                            <span class="sd-timer-value" id="timerPausedLive" aria-live="polite">{{ paused_seconds }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if pending_logs %}
+                    <details class="sd-pending-history">
+                        <summary>Pending history ({{ pending_logs|length }})</summary>
+                        <ul class="sd-pending-history-list">
+                            {% for log in pending_logs %}
+                            <li class="sd-pending-history-item">
+                                <span class="sd-pending-reason">{{ log.reason }}</span>
+                                <span class="sd-pending-meta">Paused {{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%b %d, %H:%M') }}{% if log.paused_duration_seconds %} ({{ log.paused_duration_seconds }}s){% endif %}{% else %} — ongoing{% endif %}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                    {% endif %}
+                </div>
+
+                <div class="service-desk-sidebar-card">
+                    <h3 class="service-desk-sidebar-title">
+                        <i data-lucide="info" aria-hidden="true"></i>
+                        Timeline
+                    </h3>
+                    <dl class="service-desk-meta">
+                        <div>
+                            <dt>Due at</dt>
+                            <dd>{{ ticket.due_at.strftime('%b %d, %Y %H:%M') if ticket.due_at else '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Resolved at</dt>
+                            <dd>{{ ticket.resolved_at.strftime('%b %d, %Y %H:%M') if ticket.resolved_at else '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Closed at</dt>
+                            <dd>{{ ticket.closed_at.strftime('%b %d, %Y %H:%M') if ticket.closed_at else '—' }}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+
+{% call modal('pendingReasonModal', 'modal-compact') %}
+<div class="sd-pending-modal-warning" role="alert">
+    <strong>Caution:</strong> Setting status to Pending will pause the SLA timer. The timer will resume when the ticket is set back to Open or In Progress.
+</div>
+<form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="pendingReasonForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="status" value="pending">
+    <div class="form-group">
+        <label class="form-label" for="pending_reason">Reason for pending (required)</label>
+        <textarea name="pending_reason" id="pending_reason" class="form-control" rows="3" required placeholder="e.g. Waiting for customer response"></textarea>
+    </div>
+    <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="AppModal.close('pendingReasonModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Set to Pending</button>
+    </div>
+</form>
+{% endcall %}
+
+<script>
+(function () {
+    function formatDuration(totalSeconds) {
+        var s = Math.max(0, Math.floor(totalSeconds));
+        var d = Math.floor(s / 86400);
+        s %= 86400;
+        var h = Math.floor(s / 3600);
+        s %= 3600;
+        var m = Math.floor(s / 60);
+        s %= 60;
+        var parts = [];
+        if (d) parts.push(d + 'd');
+        if (h) parts.push(h + 'h');
+        if (m) parts.push(m + 'm');
+        parts.push(s + 's');
+        return parts.join(' ');
+    }
+
+    var card = document.getElementById('slaTimerCard');
+    if (card) {
+        var status = card.getAttribute('data-status');
+        var accumulatedActive = parseInt(card.getAttribute('data-accumulated-active') || '0', 10);
+        var accumulatedPaused = parseInt(card.getAttribute('data-accumulated-paused') || '0', 10);
+        var startedAt = card.getAttribute('data-timer-started-at') || null;
+        var pausedAt = card.getAttribute('data-timer-paused-at') || null;
+
+        function getNowSeconds() { return Math.floor(Date.now() / 1000); }
+
+        function updateLiveDisplay() {
+            if (status === 'resolved' || status === 'closed') return;
+            var now = getNowSeconds();
+            var active = accumulatedActive;
+            var paused = accumulatedPaused;
+            if (startedAt && status !== 'pending') {
+                var start = Math.floor(new Date(startedAt).getTime() / 1000);
+                active += (now - start);
+            }
+            if (pausedAt && status === 'pending') {
+                var pause = Math.floor(new Date(pausedAt).getTime() / 1000);
+                paused += (now - pause);
+            }
+            var activeEl = document.getElementById('timerActiveLive');
+            var pausedEl = document.getElementById('timerPausedLive');
+            if (activeEl) activeEl.textContent = formatDuration(active);
+            if (pausedEl) pausedEl.textContent = formatDuration(paused);
+        }
+
+        if (status === 'resolved' || status === 'closed') {
+            document.querySelectorAll('#slaTimerCard [data-seconds]').forEach(function (el) {
+                var sec = parseInt(el.getAttribute('data-seconds') || '0', 10);
+                el.textContent = formatDuration(sec);
+            });
+        } else {
+            var tick = setInterval(updateLiveDisplay, 1000);
+            updateLiveDisplay();
+        }
+    }
+
+    function attachPendingModalIntercept() {
+        var statusForm = document.getElementById('statusForm');
+        var statusSelect = document.getElementById('status');
+        var pendingModal = document.getElementById('pendingReasonModal');
+        if (!statusForm || !statusSelect || !pendingModal || typeof AppModal === 'undefined' || !AppModal.open) return;
+        statusForm.addEventListener('submit', function (e) {
+            if (statusSelect.value === 'pending') {
+                e.preventDefault();
+                e.stopPropagation();
+                AppModal.open('pendingReasonModal');
+                return false;
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attachPendingModalIntercept);
+    } else {
+        attachPendingModalIntercept();
+    }
+})();
+</script>
+{% endblock %}

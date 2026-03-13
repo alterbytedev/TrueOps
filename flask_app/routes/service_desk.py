@@ -1,0 +1,412 @@
+"""Service Desk incidents, requests & tickets blueprint."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import os
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
+from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
+
+from app_db import User
+from app_db.service_desk import (
+    ALLOWED_ATTACHMENT_EXTENSIONS,
+    ATTACHMENT_MIME_TYPES,
+    MAX_ATTACHMENT_UPLOAD_BYTES,
+    VALID_PRIORITIES,
+    VALID_STATUSES,
+    VALID_TYPES,
+    add_comment,
+    assign_ticket,
+    compute_current_active_seconds,
+    compute_current_paused_seconds,
+    create_ticket,
+    delete_ticket,
+    get_pending_logs,
+    get_service_desk_attachments_dir,
+    get_ticket_by_id,
+    list_comments,
+    list_tickets,
+    set_ticket_status,
+    update_ticket,
+)
+
+bp = Blueprint("service_desk", __name__)
+
+STAFF_ROLES = ("editor", "approval1", "approval2", "admin")
+
+
+def _is_staff(user):
+    return user and getattr(user, "role", "viewer") in STAFF_ROLES
+
+
+def _can_edit(ticket, user):
+    if not user or not user.is_authenticated:
+        return False
+    if _is_staff(user):
+        return True
+    if ticket.requester_id == user.id and ticket.status in {
+        "open",
+        "pending",
+        "in_progress",
+    }:
+        return True
+    if ticket.assignee_id == user.id:
+        return True
+    return False
+
+
+def _can_delete(ticket, user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.role == "admin":
+        return True
+    if ticket.requester_id == user.id and ticket.status in {"open", "pending"}:
+        return True
+    return False
+
+
+def _parse_datetime(raw: str | None):
+    if not raw or not raw.strip():
+        return None
+    try:
+        return datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+
+
+def _handle_attachment_upload():
+    file = request.files.get("attachment")
+    if not file or not file.filename:
+        return None
+    ext = Path(secure_filename(file.filename)).suffix.lower()
+    if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
+        return None
+    if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
+        return None
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    dest = get_service_desk_attachments_dir() / stored_name
+    file.save(dest)
+    return stored_name
+
+
+def _get_attachment_dir_and_path(filename: str):
+    safe_name = os.path.basename(filename)
+    if not safe_name:
+        return None, False
+    dir_path = get_service_desk_attachments_dir()
+    path = dir_path / safe_name
+    return path, path.exists()
+
+
+def _generate_attachment_token(filename: str, expires_in_sec: int = 600) -> str:
+    expires = int(time.time()) + expires_in_sec
+    payload = f"{filename}:{expires}"
+    secret = current_app.config.get("SECRET_KEY", "").encode("utf-8")
+    sig = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    raw = f"{expires}:{sig}"
+    return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _verify_attachment_token(filename: str, token: str) -> bool:
+    if not token:
+        return False
+    try:
+        padded = token + "=" * (4 - len(token) % 4)
+        raw = base64.urlsafe_b64decode(padded).decode("utf-8")
+        expires_str, sig = raw.split(":", 1)
+        expires = int(expires_str)
+        if expires < int(time.time()):
+            return False
+        payload = f"{filename}:{expires}"
+        secret = current_app.config.get("SECRET_KEY", "").encode("utf-8")
+        expected = hmac.new(secret, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, sig)
+    except (ValueError, TypeError):
+        return False
+
+
+def _serve_attachment(filename: str):
+    dir_path, exists = _get_attachment_dir_and_path(filename)
+    if not exists or not dir_path:
+        abort(404)
+    mime = ATTACHMENT_MIME_TYPES.get(Path(filename).suffix.lower(), "application/octet-stream")
+    response = send_from_directory(
+        dir_path.parent,
+        dir_path.name,
+        mimetype=mime,
+        as_attachment=True,
+    )
+    if Path(filename).suffix.lower() == ".pdf":
+        response.headers["Content-Disposition"] = "inline"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@bp.route("/service-desk")
+@login_required
+def index():
+    search = (request.args.get("q") or "").strip() or None
+    ticket_type = (request.args.get("type") or "").strip().lower()
+    priority = (request.args.get("priority") or "").strip().lower()
+    status = (request.args.get("status") or "").strip().lower()
+    page = request.args.get("page", type=int, default=1)
+    per_page = request.args.get("per_page", type=int, default=24)
+
+    result = list_tickets(
+        search=search,
+        ticket_type=ticket_type,
+        priority=priority,
+        status=status,
+        per_page=per_page,
+        page=page,
+    )
+
+    user_ids = {
+        ticket.requester_id
+        for ticket in result["items"]
+        if ticket.requester_id is not None
+    } | {
+        ticket.assignee_id for ticket in result["items"] if ticket.assignee_id
+    }
+    users = (
+        {user.id: user.username for user in User.query.filter(User.id.in_(user_ids)).all()}
+        if user_ids
+        else {}
+    )
+
+    return render_template(
+        "service_desk/index.html",
+        result=result,
+        search=search or "",
+        ticket_type=ticket_type if ticket_type in VALID_TYPES else "",
+        priority=priority if priority in VALID_PRIORITIES else "",
+        status=status if status in VALID_STATUSES else "",
+        users=users,
+        types=VALID_TYPES,
+        priorities=VALID_PRIORITIES,
+        statuses=VALID_STATUSES,
+        per_page_options=(12, 24, 48, 96),
+    )
+
+
+@bp.route("/service-desk/create", methods=["GET", "POST"])
+@login_required
+def create():
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        description = (request.form.get("description") or "").strip()
+        if not title or not description:
+            flash("Title and description are required.")
+            return redirect(url_for("service_desk.create"))
+
+        ticket_type = (request.form.get("type") or "incident").lower()
+        priority = (request.form.get("priority") or "medium").lower()
+        category = (request.form.get("category") or "").strip() or None
+        due_at = _parse_datetime(request.form.get("due_at"))
+        attachment_filename = _handle_attachment_upload()
+
+        create_ticket(
+            ticket_type=ticket_type,
+            title=title,
+            description=description,
+            priority=priority,
+            requester_id=current_user.id,
+            category=category,
+            due_at=due_at,
+            attachment_filename=attachment_filename,
+        )
+        flash("Service Desk ticket created.")
+        return redirect(url_for("service_desk.index"))
+
+    return render_template(
+        "service_desk/create.html",
+        types=VALID_TYPES,
+        priorities=VALID_PRIORITIES,
+    )
+
+
+@bp.route("/service-desk/<int:ticket_id>")
+@login_required
+def view(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        abort(404)
+    comments = list_comments(ticket_id)
+    attachment_url = None
+    if ticket.attachment_filename:
+        token = _generate_attachment_token(ticket.attachment_filename)
+        attachment_url = url_for(
+            "service_desk.attachment",
+            filename=ticket.attachment_filename,
+            token=token,
+        )
+    staff_users = User.query.order_by(User.username).all()
+    user_map = {user.id: user.username for user in staff_users}
+    pending_logs = get_pending_logs(ticket_id)
+    active_seconds = compute_current_active_seconds(ticket)
+    paused_seconds = compute_current_paused_seconds(ticket)
+    timer_started_at_iso = ticket.timer_started_at.isoformat() if ticket.timer_started_at else None
+    timer_paused_at_iso = ticket.timer_paused_at.isoformat() if ticket.timer_paused_at else None
+    return render_template(
+        "service_desk/view.html",
+        ticket=ticket,
+        comments=comments,
+        attachment_url=attachment_url,
+        types=VALID_TYPES,
+        priorities=VALID_PRIORITIES,
+        statuses=VALID_STATUSES,
+        can_edit=_can_edit(ticket, current_user),
+        can_delete=_can_delete(ticket, current_user),
+        is_staff=_is_staff(current_user),
+        users=staff_users,
+        user_map=user_map,
+        pending_logs=pending_logs,
+        active_seconds=active_seconds,
+        paused_seconds=paused_seconds,
+        timer_started_at_iso=timer_started_at_iso,
+        timer_paused_at_iso=timer_paused_at_iso,
+    )
+
+
+@bp.route("/service-desk/edit/<int:ticket_id>", methods=["GET", "POST"])
+@login_required
+def edit(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        abort(404)
+    if not _can_edit(ticket, current_user):
+        flash("You do not have permission to edit this ticket.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        description = (request.form.get("description") or "").strip()
+        if not title or not description:
+            flash("Title and description are required.")
+            return redirect(url_for("service_desk.edit", ticket_id=ticket_id))
+        priority = (request.form.get("priority") or ticket.priority).lower()
+        category = (request.form.get("category") or "").strip() or None
+        due_at = _parse_datetime(request.form.get("due_at"))
+        attachment_filename = _handle_attachment_upload()
+        if attachment_filename is None:
+            attachment_filename = ticket.attachment_filename
+        update_ticket(
+            ticket_id,
+            title=title,
+            description=description,
+            category=category,
+            priority=priority,
+            due_at=due_at,
+            attachment_filename=attachment_filename,
+        )
+        flash("Service Desk ticket updated.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+    return render_template(
+        "service_desk/edit.html",
+        ticket=ticket,
+        priorities=VALID_PRIORITIES,
+        statuses=VALID_STATUSES,
+    )
+
+
+@bp.route("/service-desk/delete/<int:ticket_id>", methods=["POST"])
+@login_required
+def delete(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        flash("Ticket not found.")
+        return redirect(url_for("service_desk.index"))
+    if not _can_delete(ticket, current_user):
+        flash("You do not have permission to delete this ticket.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    delete_ticket(ticket_id)
+    flash("Ticket deleted.")
+    return redirect(url_for("service_desk.index"))
+
+
+@bp.route("/service-desk/assign/<int:ticket_id>", methods=["POST"])
+@login_required
+def assign(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        flash("Ticket not found.")
+        return redirect(url_for("service_desk.index"))
+    if not _is_staff(current_user):
+        flash("Only staff can assign tickets.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    assignee_id = request.form.get("assignee_id", type=int) or current_user.id
+    assign_ticket(ticket_id, assignee_id)
+    flash("Ticket assignment updated.")
+    return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+
+@bp.route("/service-desk/comment/<int:ticket_id>", methods=["POST"])
+@login_required
+def comment(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        flash("Ticket not found.")
+        return redirect(url_for("service_desk.index"))
+    body = (request.form.get("comment_body") or "").strip()
+    if not body:
+        flash("Comment body is required.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    is_internal = request.form.get("is_internal") == "1"
+    if is_internal and not _is_staff(current_user):
+        flash("Internal notes are reserved for staff.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    add_comment(ticket_id, current_user.id, body, is_internal=is_internal)
+    flash("Comment added.")
+    return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+
+@bp.route("/service-desk/set-status/<int:ticket_id>", methods=["POST"])
+@login_required
+def set_status(ticket_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        flash("Ticket not found.")
+        return redirect(url_for("service_desk.index"))
+    if not _can_edit(ticket, current_user) and not _is_staff(current_user):
+        flash("You do not have permission to change the status.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    new_status = (request.form.get("status") or "").strip().lower()
+    if not new_status or new_status not in VALID_STATUSES:
+        flash("Invalid status.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    pending_reason = (request.form.get("pending_reason") or "").strip()
+    if new_status == "pending" and not pending_reason:
+        flash("A reason is required when setting status to Pending. The SLA timer will be paused.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    set_ticket_status(ticket_id, new_status, pending_reason=pending_reason or None)
+    flash("Status updated.")
+    return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+
+@bp.route("/service-desk/attachments/<path:filename>")
+def attachment(filename: str):
+    token = request.args.get("token")
+    if token and _verify_attachment_token(filename, token):
+        return _serve_attachment(filename)
+    if not current_user.is_authenticated:
+        return redirect(url_for("auth.login", next=request.url))
+    return _serve_attachment(filename)

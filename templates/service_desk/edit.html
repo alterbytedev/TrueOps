@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ ticket.display_number }}{% endblock %}
+{% block body_class %}content-top service-desk-page service-desk-edit-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="service-desk-wrapper">
+        <nav class="service-desk-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Ticket
+            </a>
+            <span class="service-desk-breadcrumb-sep">/</span>
+            <span class="service-desk-breadcrumb-current">Edit {{ ticket.display_number }}</span>
+        </nav>
+
+        <div class="service-desk-card">
+            <header class="service-desk-card-header">
+                <div class="service-desk-card-icon" aria-hidden="true">
+                    <i data-lucide="edit"></i>
+                </div>
+                <div>
+                    <h1 class="service-desk-title">Edit {{ ticket.display_number }}</h1>
+                    <p class="service-desk-subtitle">Update the ticket details or attachment before moving to the next stage.</p>
+                </div>
+            </header>
+
+            <form method="POST" action="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" enctype="multipart/form-data" class="service-desk-form" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="service-desk-grid">
+                    <div class="service-desk-main">
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="clipboard-list" aria-hidden="true"></i>
+                                Issue details
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="title">Title</label>
+                                <input class="form-control" type="text" name="title" id="title" maxlength="300" value="{{ ticket.title }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="description">Description</label>
+                                <textarea class="form-control service-desk-textarea" name="description" id="description" rows="5" required>{{ ticket.description }}</textarea>
+                                <p class="form-hint">Markdown supported for lists, code blocks, and emphasis.</p>
+                            </div>
+                        </section>
+                        <section class="service-desk-section">
+                            <h2 class="service-desk-section-title">
+                                <i data-lucide="settings" aria-hidden="true"></i>
+                                Context
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="category">Category</label>
+                                <input class="form-control" type="text" name="category" id="category" maxlength="100" value="{{ ticket.category or '' }}">
+                            </div>
+                        </section>
+                    </div>
+                    <aside class="service-desk-sidebar">
+                        <div class="service-desk-sidebar-card">
+                            <h3 class="service-desk-sidebar-title">
+                                <i data-lucide="sliders" aria-hidden="true"></i>
+                                Metadata
+                            </h3>
+                            <div class="form-group">
+                                <label class="form-label" for="priority">Priority</label>
+                                <select class="form-control form-select" name="priority" id="priority" required>
+                                    {% for value in priorities %}
+                                    <option value="{{ value }}" {% if ticket.priority == value %}selected{% endif %}>{{ value.title() }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="due_at">Due at</label>
+                                <input class="form-control" type="datetime-local" name="due_at" id="due_at" value="{{ ticket.due_at.strftime('%Y-%m-%dT%H:%M') if ticket.due_at else '' }}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="attachment">Attachment</label>
+                                <input class="form-control" type="file" name="attachment" id="attachment"
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt">
+                                <p class="form-hint">Upload a new file to replace the existing one.</p>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+                <footer class="service-desk-footer">
+                    <div class="service-desk-actions">
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="save" aria-hidden="true"></i>
+                            Save Changes
+                        </button>
+                        <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
