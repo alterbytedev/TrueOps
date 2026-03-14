@@ -2,6 +2,11 @@ from datetime import datetime, timezone
 from sqlalchemy import or_
 from app_db.base import db
 from app_db.models import ChangeRequest, ServiceDeskTicket
+from app_db.user_roles import (
+    can_approve_change_stage1,
+    can_approve_change_stage2,
+    is_admin,
+)
 
 def get_upcoming_events(limit: int = 10) -> list[dict]:
     """
@@ -31,6 +36,7 @@ def get_upcoming_events(limit: int = 10) -> list[dict]:
         events.append({
             'date': cr.execute_at,
             'date_str': cr.execute_at.strftime('%b %d'),
+            'time_str': cr.execute_at.strftime('%H:%M'),
             'title': cr.title,
             'meta': f"{cr.execute_at.strftime('%H:%M')} · Change approvals",
             'id': cr.id,
@@ -41,6 +47,7 @@ def get_upcoming_events(limit: int = 10) -> list[dict]:
         events.append({
             'date': sd.due_at,
             'date_str': sd.due_at.strftime('%b %d'),
+            'time_str': sd.due_at.strftime('%H:%M'),
             'title': sd.title,
             'meta': f"{sd.due_at.strftime('%H:%M')} · {sd.category or 'Service Request'}",
             'id': sd.id,
@@ -51,3 +58,69 @@ def get_upcoming_events(limit: int = 10) -> list[dict]:
     events.sort(key=lambda x: x['date'])
     
     return events[:limit]
+
+def count_open_tickets_assigned_to(user_id: int) -> int:
+    """Count open tickets assigned to a specific user."""
+    return ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.assignee_id == user_id,
+        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+    ).count()
+
+def count_pending_approvals_for(user) -> tuple[int, str | None]:
+    """
+    Returns (count, link_status) based on user's approval capabilities.
+    link_status is the status filter for the change management index.
+    """
+    if not user or not user.is_authenticated:
+        return 0, None
+        
+    role = getattr(user, 'role', 'viewer')
+    admin = is_admin(role)
+    app1 = can_approve_change_stage1(role)
+    app2 = can_approve_change_stage2(role)
+    
+    if admin:
+        # Admin sees everything pending
+        count = ChangeRequest.query.filter(
+            ChangeRequest.status.in_(['draft', 'approved_approval1'])
+        ).count()
+        return count, None
+        
+    # If both app1 and app2 roles exist (unlikely in current spec but for safety)
+    if app1 and app2:
+        count = ChangeRequest.query.filter(
+            ChangeRequest.status.in_(['draft', 'approved_approval1'])
+        ).count()
+        return count, None
+        
+    if app1:
+        count = ChangeRequest.query.filter(ChangeRequest.status == 'draft').count()
+        return count, 'draft'
+        
+    if app2:
+        count = ChangeRequest.query.filter(ChangeRequest.status == 'approved_approval1').count()
+        return count, 'approved_approval1'
+        
+    return 0, None
+
+def get_next_scheduled_change() -> dict | None:
+    """Get the next scheduled change from upcoming events."""
+    events = get_upcoming_events(limit=10)
+    for event in events:
+        if event['source_type'] == 'change':
+            return event
+    return None
+
+def count_my_change_requests(user_id: int) -> int:
+    """Count in-progress change requests created by the user."""
+    return ChangeRequest.query.filter(
+        ChangeRequest.created_by == user_id,
+        ChangeRequest.status.in_(['draft', 'approved_approval1'])
+    ).count()
+
+def count_my_open_tickets(user_id: int) -> int:
+    """Count open tickets requested by the user (for requestors)."""
+    return ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.requester_id == user_id,
+        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+    ).count()

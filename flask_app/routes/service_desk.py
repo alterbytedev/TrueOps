@@ -233,8 +233,13 @@ def index():
     ticket_type = (request.args.get("type") or "").strip().lower()
     priority = (request.args.get("priority") or "").strip().lower()
     status = (request.args.get("status") or "").strip().lower()
+    assignee_id = request.args.get("assignee_id", type=int)
     page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=24)
+
+    # If not staff, clear assignee filter
+    if _is_requestor(current_user):
+        assignee_id = None
 
     requester_filter = current_user.id if _is_requestor(current_user) else None
     result = list_tickets(
@@ -242,6 +247,7 @@ def index():
         ticket_type=ticket_type,
         priority=priority,
         status=status,
+        assignee_id=assignee_id,
         requester_id=requester_filter,
         per_page=per_page,
         page=page,
@@ -273,6 +279,7 @@ def index():
         ticket_type=ticket_type if ticket_type in VALID_TYPES else "",
         priority=priority if priority in VALID_PRIORITIES else "",
         status=status if status in VALID_STATUSES else "",
+        assignee_id=assignee_id,
         users=users,
         types=VALID_TYPES,
         priorities=VALID_PRIORITIES,

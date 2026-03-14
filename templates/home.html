@@ -10,7 +10,7 @@
     <section class="home-hero" aria-label="Portal overview">
         <div class="home-hero-inner">
             <div class="home-hero-content">
-                <h1 class="home-hero-title">LaunchPad</h1>
+                <h1 class="home-hero-title">True Ops</h1>
                 <p class="home-hero-tagline">Our productivity starting point - Dashboards, docs, and tools in one place.</p>
             </div>
             <div class="home-hero-image">
@@ -104,41 +104,89 @@
             </div>
         </div>
     </section>
-    
+    {% endif %}
 
-    <!-- My work today -->
-    <section class="home-section home-mystats">
-        <div class="home-mystats-inner home-panel">
-            <header class="home-mystats-header">
-                <span class="home-mystats-header-accent" aria-hidden="true"></span>
-                <h2 class="home-mystats-title">My work today</h2>
+    <!-- Work & Upcoming (Combined Metrics and Calendar) -->
+    <section class="home-section home-work-upcoming">
+        <div class="home-work-upcoming-panel home-panel">
+            <header class="home-work-upcoming-header">
+                <div class="home-work-upcoming-header-left">
+                    <span class="home-work-upcoming-accent" aria-hidden="true"></span>
+                    <h2 class="home-work-upcoming-title">Work & Upcoming</h2>
+                </div>
+                <a href="{{ url_for('change_management.index') }}" class="home-work-upcoming-viewall">
+                    View calendar
+                    <i data-lucide="calendar" class="home-work-upcoming-viewall-icon" aria-hidden="true"></i>
+                </a>
             </header>
-            <div class="home-mystats-grid home-mystats-grid-compact">
-                <a href="/#" class="home-mystats-card home-mystats-card-compact">
-                    <div class="home-mystats-card-top">
-                        <span class="home-mystats-card-value">3</span>
-                        <span class="home-mystats-card-label">Open tickets assigned</span>
+            
+            <div class="home-work-upcoming-body">
+                <!-- Stats Row: Compact Chips -->
+                <div class="home-work-upcoming-stats">
+                    {% if not current_user_is_requestor %}
+                        {# Staff view #}
+                        <a href="{{ url_for('service_desk.index', assignee_id=current_user.id) }}" class="home-work-stat-chip">
+                            <i data-lucide="ticket" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ my_open_tickets }}</span>
+                            <span class="home-work-stat-label">Open tickets</span>
+                        </a>
+                        
+                        {% if current_user_is_admin or current_user_can_approve_change_stage1 or current_user_can_approve_change_stage2 %}
+                        <a href="{{ url_for('change_management.index', status=pending_approvals_link_status) if pending_approvals_link_status else url_for('change_management.index') }}" class="home-work-stat-chip">
+                            <i data-lucide="circle-check" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ pending_approvals_count }}</span>
+                            <span class="home-work-stat-label">Approvals</span>
+                        </a>
+                        {% endif %}
+
+                        {% if my_change_requests_count > 0 %}
+                        <a href="{{ url_for('change_management.index', created_by=current_user.id) }}" class="home-work-stat-chip">
+                            <i data-lucide="calendar" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ my_change_requests_count }}</span>
+                            <span class="home-work-stat-label">My changes</span>
+                        </a>
+                        {% endif %}
+
+                        {% if next_scheduled_change %}
+                        <a href="{{ url_for('change_management.view', request_id=next_scheduled_change.id) }}" class="home-work-stat-chip next-change">
+                            <i data-lucide="clock" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ next_scheduled_change.date_str }}</span>
+                            <span class="home-work-stat-label">{{ next_scheduled_change.time_str }} UTC</span>
+                        </a>
+                        {% endif %}
+                    {% else %}
+                        {# Requestor view #}
+                        <a href="{{ url_for('service_desk.index') }}" class="home-work-stat-chip">
+                            <i data-lucide="ticket" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ my_requested_tickets }}</span>
+                            <span class="home-work-stat-label">My open tickets</span>
+                        </a>
+                    {% endif %}
+                </div>
+
+                <!-- Upcoming Events List -->
+                <div class="home-work-upcoming-list scrollbar-thin">
+                    {% for event in upcoming_events %}
+                    <a href="{% if event.source_type == 'change' %}{{ url_for('change_management.view', request_id=event.id) }}{% else %}{{ url_for('service_desk.view', ticket_id=event.id) }}{% endif %}" class="home-work-event-item">
+                        <span class="home-work-event-date">{{ event.date_str }}</span>
+                        <div class="home-work-event-content">
+                            <span class="home-work-event-title">{{ event.title }}</span>
+                            <span class="home-work-event-meta">{{ event.meta }}</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="home-work-event-arrow" aria-hidden="true"></i>
+                    </a>
+                    {% else %}
+                    <div class="home-work-event-empty">
+                        <i data-lucide="calendar-off" aria-hidden="true"></i>
+                        <span>No upcoming events.</span>
                     </div>
-                    <span class="home-mystats-card-link">Service Desk <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
-                </a>
-                <a href="/#" class="home-mystats-card home-mystats-card-compact">
-                    <div class="home-mystats-card-top">
-                        <span class="home-mystats-card-value">2</span>
-                        <span class="home-mystats-card-label">Pending approvals</span>
-                    </div>
-                    <span class="home-mystats-card-link">Approvals <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
-                </a>
-                <a href="/#" class="home-mystats-card home-mystats-card-compact">
-                    <div class="home-mystats-card-top">
-                        <span class="home-mystats-card-value">Mar 10</span>
-                        <span class="home-mystats-card-label">Next maintenance 02:00 UTC</span>
-                    </div>
-                    <span class="home-mystats-card-link">Status Page <i data-lucide="chevron-right" class="home-inline-arrow" aria-hidden="true"></i></span>
-                </a>
+                    {% endfor %}
+                </div>
             </div>
         </div>
     </section>
 
+    {% if not current_user_is_requestor %}
     <div class="home-two-col">
         <!-- News & announcements -->
         <div class="home-col home-col-news">
@@ -460,35 +508,6 @@
         </div>
     </div>
 
-    <!-- Upcoming (CAB, maintenance, key dates) -->
-    <section class="home-section home-upcoming mt-5">
-        <div class="home-upcoming-panel home-panel">
-            <header class="home-upcoming-header">
-                <h2 class="home-upcoming-title">Upcoming</h2>
-                <a href="{{ url_for('change_management.index') }}" class="home-upcoming-viewall">
-                    View calendar
-                    <i data-lucide="calendar" class="home-upcoming-viewall-icon" aria-hidden="true"></i>
-                </a>
-            </header>
-            <div class="home-upcoming-list">
-                {% for event in upcoming_events %}
-                <a href="{% if event.source_type == 'change' %}{{ url_for('change_management.view', request_id=event.id) }}{% else %}{{ url_for('service_desk.view', ticket_id=event.id) }}{% endif %}" class="home-upcoming-item">
-                    <span class="home-upcoming-item-date">{{ event.date_str }}</span>
-                    <span class="home-upcoming-item-content">
-                        <span class="home-upcoming-item-title">{{ event.title }}</span>
-                        <span class="home-upcoming-item-meta">{{ event.meta }}</span>
-                    </span>
-                    <span class="home-upcoming-item-arrow"><i data-lucide="chevron-right" aria-hidden="true"></i></span>
-                </a>
-                {% else %}
-                <div class="home-upcoming-item home-upcoming-item-empty">
-                    <span class="home-upcoming-item-meta">No upcoming events.</span>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-    </section>
-    
 
     <section class="home-section mt-5">
         <div class="home-workspace-panel home-panel">

@@ -8,7 +8,14 @@ from app_db.docs import (
     get_document_by_slug,
     list_documents,
 )
-from app_db.home import get_upcoming_events
+from app_db.home import (
+    get_upcoming_events,
+    count_open_tickets_assigned_to,
+    count_pending_approvals_for,
+    get_next_scheduled_change,
+    count_my_change_requests,
+    count_my_open_tickets,
+)
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
 from app_db.models import ChangeRequest, DocumentationPage, User, validate_password
@@ -87,4 +94,9 @@ __all__ = [
     "get_recent_audit_logs",
     "validate_password",
     "get_upcoming_events",
+    "count_open_tickets_assigned_to",
+    "count_pending_approvals_for",
+    "get_next_scheduled_change",
+    "count_my_change_requests",
+    "count_my_open_tickets",
 ]

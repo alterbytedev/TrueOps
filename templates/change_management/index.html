@@ -104,11 +104,11 @@
                 </span>
                 <div class="change-mgmt-pagination-links">
                     {% if result['has_prev'] and result['prev_cursor'] %}
-                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, per_page=result['per_page'], before_id=result['prev_cursor'][1], before_updated_at=result['prev_cursor'][0]) }}" class="btn btn-secondary btn-small">Previous</a>
+                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, created_by=created_by, per_page=result['per_page'], before_id=result['prev_cursor'][1], before_updated_at=result['prev_cursor'][0]) }}" class="btn btn-secondary btn-small">Previous</a>
                     {% endif %}
                     <span class="change-mgmt-pagination-page">{{ result['total'] }} total</span>
                     {% if result['has_next'] and result['next_cursor'] %}
-                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, per_page=result['per_page'], after_id=result['next_cursor'][1], after_updated_at=result['next_cursor'][0]) }}" class="btn btn-secondary btn-small">Next</a>
+                    <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, created_by=created_by, per_page=result['per_page'], after_id=result['next_cursor'][1], after_updated_at=result['next_cursor'][0]) }}" class="btn btn-secondary btn-small">Next</a>
                     {% endif %}
                 </div>
             </nav>

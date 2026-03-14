@@ -132,10 +132,10 @@
                 </div>
                 <div class="service-desk-pagination-controls">
                     {% if result['has_prev'] %}
-                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">Previous</a>
+                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">Previous</a>
                     {% endif %}
                     {% if result['has_next'] %}
-                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">Next</a>
+                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">Next</a>
                     {% endif %}
                 </div>
             </nav>

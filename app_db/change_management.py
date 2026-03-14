@@ -133,6 +133,7 @@ def list_change_requests(
     search: str | None = None,
     severity: str | None = None,
     status: str | None = None,
+    created_by: int | None = None,
     *,
     per_page: int = 24,
     after_id: int | None = None,
@@ -162,6 +163,8 @@ def list_change_requests(
         q = q.filter(ChangeRequest.severity == severity.strip().lower())
     if status and status.strip():
         q = q.filter(ChangeRequest.status == status.strip().lower())
+    if created_by is not None:
+        q = q.filter(ChangeRequest.created_by == created_by)
 
     safe_per_page = max(1, min(100, int(per_page or 24)))
     base_q = q

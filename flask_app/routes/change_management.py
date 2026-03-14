@@ -98,6 +98,7 @@ def index():
     search = request.args.get("q", "").strip() or None
     severity = request.args.get("severity", "").strip() or None
     status = request.args.get("status", "").strip() or None
+    created_by = request.args.get("created_by", type=int)
     per_page = request.args.get("per_page", type=int, default=24)
     after_id = request.args.get("after_id", type=int)
     after_updated_at = request.args.get("after_updated_at", "").strip() or None
@@ -108,6 +109,7 @@ def index():
         search=search,
         severity=severity,
         status=status,
+        created_by=created_by,
         per_page=per_page,
         after_id=after_id,
         after_updated_at=after_updated_at,
@@ -135,6 +137,7 @@ def index():
         search=search or "",
         severity=severity or "",
         status=status or "",
+        created_by=created_by,
         per_page_options=(12, 24, 48, 96),
         current_user=current_user,
         can_edit_fn=_can_edit,
