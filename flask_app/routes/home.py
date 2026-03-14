@@ -7,6 +7,7 @@ from app_db import (
     get_next_scheduled_change,
     count_my_change_requests,
     count_my_open_tickets,
+    count_unassigned_open_tickets,
 )
 
 bp = Blueprint("home", __name__)
@@ -22,6 +23,7 @@ def index():
     pending_approvals_count, pending_approvals_link_status = count_pending_approvals_for(current_user)
     next_scheduled_change = get_next_scheduled_change()
     my_change_requests_count = count_my_change_requests(current_user.id)
+    unassigned_open_tickets = count_unassigned_open_tickets()
     
     # For requestors (who might not be staff)
     my_requested_tickets = count_my_open_tickets(current_user.id)
@@ -35,4 +37,5 @@ def index():
         next_scheduled_change=next_scheduled_change,
         my_change_requests_count=my_change_requests_count,
         my_requested_tickets=my_requested_tickets,
+        unassigned_open_tickets=unassigned_open_tickets,
     )

@@ -124,3 +124,10 @@ def count_my_open_tickets(user_id: int) -> int:
         ServiceDeskTicket.requester_id == user_id,
         ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
     ).count()
+
+def count_unassigned_open_tickets() -> int:
+    """Count open tickets with no assignee."""
+    return ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.assignee_id.is_(None),
+        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+    ).count()

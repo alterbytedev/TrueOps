@@ -140,10 +140,16 @@ def _parse_datetime(raw: str | None):
 
 
 def _handle_attachment_upload(field_name: str = "attachments"):
+    # #region agent log
+    _debug_log("service_desk._handle_attachment_upload", "attachment_upload start", {"field_name": field_name}, "C")
+    # #endregion
     attachments = []
     files = request.files.getlist(field_name) or (
         request.files.getlist("attachment") if field_name == "attachments" else []
     )
+    # #region agent log
+    _debug_log("service_desk._handle_attachment_upload", "attachment_upload getlist done", {"num_files": len(files)}, "C")
+    # #endregion
     for file in files:
         if not file or not file.filename:
             continue
@@ -166,7 +172,13 @@ def _handle_attachment_upload(field_name: str = "attachments"):
             continue
         stored_name = f"{uuid.uuid4().hex}{ext}"
         dest = get_service_desk_attachments_dir() / stored_name
+        # #region agent log
+        _debug_log("service_desk._handle_attachment_upload", "before file.save", {"dest": str(dest), "size": size}, "C")
+        # #endregion
         file.save(dest)
+        # #region agent log
+        _debug_log("service_desk._handle_attachment_upload", "after file.save", {"stored_name": stored_name}, "C")
+        # #endregion
         attachments.append(
             {"stored_filename": stored_name, "original_filename": original_name}
         )
@@ -234,12 +246,14 @@ def index():
     priority = (request.args.get("priority") or "").strip().lower()
     status = (request.args.get("status") or "").strip().lower()
     assignee_id = request.args.get("assignee_id", type=int)
+    unassigned = request.args.get("unassigned", type=int) == 1
     page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=24)
 
-    # If not staff, clear assignee filter
+    # If not staff, clear assignee and unassigned filter
     if _is_requestor(current_user):
         assignee_id = None
+        unassigned = False
 
     requester_filter = current_user.id if _is_requestor(current_user) else None
     result = list_tickets(
@@ -248,6 +262,7 @@ def index():
         priority=priority,
         status=status,
         assignee_id=assignee_id,
+        unassigned=unassigned,
         requester_id=requester_filter,
         per_page=per_page,
         page=page,
@@ -280,6 +295,7 @@ def index():
         priority=priority if priority in VALID_PRIORITIES else "",
         status=status if status in VALID_STATUSES else "",
         assignee_id=assignee_id,
+        unassigned=unassigned,
         users=users,
         types=VALID_TYPES,
         priorities=VALID_PRIORITIES,
@@ -290,12 +306,31 @@ def index():
     )
 
 
+# #region agent log
+def _debug_log(location: str, message: str, data: dict | None = None, hypothesis_id: str = ""):
+    import json
+    log_path = Path(__file__).resolve().parent.parent.parent / ".cursor" / "debug-eb16a7.log"
+    payload = {"id": f"log_{int(__import__('time').time()*1000)}", "timestamp": int(__import__('time').time() * 1000), "location": location, "message": message, "data": data or {}, "runId": "", "hypothesisId": hypothesis_id}
+    try:
+        with open(log_path, "a") as f:
+            f.write(json.dumps(payload) + "\n")
+    except Exception:
+        pass
+# #endregion
+
+
 @bp.route("/service-desk/create", methods=["GET", "POST"])
 @login_required
 def create():
     if request.method == "POST":
+        # #region agent log
+        _debug_log("service_desk.create:POST", "create POST entry", {"content_length": getattr(request, "content_length", None)}, "A")
+        # #endregion
         title = (request.form.get("title") or "").strip()
         description = (request.form.get("description") or "").strip()
+        # #region agent log
+        _debug_log("service_desk.create:POST", "after form get title/description", {}, "B")
+        # #endregion
         if not title or not description:
             flash("Title and description are required.")
             return redirect(url_for("service_desk.create"))
@@ -305,7 +340,13 @@ def create():
         category = (request.form.get("category") or "").strip() or None
         # Only parse due_at if it's a request
         due_at = _parse_datetime(request.form.get("due_at")) if ticket_type == "request" else None
+        # #region agent log
+        _debug_log("service_desk.create:POST", "before _handle_attachment_upload", {}, "C")
+        # #endregion
         attachments_payload = _handle_attachment_upload()
+        # #region agent log
+        _debug_log("service_desk.create:POST", "after _handle_attachment_upload", {"count": len(attachments_payload)}, "C")
+        # #endregion
 
         ticket = create_ticket(
             ticket_type=ticket_type,
@@ -318,6 +359,9 @@ def create():
         )
         if attachments_payload:
             add_attachments(ticket.id, attachments_payload)
+        # #region agent log
+        _debug_log("service_desk.create:POST", "create success before redirect", {"ticket_id": ticket.id}, "D")
+        # #endregion
         flash("Service Desk ticket created.")
         return redirect(url_for("service_desk.index"))
 
@@ -632,3 +676,4 @@ def attachment(filename: str):
     if not current_user.is_authenticated:
         return redirect(url_for("auth.login", next=request.url))
     return _serve_attachment(filename)
+ 

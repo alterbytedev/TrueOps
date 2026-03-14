@@ -128,7 +128,13 @@
                         <a href="{{ url_for('service_desk.index', assignee_id=current_user.id) }}" class="home-work-stat-chip">
                             <i data-lucide="ticket" class="home-work-stat-icon" aria-hidden="true"></i>
                             <span class="home-work-stat-value">{{ my_open_tickets }}</span>
-                            <span class="home-work-stat-label">Open tickets</span>
+                            <span class="home-work-stat-label">Ticket Assigned to me</span>
+                        </a>
+
+                        <a href="{{ url_for('service_desk.index', unassigned=1) }}" class="home-work-stat-chip">
+                            <i data-lucide="user-x" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ unassigned_open_tickets }}</span>
+                            <span class="home-work-stat-label">Unassigned</span>
                         </a>
                         
                         {% if current_user_is_admin or current_user_can_approve_change_stage1 or current_user_can_approve_change_stage2 %}

@@ -15,6 +15,7 @@ from app_db.home import (
     get_next_scheduled_change,
     count_my_change_requests,
     count_my_open_tickets,
+    count_unassigned_open_tickets,
 )
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
@@ -99,4 +100,5 @@ __all__ = [
     "get_next_scheduled_change",
     "count_my_change_requests",
     "count_my_open_tickets",
+    "count_unassigned_open_tickets",
 ]

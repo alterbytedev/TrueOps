@@ -29,6 +29,13 @@ def build_database_uri() -> str:
     """
     database_url = os.environ.get("DATABASE_URL")
     if database_url:
+        # Remove unsupported 'schema' parameter if present to avoid psycopg2.ProgrammingError
+        if "?schema=" in database_url:
+            database_url = database_url.split("?schema=")[0]
+        elif "&schema=" in database_url:
+            # Handle case where it's not the only parameter
+            import re
+            database_url = re.sub(r"[&?]schema=[^&]*", "", database_url)
         return database_url
 
     db_user = os.environ.get("DB_USER")

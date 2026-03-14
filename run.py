@@ -101,7 +101,7 @@ def run_app() -> None:
             "-b",
             f"127.0.0.1:{flask_port}",
             "--timeout",
-            "120",
+            "300",
             "--access-logfile",
             "-",
             "--error-logfile",

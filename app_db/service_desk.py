@@ -300,6 +300,7 @@ def list_tickets(
     status: str | None = None,
     assignee_id: int | None = None,
     requester_id: int | None = None,
+    unassigned: bool = False,
     per_page: int = 24,
     page: int = 1,
 ) -> Dict[str, object]:
@@ -328,7 +329,9 @@ def list_tickets(
         q = q.filter(ServiceDeskTicket.priority == priority)
     if status and status in VALID_STATUSES:
         q = q.filter(ServiceDeskTicket.status == status)
-    if assignee_id:
+    if unassigned:
+        q = q.filter(ServiceDeskTicket.assignee_id.is_(None))
+    elif assignee_id:
         q = q.filter(ServiceDeskTicket.assignee_id == assignee_id)
     if requester_id:
         q = q.filter(ServiceDeskTicket.requester_id == requester_id)

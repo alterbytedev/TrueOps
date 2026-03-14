@@ -21,6 +21,7 @@ from flask import Flask, flash, redirect, request, url_for
 from flask_login import current_user
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, generate_csrf
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from app_db import (
     build_database_uri,
@@ -100,6 +101,9 @@ def create_app() -> Flask:
     app.config["SESSION_COOKIE_SECURE"] = not is_debug  # HTTPS only in production
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
+    # Allow large request bodies for service-desk/change-mgmt file uploads (max 20MB per file)
+    app.config["MAX_CONTENT_LENGTH"] = 21 * 1024 * 1024  # 21 MB
+
     # ── Extensions ────────────────────────────────────────────────────────────
     db.init_app(app)
     Migrate(app, db)
@@ -177,6 +181,21 @@ def create_app() -> Flask:
     def handle_csrf_error(_):
         flash("Your session expired. Please try again.")
         return redirect(request.referrer or url_for("auth.login"))
+
+    @app.errorhandler(400)
+    def bad_request(exc):
+        logger.warning(
+            "Bad request (400): path=%s content_length=%s",
+            request.path,
+            getattr(request, "content_length", None),
+        )
+        flash("Invalid request. If you were uploading a file, try a smaller file or try again.")
+        return redirect(request.referrer or url_for("home.index"))
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def request_entity_too_large(exc):
+        flash("File or request too large. Maximum upload size is 20 MB per file.")
+        return redirect(request.referrer or url_for("home.index"))
 
     @app.errorhandler(404)
     def not_found(exc):

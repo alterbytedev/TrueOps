@@ -34,6 +34,9 @@
 
             <form method="GET" action="{{ url_for('service_desk.index') }}" class="service-desk-filters">
                 <input type="hidden" name="page" value="1">
+                {% if unassigned %}
+                <input type="hidden" name="unassigned" value="1">
+                {% endif %}
                 <div class="service-desk-filter-row">
                     <input name="q" value="{{ search }}" type="search" class="form-control service-desk-search" placeholder="Search by ticket ID, title, category, or description">
                     <select name="type" class="form-control form-select">
@@ -132,10 +135,10 @@
                 </div>
                 <div class="service-desk-pagination-controls">
                     {% if result['has_prev'] %}
-                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">Previous</a>
+                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">Previous</a>
                     {% endif %}
                     {% if result['has_next'] %}
-                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">Next</a>
+                    <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">Next</a>
                     {% endif %}
                 </div>
             </nav>
