@@ -21,8 +21,8 @@
                     <i data-lucide="file-plus"></i>
                 </div>
                 <div>
-                    <h1 class="service-desk-title">Create Service Desk Ticket</h1>
-                    <p class="service-desk-subtitle">Capture incident/request details, priority, and attachments in one secure place.</p>
+                    <h1 class="service-desk-title">Create Incident or Service Request</h1>
+                    <p class="service-desk-subtitle">Capture incident or request details, priority, and attachments in one secure place.</p>
                 </div>
             </header>
 
@@ -51,8 +51,16 @@
                                 Workflow and context
                             </h2>
                             <div class="form-group">
-                                <label class="form-label" for="category">Category</label>
-                                <input class="form-control" type="text" name="category" id="category" placeholder="e.g., Access, Hardware, App" maxlength="100">
+                                <label class="form-label" for="category-field">Category</label>
+                                <div class="docs-tag-input" id="category-tag-input" role="combobox"
+                                     aria-expanded="false" aria-haspopup="listbox" aria-label="Add category">
+                                    <span id="category-chips" class="docs-tag-input-chips"></span>
+                                    <input type="text" id="category-field" class="docs-tag-input-field"
+                                           placeholder="Type and press Enter or comma…" autocomplete="off">
+                                    <ul class="docs-tag-suggestions" id="category-suggestions" role="listbox"></ul>
+                                </div>
+                                <input type="hidden" name="category" id="category">
+                                <p class="form-hint">Separate multiple categories with Enter or a comma.</p>
                             </div>
                         </section>
                     </div>
@@ -66,7 +74,9 @@
                                 <label class="form-label" for="type">Type</label>
                                 <select class="form-control form-select" name="type" id="type" required>
                                     {% for value in types %}
-                                    <option value="{{ value }}" {% if value == "incident" %}selected{% endif %}>{{ value.title() }}</option>
+                                    <option value="{{ value }}" {% if value == preselected_type %}selected{% endif %}>
+                                        {{ 'Incident' if value == 'incident' else 'Service Request' }}
+                                    </option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -78,9 +88,10 @@
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="due-at-group" style="display: none;">
                                 <label class="form-label" for="due_at">Due at</label>
                                 <input class="form-control" type="datetime-local" name="due_at" id="due_at">
+                                <p class="form-hint">Required for Service Requests. Specify when you need this completed.</p>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="attachment">Attachment</label>
@@ -104,4 +115,180 @@
         </div>
     </div>
 </div>
+
+<script type="application/json" id="category-config">
+{{ {"availableCategories": available_categories|default([])|list, "initialCategoriesCsv": ""} | tojson }}
+</script>
+
+<script>
+    (function () {
+        const config = JSON.parse(document.getElementById('category-config').textContent);
+        const availableCategories = config.availableCategories || [];
+        const initialCategoriesCsv = (config.initialCategoriesCsv || '').trim();
+        const initialCategories = initialCategoriesCsv ? initialCategoriesCsv.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : [];
+
+        const container = document.getElementById('category-tag-input');
+        const chipsEl = document.getElementById('category-chips');
+        const inputEl = document.getElementById('category-field');
+        const hiddenEl = document.getElementById('category');
+        const suggestionsEl = document.getElementById('category-suggestions');
+
+        let categories = initialCategories.slice();
+
+        function syncHidden() {
+            hiddenEl.value = categories.join(', ');
+        }
+
+        function renderChips() {
+            chipsEl.innerHTML = '';
+            categories.forEach(function (cat, i) {
+                const chip = document.createElement('span');
+                chip.className = 'docs-tag-chip';
+                chip.textContent = cat;
+                chip.dataset.index = i;
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'docs-tag-chip-remove';
+                remove.setAttribute('aria-label', 'Remove category');
+                remove.textContent = '\u00d7';
+                remove.addEventListener('click', function () {
+                    categories.splice(i, 1);
+                    renderChips();
+                    syncHidden();
+                });
+                chip.appendChild(remove);
+                chipsEl.appendChild(chip);
+            });
+        }
+
+        function addCategory(cat) {
+            const c = (cat || '').trim();
+            // Case-insensitive deduplication, but preserve original casing for new entries if not in available
+            const lowerC = c.toLowerCase();
+            const exists = categories.some(existing => existing.toLowerCase() === lowerC);
+            if (!c || exists) return;
+            
+            // Check if it matches an available category (case-insensitive)
+            const matched = availableCategories.find(avail => avail.toLowerCase() === lowerC);
+            categories.push(matched || c);
+            
+            renderChips();
+            syncHidden();
+        }
+
+        function showSuggestions(filter) {
+            const q = (filter || '').trim().toLowerCase();
+            let list = availableCategories.filter(function (c) { 
+                return !categories.some(existing => existing.toLowerCase() === c.toLowerCase()); 
+            });
+            if (q) {
+                list = list.filter(function (c) { return c.toLowerCase().indexOf(q) >= 0; });
+                // If the typed query isn't in the list, offer it as a new category at the top
+                if (!list.some(c => c.toLowerCase() === q) && q) list.unshift(filter.trim());
+            }
+            suggestionsEl.innerHTML = '';
+            if (list.length === 0) {
+                container.classList.remove('is-suggesting');
+                suggestionsEl.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            list.slice(0, 8).forEach(function (c) {
+                const li = document.createElement('li');
+                li.role = 'option';
+                li.textContent = c;
+                li.dataset.category = c;
+                li.addEventListener('click', function () {
+                    addCategory(c);
+                    inputEl.value = '';
+                    showSuggestions('');
+                    inputEl.focus();
+                });
+                suggestionsEl.appendChild(li);
+            });
+            container.classList.add('is-suggesting');
+            suggestionsEl.setAttribute('aria-expanded', 'true');
+        }
+
+        function hideSuggestions() {
+            suggestionsEl.innerHTML = '';
+            container.classList.remove('is-suggesting');
+            suggestionsEl.setAttribute('aria-expanded', 'false');
+        }
+
+        inputEl.addEventListener('input', function () {
+            showSuggestions(inputEl.value);
+        });
+
+        inputEl.addEventListener('keydown', function (evt) {
+            if (evt.key === 'Escape') {
+                hideSuggestions();
+                return;
+            }
+            const firstSuggestion = suggestionsEl.querySelector('li');
+            if (evt.key === 'Enter' && firstSuggestion && container.classList.contains('is-suggesting')) {
+                evt.preventDefault();
+                firstSuggestion.click();
+                return;
+            }
+            if (evt.key === 'Enter' || evt.key === ',') {
+                evt.preventDefault();
+                const raw = inputEl.value;
+                let word, rest;
+                if (evt.key === ',') {
+                    const idx = raw.indexOf(',');
+                    word = (idx >= 0 ? raw.slice(0, idx) : raw).trim();
+                    rest = idx >= 0 ? raw.slice(idx + 1).trim() : '';
+                } else {
+                    word = raw.trim();
+                    rest = '';
+                }
+                if (word) {
+                    addCategory(word);
+                    inputEl.value = rest;
+                    showSuggestions(rest);
+                }
+                return;
+            }
+            if (evt.key === 'Backspace' && !inputEl.value && categories.length > 0) {
+                categories.pop();
+                renderChips();
+                syncHidden();
+            }
+        });
+
+        inputEl.addEventListener('blur', function () {
+            setTimeout(hideSuggestions, 150);
+        });
+
+        inputEl.addEventListener('focus', function () {
+            showSuggestions(inputEl.value);
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!container.contains(e.target)) hideSuggestions();
+        });
+
+        renderChips();
+        syncHidden();
+
+        // --- Type/Due Date Toggling ---
+        const typeSelect = document.getElementById('type');
+        const dueAtGroup = document.getElementById('due-at-group');
+        const dueAtInput = document.getElementById('due_at');
+
+        function updateDueAtVisibility() {
+            if (typeSelect.value === 'request') {
+                dueAtGroup.style.display = 'block';
+                dueAtInput.setAttribute('required', 'required');
+            } else {
+                dueAtGroup.style.display = 'none';
+                dueAtInput.removeAttribute('required');
+                dueAtInput.value = ''; // Clear it if it's an incident
+            }
+        }
+
+        typeSelect.addEventListener('change', updateDueAtVisibility);
+        updateDueAtVisibility(); // Initialize on load
+    })();
+</script>
 {% endblock %}

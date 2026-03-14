@@ -276,7 +276,8 @@ def create():
         ticket_type = (request.form.get("type") or "incident").lower()
         priority = (request.form.get("priority") or "medium").lower()
         category = (request.form.get("category") or "").strip() or None
-        due_at = _parse_datetime(request.form.get("due_at"))
+        # Only parse due_at if it's a request
+        due_at = _parse_datetime(request.form.get("due_at")) if ticket_type == "request" else None
         attachments_payload = _handle_attachment_upload()
 
         ticket = create_ticket(
@@ -293,10 +294,17 @@ def create():
         flash("Service Desk ticket created.")
         return redirect(url_for("service_desk.index"))
 
+    # Support pre-selecting type from query param
+    preselected_type = (request.args.get("type") or "incident").lower()
+    if preselected_type not in VALID_TYPES:
+        preselected_type = "incident"
+
     return render_template(
         "service_desk/create.html",
         types=VALID_TYPES,
         priorities=VALID_PRIORITIES,
+        available_categories=get_all_categories(),
+        preselected_type=preselected_type,
     )
 
 
@@ -392,6 +400,8 @@ def edit(ticket_id: int):
         if not title or not description:
             flash("Title and description are required.")
             return redirect(url_for("service_desk.edit", ticket_id=ticket_id))
+        
+        ticket_type = (request.form.get("type") or ticket.type).lower()
         priority = (request.form.get("priority") or ticket.priority).lower()
         category = (request.form.get("category") or "").strip() or None
         due_at = _parse_datetime(request.form.get("due_at"))
@@ -402,6 +412,7 @@ def edit(ticket_id: int):
             category=category,
             priority=priority,
             due_at=due_at,
+            ticket_type=ticket_type,
         )
         attachments_payload = _handle_attachment_upload()
         if attachments_payload:
@@ -412,6 +423,7 @@ def edit(ticket_id: int):
     return render_template(
         "service_desk/edit.html",
         ticket=ticket,
+        types=VALID_TYPES,
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
         available_categories=get_all_categories(),

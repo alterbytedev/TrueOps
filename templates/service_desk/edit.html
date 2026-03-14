@@ -71,6 +71,16 @@
                                 Metadata
                             </h3>
                             <div class="form-group">
+                                <label class="form-label" for="type">Type</label>
+                                <select class="form-control form-select" name="type" id="type" required>
+                                    {% for value in types %}
+                                    <option value="{{ value }}" {% if ticket.type == value or (ticket.type == 'ticket' and value == 'incident') %}selected{% endif %}>
+                                        {{ 'Incident' if value == 'incident' else 'Service Request' }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
                                 <label class="form-label" for="priority">Priority</label>
                                 <select class="form-control form-select" name="priority" id="priority" required>
                                     {% for value in priorities %}
@@ -78,9 +88,10 @@
                                     {% endfor %}
                                 </select>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="due-at-group" style="display: none;">
                                 <label class="form-label" for="due_at">Due at</label>
                                 <input class="form-control" type="datetime-local" name="due_at" id="due_at" value="{{ ticket.due_at.strftime('%Y-%m-%dT%H:%M') if ticket.due_at else '' }}">
+                                <p class="form-hint">Required for Service Requests.</p>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="attachment">Attachment</label>
@@ -259,6 +270,26 @@
 
         renderChips();
         syncHidden();
+
+        // --- Type/Due Date Toggling ---
+        const typeSelect = document.getElementById('type');
+        const dueAtGroup = document.getElementById('due-at-group');
+        const dueAtInput = document.getElementById('due_at');
+
+        function updateDueAtVisibility() {
+            if (typeSelect.value === 'request') {
+                dueAtGroup.style.display = 'block';
+                dueAtInput.setAttribute('required', 'required');
+            } else {
+                dueAtGroup.style.display = 'none';
+                dueAtInput.removeAttribute('required');
+                // We don't clear the value here in edit mode in case they switched by mistake,
+                // but the backend will ignore/clear it on save if type is incident.
+            }
+        }
+
+        typeSelect.addEventListener('change', updateDueAtVisibility);
+        updateDueAtVisibility(); // Initialize on load
     })();
 </script>
 {% endblock %}

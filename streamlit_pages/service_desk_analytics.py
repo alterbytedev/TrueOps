@@ -145,8 +145,16 @@ with c2:
 
 with c3:
     st.write("**Type Distribution**")
-    type_counts = df['type'].value_counts().reset_index()
-    fig_type = px.pie(type_counts, values='count', names='type', 
+    # Map type values to display labels
+    df_type = df.copy()
+    df_type['type_label'] = df_type['type'].map({
+        'incident': 'Incident',
+        'request': 'Service Request',
+        'ticket': 'Incident' # Legacy mapping
+    }).fillna('Incident')
+    
+    type_counts = df_type['type_label'].value_counts().reset_index()
+    fig_type = px.pie(type_counts, values='count', names='type_label', 
                         color_discrete_sequence=px.colors.qualitative.Pastel)
     fig_type.update_layout(margin=dict(t=0, b=0, l=0, r=0), height=300)
     st.plotly_chart(fig_type, use_container_width=True)

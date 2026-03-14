@@ -21,8 +21,8 @@
                     <i data-lucide="phone-call"></i>
                 </div>
                 <div>
-                    <h1 class="service-desk-title">Service Desk Incidents, Requests &amp; Tickets</h1>
-                    <p class="service-desk-subtitle">Track incidents, assign engineers, and manage statuses with enterprise-grade controls.</p>
+                    <h1 class="service-desk-title">Service Desk Incidents &amp; Service Requests</h1>
+                    <p class="service-desk-subtitle">Track incidents, manage service requests, and monitor SLA performance with enterprise-grade controls.</p>
                 </div>
                 <div class="service-desk-card-actions">
                     <a href="{{ url_for('service_desk.create') }}" class="btn btn-primary">
@@ -39,7 +39,9 @@
                     <select name="type" class="form-control form-select">
                         <option value="">Any type</option>
                         {% for value in types %}
-                        <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                        <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>
+                            {{ 'Incident' if value == 'incident' else 'Service Request' }}
+                        </option>
                         {% endfor %}
                     </select>
                     <select name="priority" class="form-control form-select">
@@ -93,7 +95,9 @@
                             <td>
                                 <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-table-link">{{ ticket.title }}</a>
                             </td>
-                            <td>{{ ticket.type }}</td>
+                            <td>
+                                {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
+                            </td>
                             <td><span class="service-desk-pill service-desk-pill--priority">{{ ticket.priority }}</span></td>
                             <td><span class="service-desk-pill service-desk-pill--status">{{ ticket.status }}</span></td>
                             <td>

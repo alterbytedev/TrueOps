@@ -64,7 +64,7 @@ ATTACHMENT_MIME_TYPES = {
     ".gz": "application/gzip",
 }
 
-VALID_TYPES = ("incident", "request", "ticket")
+VALID_TYPES = ("incident", "request")
 VALID_PRIORITIES = ("critical", "high", "medium", "low")
 VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
 ID_SEARCH_PATTERN = re.compile(r"^SD-(\d+)$", re.IGNORECASE)
@@ -336,6 +336,9 @@ def create_ticket(
     due_at=None,
 ) -> ServiceDeskTicket:
     ticket_type = ticket_type if ticket_type in VALID_TYPES else "incident"
+    # Incidents do not have due dates
+    if ticket_type == "incident":
+        due_at = None
     priority = priority if priority in VALID_PRIORITIES else "medium"
     now = datetime.now(timezone.utc)
     ticket = ServiceDeskTicket(
@@ -361,6 +364,7 @@ def update_ticket(
     category: str | None = None,
     priority: str | None = None,
     due_at=None,
+    ticket_type: str | None = None,
 ) -> ServiceDeskTicket | None:
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
@@ -370,7 +374,15 @@ def update_ticket(
     ticket.category = category
     if priority and priority in VALID_PRIORITIES:
         ticket.priority = priority
-    ticket.due_at = due_at
+    if ticket_type and ticket_type in VALID_TYPES:
+        ticket.type = ticket_type
+
+    # Only requests have due dates
+    if ticket.type == "request":
+        ticket.due_at = due_at
+    else:
+        ticket.due_at = None
+
     db.session.commit()
     return ticket
 

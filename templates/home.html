@@ -84,9 +84,13 @@
                 </div>
             </div>
             <div class="home-dashboard-actions">
-                <a href="/#" class="home-dashboard-action-btn">
+                <a href="{{ url_for('service_desk.create', type='incident') }}" class="home-dashboard-action-btn">
                     <i data-lucide="ticket-plus" aria-hidden="true"></i>
-                    <span>New ticket</span>
+                    <span>New Incident</span>
+                </a>
+                <a href="{{ url_for('service_desk.create', type='request') }}" class="home-dashboard-action-btn">
+                    <i data-lucide="file-plus" aria-hidden="true"></i>
+                    <span>New Service Request</span>
                 </a>
                 <a href="/change-management/create" class="home-dashboard-action-btn">
                     <i data-lucide="calendar" aria-hidden="true"></i>
@@ -245,14 +249,6 @@
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="https://github.com/makeplane/plane" class="home-app-card">
-                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="clipboard-list"></i></div>
-                        <div class="home-app-card-text">
-                            <span class="home-app-card-title">Project Tracker</span>
-                            <p class="home-app-card-desc">Milestones, status & delivery</p>
-                        </div>
-                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
-                    </a>
                     <a href="/#" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="calendar"></i></div>
                         <div class="home-app-card-text">
@@ -261,6 +257,24 @@
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
+                    <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}" class="home-app-card">
+                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="calendar"></i></div>
+                        <div class="home-app-card-text">
+                            <span class="home-app-card-title">Analytics</span>
+                            <p class="home-app-card-desc">Service Desk analytics</p>
+                        </div>
+                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                    </a>
+
+                    <a href="https://github.com/makeplane/plane" class="home-app-card">
+                        <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="clipboard-list"></i></div>
+                        <div class="home-app-card-text">
+                            <span class="home-app-card-title">Project Tracker</span>
+                            <p class="home-app-card-desc">Milestones, status & delivery</p>
+                        </div>
+                        <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                    </a>
+                   
                     <a href="/#" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="network"></i></div>
                         <div class="home-app-card-text">

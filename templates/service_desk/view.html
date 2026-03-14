@@ -76,6 +76,9 @@
 
         <header class="service-desk-view-toolbar">
             <div class="service-desk-view-badges">
+                <span class="service-desk-badge service-desk-badge--type">
+                    {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
+                </span>
                 <span class="service-desk-badge service-desk-badge--priority">{{ ticket.priority }}</span>
                 <span class="service-desk-badge service-desk-badge--status">{{ ticket.status }}</span>
             </div>
@@ -331,7 +334,7 @@
                         <ul class="sd-pending-history-list">
                             {% for log in pending_logs %}
                             <li class="sd-pending-history-item">
-                                <span class="sd-pending-reason">{{ log.reason }}</span>
+                                <span class="sd-pending-reason">Paused Notes: {{ log.reason }}</span>
                                 <span class="sd-pending-meta">Paused {{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%b %d, %H:%M') }}{% if log.paused_duration_seconds %} ({{ log.paused_duration_seconds }}s){% endif %}{% else %} — ongoing{% endif %}</span>
                             </li>
                             {% endfor %}
@@ -346,10 +349,12 @@
                         Timeline
                     </h3>
                     <dl class="service-desk-meta">
+                        {% if ticket.type == 'request' %}
                         <div>
                             <dt>Due at</dt>
                             <dd>{{ ticket.due_at.strftime('%b %d, %Y %H:%M') if ticket.due_at else '—' }}</dd>
                         </div>
+                        {% endif %}
                         <div>
                             <dt>Resolved at</dt>
                             <dd>{{ ticket.resolved_at.strftime('%b %d, %Y %H:%M') if ticket.resolved_at else '—' }}</dd>
