@@ -304,6 +304,11 @@
                                 </form>
                                 {% elif is_operator_role %}
                                 <div class="service-desk-assignment-operator">
+                                    {% if ticket.assignee_id == current_user.id %}
+                                    <p class="service-desk-helper-text">
+                                        You are assigned to this ticket.
+                                    </p>
+                                    {% else %}
                                     <p class="service-desk-helper-text">
                                         Operators can only claim tickets for themselves.
                                     </p>
@@ -317,6 +322,7 @@
                                             {{ "Take over ticket" if ticket.assignee_id and ticket.assignee_id != current_user.id else "Assign to me" }}
                                         </button>
                                     </form>
+                                    {% endif %}
                                 </div>
                                 {% else %}
                                 <p class="service-desk-helper-text">
