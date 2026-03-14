@@ -25,7 +25,14 @@ from flask import (
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User, is_admin, is_requestor, is_service_desk_staff
+from app_db import (
+    User,
+    get_role_display_name,
+    is_admin,
+    is_requestor,
+    is_service_desk_staff,
+    normalize_role,
+)
 from app_db.service_desk import (
     ALLOWED_ATTACHMENT_EXTENSIONS,
     ATTACHMENT_MIME_TYPES,
@@ -58,15 +65,22 @@ bp = Blueprint("service_desk", __name__)
 
 
 def _role(user):
-    return getattr(user, "role", "viewer") if user else "viewer"
+    return normalize_role(getattr(user, "role", None)) if user else normalize_role(None)
 
 
 def _is_staff(user):
     return user and is_service_desk_staff(_role(user))
 
 
+ASSIGNMENT_ROLES = {"admin", "change_approver_1", "change_approver_2"}
+
+
 def _can_assign(user):
-    return user and is_service_desk_staff(_role(user))
+    return user and _role(user) in ASSIGNMENT_ROLES
+
+
+def _is_operator_role(user):
+    return user and _role(user) == "operator"
 
 
 def _can_resolve(user):
@@ -348,6 +362,10 @@ def view(ticket_id: int):
             }
         )
     staff_users = User.query.order_by(User.username).all()
+    current_assignee = next(
+        (user for user in staff_users if user.id == ticket.assignee_id),
+        None,
+    )
     user_map = {user.id: user.username for user in staff_users}
     pending_logs = get_pending_logs(ticket_id)
     active_seconds = compute_current_active_seconds(ticket)
@@ -373,6 +391,7 @@ def view(ticket_id: int):
         can_resolve=_can_resolve(current_user),
         can_close=_can_close(current_user),
         users=staff_users,
+        current_assignee=current_assignee,
         user_map=user_map,
         pending_logs=pending_logs,
         active_seconds=active_seconds,
@@ -380,6 +399,8 @@ def view(ticket_id: int):
         timer_started_at_iso=timer_started_at_iso,
         timer_paused_at_iso=timer_paused_at_iso,
         sla_state=sla_state,
+        role_display_name=get_role_display_name,
+        is_operator_role=_is_operator_role(current_user),
     )
 
 
@@ -451,10 +472,17 @@ def assign(ticket_id: int):
     if not ticket:
         flash("Ticket not found.")
         return redirect(url_for("service_desk.index"))
-    if not _can_assign(current_user):
-        flash("You do not have permission to assign tickets.")
-        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
-    assignee_id = request.form.get("assignee_id", type=int) or current_user.id
+    requested_assignee_id = request.form.get("assignee_id", type=int)
+    if _is_operator_role(current_user):
+        assignee_id = current_user.id
+    else:
+        if not _can_assign(current_user):
+            flash("You do not have permission to assign tickets.")
+            return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+        if requested_assignee_id is None:
+            flash("Please pick a staff member to assign.")
+            return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+        assignee_id = requested_assignee_id
     assign_ticket(ticket_id, assignee_id)
     flash("Ticket assignment updated.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))

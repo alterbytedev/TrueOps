@@ -30,6 +30,13 @@
             "resolved": 4,
             "closed": 5,
         } %}
+        {% set status_hints = {
+            "open": "Ticket is open and ready for triage",
+            "in_progress": "Work is actively underway",
+            "pending": "Pauses the SLA timer while waiting on input",
+            "resolved": "Issue has been resolved and awaits verification",
+            "closed": "Ticket has been archived"
+        } %}
         {% set current_stage = service_desk_status_stages.get(ticket.status, 1) %}
         <div class="service-desk-status-stepper" role="progressbar" aria-valuenow="{{ current_stage }}" aria-valuemin="1" aria-valuemax="5" aria-label="Ticket status progress" aria-valuetext="{{ ticket.status.replace('_',' ') | title }}">
             <div class="service-desk-stepper-track">
@@ -224,84 +231,167 @@
             </div>
             <aside class="service-desk-view-sidebar">
                 {% if not is_requestor_portal %}
-                {% if ticket.status != 'closed' %}
-                {% if can_assign %}
-                <div class="service-desk-sidebar-card">
-                    <div class="sd-sidebar-card-header">
-                        <h3 class="service-desk-sidebar-title">
-                            <i data-lucide="user-check" aria-hidden="true"></i>
-                            Assignment
-                        </h3>
-                        <span class="sd-sidebar-card-current">
-                            {% if ticket.assignee_id %}
-                                {% set current_assignee = "Unassigned" %}
-                                {% for user in users %}
-                                    {% if user.id == ticket.assignee_id %}
-                                        {% set current_assignee = user.username %}
-                                    {% endif %}
-                                {% endfor %}
-                                {{ current_assignee }}
-                            {% else %}
-                                Unassigned
-                            {% endif %}
-                        </span>
-                    </div>
-                    <form method="POST" action="{{ url_for('service_desk.assign', ticket_id=ticket.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="form-group">
-                            <label class="form-label" for="assignee_id">Assignee</label>
-                            <select class="form-control form-select" name="assignee_id" id="assignee_id">
-                                <option value="">Assign to team</option>
-                                {% for user in users %}
-                                <option value="{{ user.id }}" {% if ticket.assignee_id == user.id %}selected{% endif %}>{{ user.username }}</option>
-                                {% endfor %}
-                            </select>
+                    {% if ticket.status != 'closed' %}
+                        <div class="service-desk-sidebar-card service-desk-assignment-card">
+                            <div class="sd-sidebar-card-header">
+                                <h3 class="service-desk-sidebar-title">
+                                    <i data-lucide="user-check" aria-hidden="true"></i>
+                                    Assignment
+                                </h3>
+                                <span class="sd-sidebar-card-current">
+                                    {{ current_assignee.username if current_assignee else "Unassigned" }}
+                                </span>
+                            </div>
+                        <div class="service-desk-assignment-current"
+                             id="assignmentCurrentSummary"
+                             data-default-name="{{ current_assignee.username if current_assignee else 'Unassigned' }}"
+                             data-default-role="{{ role_display_name(current_assignee.role) if current_assignee else 'Unassigned' }}">
+                            <div>
+                                <span class="service-desk-assignment-current-label">Current assignee</span>
+                                <strong class="service-desk-assignment-current-name" id="assignmentCurrentName">
+                                    {{ current_assignee.username if current_assignee else "Unassigned" }}
+                                </strong>
+                            </div>
+                            <span class="service-desk-pill service-desk-pill--soft" id="assignmentCurrentRole">
+                                {{ role_display_name(current_assignee.role) if current_assignee else "Unassigned" }}
+                            </span>
                         </div>
-                        <button type="submit" class="btn btn-secondary">Update Assignee</button>
-                    </form>
-                </div>
-                {% endif %}
-
-                <div class="service-desk-sidebar-card">
-                    <div class="sd-sidebar-card-header">
-                        <h3 class="service-desk-sidebar-title">
-                            <i data-lucide="refresh-ccw" aria-hidden="true"></i>
-                            Status
-                        </h3>
-                        <span class="sd-sidebar-card-current">
-                            {{ ticket.status.replace('_',' ').title() }}
-                        </span>
-                    </div>
-                    <form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="statusForm">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="form-group">
-                            <label class="form-label" for="status">New status</label>
-                            <select class="form-control form-select" name="status" id="status" required>
-                                {% for value in statuses %}
-                                {% if (value != 'resolved' or can_resolve) and (value != 'closed' or can_close) %}
-                                <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                            <div class="service-desk-assignment-body">
+                                {% if can_assign %}
+                                <p class="service-desk-helper-text">
+                                    Search team members by name, role, or department to reassign ownership.
+                                </p>
+                                <form method="POST" action="{{ url_for('service_desk.assign', ticket_id=ticket.id) }}" id="assignmentForm">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="assignee_id" id="assignmentChosenId" value="">
+                                    <label class="form-label visually-hidden" for="assignmentSearch">Find a teammate</label>
+                                    <div class="service-desk-assignment-search">
+                                        <i data-lucide="search" aria-hidden="true"></i>
+                                        <input type="search" id="assignmentSearch" class="form-control" placeholder="Type to filter staff" autocomplete="off">
+                                    </div>
+                                    <div class="service-desk-assignment-candidates" id="assignmentCandidateList">
+                                        {% for user in users %}
+                                        <button type="button"
+                                                class="assignment-candidate"
+                                                data-user-id="{{ user.id }}"
+                                                data-user-name="{{ user.username|lower }}"
+                                                data-user-role="{{ role_display_name(user.role)|lower }}"
+                                                data-user-name-label="{{ user.username }}"
+                                                data-user-role-label="{{ role_display_name(user.role) }}">
+                                            <div class="assignment-candidate-info">
+                                                <span class="assignment-candidate-name">{{ user.username }}</span>
+                                                <span class="assignment-candidate-role">{{ role_display_name(user.role) }}</span>
+                                            </div>
+                                            <div class="assignment-candidate-meta">
+                                                {% if ticket.assignee_id == user.id %}
+                                                <span class="assignment-chip assignment-chip--current">Assigned</span>
+                                                {% endif %}
+                                                <i data-lucide="chevron-right" aria-hidden="true"></i>
+                                            </div>
+                                        </button>
+                                        {% endfor %}
+                                    </div>
+                                    <p class="service-desk-assignment-empty" id="assignmentNoResults" aria-live="polite">No matches found.</p>
+                                    <div class="service-desk-assignment-footer">
+                                        <span id="assignmentSelectionLabel" class="service-desk-assignment-selection" aria-live="polite">
+                                            Select a teammate to update the owner.
+                                        </span>
+                                        <button type="submit" class="btn btn-primary" id="assignmentSubmitBtn" disabled>
+                                            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                                            Confirm assignment
+                                        </button>
+                                    </div>
+                                </form>
+                                {% elif is_operator_role %}
+                                <div class="service-desk-assignment-operator">
+                                    <p class="service-desk-helper-text">
+                                        Operators can only claim tickets for themselves.
+                                    </p>
+                                    <form method="POST" action="{{ url_for('service_desk.assign', ticket_id=ticket.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="assignee_id" value="{{ current_user.id }}">
+                                        <button type="submit" class="btn btn-primary"
+                                                data-user-name-label="{{ current_user.username }}"
+                                                data-user-role-label="{{ role_display_name(current_user.role) }}">
+                                            <i data-lucide="user-plus" aria-hidden="true"></i>
+                                            {{ "Take over ticket" if ticket.assignee_id and ticket.assignee_id != current_user.id else "Assign to me" }}
+                                        </button>
+                                    </form>
+                                </div>
+                                {% else %}
+                                <p class="service-desk-helper-text">
+                                    Assignment changes are managed by the Admin and Approval teams.
+                                </p>
                                 {% endif %}
-                                {% endfor %}
-                            </select>
+                            </div>
                         </div>
-                        <button type="submit" class="btn btn-primary" id="statusSubmitBtn">Change Status</button>
-                    </form>
-                </div>
-                {% else %}
-                <div class="service-desk-sidebar-card">
-                    <div class="sd-sidebar-card-header">
-                        <h3 class="service-desk-sidebar-title">
-                            <i data-lucide="lock" aria-hidden="true"></i>
-                            Status
-                        </h3>
-                        <span class="sd-sidebar-card-current">
-                            {{ ticket.status.replace('_',' ').title() }}
-                        </span>
+                        <div class="service-desk-sidebar-card service-desk-status-card">
+                            <div class="sd-sidebar-card-header">
+                                <h3 class="service-desk-sidebar-title">
+                                    <i data-lucide="refresh-ccw" aria-hidden="true"></i>
+                                    Status
+                                </h3>
+                                <span class="sd-sidebar-card-current">
+                                    {{ ticket.status.replace('_',' ').title() }}
+                                </span>
+                            </div>
+                            <form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="statusForm">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="status" id="statusInput" value="{{ ticket.status }}">
+                                <p class="service-desk-helper-text">
+                                    Choose the state that best reflects the ticket’s current step.
+                                </p>
+                                <div class="service-desk-status-grid" role="radiogroup" aria-label="Ticket status options">
+                                    {% for step in service_desk_status_steps %}
+                                    {% set value = step.value %}
+                                    {% if not ((value == 'resolved' and not can_resolve) or (value == 'closed' and not can_close)) %}
+                                    <button type="button"
+                                            class="service-desk-status-option {% if ticket.status == value %}is-selected{% endif %}"
+                                            data-status-value="{{ value }}"
+                                            data-status-label="{{ step.label }}"
+                                            aria-pressed="{{ 'true' if ticket.status == value else 'false' }}">
+                                        <span class="service-desk-status-option-icon">
+                                            <i data-lucide="{{ step.icon }}" aria-hidden="true"></i>
+                                        </span>
+                                        <span class="service-desk-status-option-content">
+                                            <span class="service-desk-status-option-title">{{ step.label }}</span>
+                                            <span class="service-desk-status-option-subtitle">
+                                                {{ status_hints.get(value) }}
+                                            </span>
+                                        </span>
+                                    </button>
+                                    {% endif %}
+                                    {% endfor %}
+                                </div>
+                                <div class="service-desk-status-footer">
+                                    <div>
+                                        <span class="service-desk-status-footer-label">Selected:</span>
+                                        <span id="statusSelectedLabel" class="service-desk-status-footer-value">
+                                            {{ ticket.status.replace('_',' ').title() }}
+                                        </span>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary" id="statusSubmitBtn">
+                                        <i data-lucide="arrow-right" aria-hidden="true"></i>
+                                        Update status
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    {% else %}
+                    <div class="service-desk-sidebar-card">
+                        <div class="sd-sidebar-card-header">
+                            <h3 class="service-desk-sidebar-title">
+                                <i data-lucide="lock" aria-hidden="true"></i>
+                                Status
+                            </h3>
+                            <span class="sd-sidebar-card-current">
+                                {{ ticket.status.replace('_',' ').title() }}
+                            </span>
+                        </div>
+                        <p class="sd-closed-message">This ticket is closed. To follow up, please raise a new ticket.</p>
+                        <a href="{{ url_for('service_desk.create') }}" class="btn btn-primary">Create new ticket</a>
                     </div>
-                    <p class="sd-closed-message">This ticket is closed. To follow up, please raise a new ticket.</p>
-                    <a href="{{ url_for('service_desk.create') }}" class="btn btn-primary">Create new ticket</a>
-                </div>
-                {% endif %}
+                    {% endif %}
                 {% endif %}
 
                 <div class="service-desk-sidebar-card sd-timer-card" id="slaTimerCard"
@@ -508,13 +598,144 @@
         }
     }
 
+    function initAssignmentWidget() {
+        var candidateList = document.getElementById('assignmentCandidateList');
+        var assignmentSearch = document.getElementById('assignmentSearch');
+        var assignmentInput = document.getElementById('assignmentChosenId');
+        var assignmentBtn = document.getElementById('assignmentSubmitBtn');
+        var assignmentLabel = document.getElementById('assignmentSelectionLabel');
+        var noResults = document.getElementById('assignmentNoResults');
+        var currentSummary = document.getElementById('assignmentCurrentSummary');
+        var currentNameEl = document.getElementById('assignmentCurrentName');
+        var currentRoleEl = document.getElementById('assignmentCurrentRole');
+        var defaultName = (currentSummary && currentSummary.dataset.defaultName) || 'Unassigned';
+        var defaultRole = (currentSummary && currentSummary.dataset.defaultRole) || 'Unassigned';
+        var candidates = candidateList
+            ? Array.prototype.slice.call(candidateList.querySelectorAll('.assignment-candidate'))
+            : [];
+        var assignmentOperatorButton = document.querySelector('.service-desk-assignment-operator button');
+
+        function refreshSummary(name, role) {
+            if (currentNameEl) {
+                currentNameEl.textContent = name || defaultName;
+            }
+            if (currentRoleEl) {
+                currentRoleEl.textContent = role || defaultRole;
+            }
+        }
+
+        function updateSelection(id, button) {
+            assignmentInput.value = id || '';
+            assignmentBtn.disabled = !id;
+            candidates.forEach(function (candidate) {
+                candidate.classList.toggle('is-selected', candidate === button);
+            });
+            if (assignmentLabel) {
+                if (id && button) {
+                    var nameEl = button.querySelector('.assignment-candidate-name');
+                    assignmentLabel.textContent = 'Assign to ' + (nameEl ? nameEl.textContent : 'selected teammate') + '.';
+                } else {
+                    assignmentLabel.textContent = 'Select a teammate to update the owner.';
+                }
+            }
+            var nameLabel = button && button.getAttribute('data-user-name-label');
+            var roleLabel = button && button.getAttribute('data-user-role-label');
+            refreshSummary(nameLabel, roleLabel);
+        }
+
+        function filterCandidates() {
+            if (!assignmentSearch) {
+                return;
+            }
+            var query = assignmentSearch.value.trim().toLowerCase();
+            var hasVisible = false;
+            candidates.forEach(function (candidate) {
+                var name = candidate.getAttribute('data-user-name') || '';
+                var role = candidate.getAttribute('data-user-role') || '';
+                var isVisible = !query || name.indexOf(query) !== -1 || role.indexOf(query) !== -1;
+                candidate.classList.toggle('is-hidden', !isVisible);
+                if (isVisible) {
+                    hasVisible = true;
+                }
+            });
+            if (noResults) {
+                noResults.classList.toggle('is-visible', !hasVisible);
+            }
+        }
+
+        if (candidateList && assignmentInput && assignmentBtn) {
+            candidates.forEach(function (candidate) {
+                candidate.addEventListener('click', function () {
+                    var id = candidate.getAttribute('data-user-id');
+                    updateSelection(id, candidate);
+                });
+            });
+
+            if (assignmentSearch) {
+                assignmentSearch.addEventListener('input', filterCandidates);
+            }
+
+            var initialSelectionId = "{{ ticket.assignee_id or '' }}";
+            filterCandidates();
+            if (initialSelectionId) {
+                var initialCandidate = candidateList.querySelector('[data-user-id=\"' + initialSelectionId + '\"]');
+                if (initialCandidate) {
+                    updateSelection(initialSelectionId, initialCandidate);
+                }
+            }
+        }
+
+        if (assignmentOperatorButton) {
+            var operatorNameLabel = assignmentOperatorButton.getAttribute('data-user-name-label');
+            var operatorRoleLabel = assignmentOperatorButton.getAttribute('data-user-role-label');
+            assignmentOperatorButton.addEventListener('click', function () {
+                refreshSummary(operatorNameLabel, operatorRoleLabel);
+            });
+        }
+    }
+
+    function initStatusSelector() {
+        var statusButtons = Array.prototype.slice.call(document.querySelectorAll('.service-desk-status-option'));
+        var statusInput = document.getElementById('statusInput');
+        var statusLabel = document.getElementById('statusSelectedLabel');
+        if (!statusButtons.length || !statusInput || !statusLabel) {
+            return;
+        }
+
+        function select(button) {
+            var label = button.getAttribute('data-status-label') || button.getAttribute('data-status-value');
+            var value = button.getAttribute('data-status-value');
+            statusInput.value = value;
+            statusButtons.forEach(function (btn) {
+                var isSelected = btn === button;
+                btn.classList.toggle('is-selected', isSelected);
+                btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
+            statusLabel.textContent = label;
+        }
+
+        statusButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                select(button);
+            });
+        });
+
+        var initialValue = statusInput.value;
+        var initialButton = statusButtons.find(function (btn) {
+            return btn.getAttribute('data-status-value') === initialValue;
+        });
+        if (initialButton) {
+            select(initialButton);
+        }
+    }
+
     function attachPendingModalIntercept() {
         var statusForm = document.getElementById('statusForm');
-        var statusSelect = document.getElementById('status');
+        var statusInput = document.getElementById('statusInput');
         var pendingModal = document.getElementById('pendingReasonModal');
-        if (!statusForm || !statusSelect || !pendingModal || typeof AppModal === 'undefined' || !AppModal.open) return;
+        if (!statusForm || !statusInput || !pendingModal || typeof AppModal === 'undefined' || !AppModal.open) return;
         statusForm.addEventListener('submit', function (e) {
-            if (statusSelect.value === 'pending') {
+            if (statusInput.value === 'pending') {
                 e.preventDefault();
                 e.stopPropagation();
                 AppModal.open('pendingReasonModal');
@@ -522,10 +743,20 @@
             }
         });
     }
+
+    function initInteractiveWidgets() {
+        initAssignmentWidget();
+        initStatusSelector();
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', attachPendingModalIntercept);
+        document.addEventListener('DOMContentLoaded', function () {
+            attachPendingModalIntercept();
+            initInteractiveWidgets();
+        });
     } else {
         attachPendingModalIntercept();
+        initInteractiveWidgets();
     }
 })();
 </script>
