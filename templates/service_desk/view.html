@@ -227,10 +227,25 @@
                 {% if ticket.status != 'closed' %}
                 {% if can_assign %}
                 <div class="service-desk-sidebar-card">
-                    <h3 class="service-desk-sidebar-title">
-                        <i data-lucide="user-check" aria-hidden="true"></i>
-                        Assignment
-                    </h3>
+                    <div class="sd-sidebar-card-header">
+                        <h3 class="service-desk-sidebar-title">
+                            <i data-lucide="user-check" aria-hidden="true"></i>
+                            Assignment
+                        </h3>
+                        <span class="sd-sidebar-card-current">
+                            {% if ticket.assignee_id %}
+                                {% set current_assignee = "Unassigned" %}
+                                {% for user in users %}
+                                    {% if user.id == ticket.assignee_id %}
+                                        {% set current_assignee = user.username %}
+                                    {% endif %}
+                                {% endfor %}
+                                {{ current_assignee }}
+                            {% else %}
+                                Unassigned
+                            {% endif %}
+                        </span>
+                    </div>
                     <form method="POST" action="{{ url_for('service_desk.assign', ticket_id=ticket.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
@@ -248,10 +263,15 @@
                 {% endif %}
 
                 <div class="service-desk-sidebar-card">
-                    <h3 class="service-desk-sidebar-title">
-                        <i data-lucide="refresh-ccw" aria-hidden="true"></i>
-                        Status
-                    </h3>
+                    <div class="sd-sidebar-card-header">
+                        <h3 class="service-desk-sidebar-title">
+                            <i data-lucide="refresh-ccw" aria-hidden="true"></i>
+                            Status
+                        </h3>
+                        <span class="sd-sidebar-card-current">
+                            {{ ticket.status.replace('_',' ').title() }}
+                        </span>
+                    </div>
                     <form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="statusForm">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
@@ -264,15 +284,20 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-secondary" id="statusSubmitBtn">Change Status</button>
+                        <button type="submit" class="btn btn-primary" id="statusSubmitBtn">Change Status</button>
                     </form>
                 </div>
                 {% else %}
                 <div class="service-desk-sidebar-card">
-                    <h3 class="service-desk-sidebar-title">
-                        <i data-lucide="lock" aria-hidden="true"></i>
-                        Status
-                    </h3>
+                    <div class="sd-sidebar-card-header">
+                        <h3 class="service-desk-sidebar-title">
+                            <i data-lucide="lock" aria-hidden="true"></i>
+                            Status
+                        </h3>
+                        <span class="sd-sidebar-card-current">
+                            {{ ticket.status.replace('_',' ').title() }}
+                        </span>
+                    </div>
                     <p class="sd-closed-message">This ticket is closed. To follow up, please raise a new ticket.</p>
                     <a href="{{ url_for('service_desk.create') }}" class="btn btn-primary">Create new ticket</a>
                 </div>
@@ -286,7 +311,7 @@
                      data-accumulated-active="{{ active_seconds }}"
                      data-accumulated-paused="{{ paused_seconds }}">
                     
-                    <div class="sd-timer-header">
+                    <div class="sd-sidebar-card-header">
                         <h3 class="service-desk-sidebar-title">
                             <i data-lucide="timer" aria-hidden="true"></i>
                             SLA Progress
@@ -376,10 +401,12 @@
                 </div>
 
                 <div class="service-desk-sidebar-card">
-                    <h3 class="service-desk-sidebar-title">
-                        <i data-lucide="info" aria-hidden="true"></i>
-                        Timeline
-                    </h3>
+                    <div class="sd-sidebar-card-header">
+                        <h3 class="service-desk-sidebar-title">
+                            <i data-lucide="info" aria-hidden="true"></i>
+                            Timeline
+                        </h3>
+                    </div>
                     <dl class="service-desk-meta">
                         {% if ticket.type == 'request' %}
                         <div>

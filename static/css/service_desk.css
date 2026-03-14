@@ -564,9 +564,34 @@ body.service-desk-view-page .container > * {
 .service-desk-sidebar-card {
     background: var(--sd-surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.5rem;
+    border-radius: var(--radius-xl);
+    padding: 1.75rem;
     box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.sd-sidebar-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.service-desk-sidebar-card .service-desk-sidebar-title {
+    margin: 0;
+}
+
+.sd-sidebar-card-current {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    background: color-mix(in srgb, var(--muted-foreground) 8%, transparent);
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
 }
 
 /* ===== Sections ===== */
@@ -637,7 +662,13 @@ body.service-desk-view-page .container > * {
 }
 
 .service-desk-sidebar-card .form-group {
-    margin-bottom: 1.25rem;
+    margin-bottom: 0;
+}
+
+.service-desk-sidebar-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
 }
 
 .service-desk-sidebar-card .form-group:last-child {
@@ -723,7 +754,7 @@ body.service-desk-view-page .container > * {
     top: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.25rem;
 }
 
 .service-desk-view-card {
@@ -936,7 +967,7 @@ body.service-desk-view-page .container > * {
 .service-desk-meta {
     margin: 0;
     display: grid;
-    gap: 0.75rem;
+    gap: 1rem;
 }
 
 .service-desk-meta > div {
@@ -965,7 +996,9 @@ body.service-desk-view-page .container > * {
 }
 
 .service-desk-sidebar-card .btn {
-    margin-top: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    justify-content: center;
 }
 
 /* ===== Responsive ===== */
@@ -1080,9 +1113,6 @@ body.service-desk-view-page .container > * {
 .sd-timer-card {
     margin-top: 0;
     padding: 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
 }
 
 .sd-timer-header {
