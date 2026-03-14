@@ -353,13 +353,13 @@
                                 <div class="form-group">
                                     <label class="form-label" for="comment_attachments">Attachments</label>
                                     <input type="file" name="comment_attachments" id="comment_attachments" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
-                                    <span class="form-text text-muted">Optional. Same types and size limit as ticket attachments.</span>
+                                    <span class="form-text text-muted">Optional. Upload documents, images, or archives to add to the ticket — max 20 MB per file.</span>
                                 </div>
                                 {% if is_staff and not is_requestor_portal %}
                                 <div class="form-group service-desk-checkbox">
                                     <label>
                                         <input type="checkbox" name="is_internal" value="1">
-                                        Internal note (visible to staff only)
+                                        Make this comment as internal note (visible to staff only)
                                     </label>
                                 </div>
                                 {% endif %}
@@ -546,56 +546,58 @@
                 <div class="service-desk-sidebar-card">
                     <div class="sd-sidebar-card-header">
                         <h3 class="service-desk-sidebar-title">
-                            <i data-lucide="info" aria-hidden="true"></i>
+                            <i data-lucide="history" aria-hidden="true"></i>
                             Timeline
                         </h3>
-                    </div>
-                    <dl class="service-desk-meta">
-                        {% if ticket.type == 'request' %}
-                        <div>
-                            <dt>Due at</dt>
-                            <dd>{{ ticket.due_at.strftime('%b %d, %Y %H:%M') if ticket.due_at else '—' }}</dd>
-                        </div>
+                        {% if ticket.type == 'request' and ticket.due_at %}
+                        <span class="sd-sidebar-card-due" title="Due at {{ ticket.due_at.strftime('%b %d, %Y %H:%M') }}">
+                            Due {{ ticket.due_at.strftime('%b %d') }}
+                        </span>
                         {% endif %}
-                        <div>
-                            <dt>Resolved at</dt>
-                            <dd>{{ ticket.resolved_at.strftime('%b %d, %Y %H:%M') if ticket.resolved_at else '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt>Closed at</dt>
-                            <dd>{{ ticket.closed_at.strftime('%b %d, %Y %H:%M') if ticket.closed_at else '—' }}</dd>
-                        </div>
-                    </dl>
-                    {% if not is_requestor_portal and activity_log %}
-                    <div class="sd-timeline" aria-label="Assignment and status change history">
+                    </div>
+                    {% if timeline_events %}
+                    <div class="sd-timeline" aria-label="Ticket lifecycle history">
                         <ul class="sd-timeline-list">
-                            {% for entry in activity_log %}
-                            <li class="sd-timeline-item sd-timeline-item--{{ entry.event_type }}">
+                            {% for entry in timeline_events %}
+                            {% set is_milestone = entry.new_status in ['resolved', 'closed'] or entry.event_type == 'creation' %}
+                            <li class="sd-timeline-item sd-timeline-item--{{ entry.event_type }} {% if entry.new_status %}sd-timeline-item--status-{{ entry.new_status }}{% endif %} {% if is_milestone %}is-milestone{% endif %}">
                                 <span class="sd-timeline-item-marker" aria-hidden="true">
-                                    {% if entry.event_type == 'assignment' %}
+                                    {% if entry.event_type == 'creation' %}
+                                    <i data-lucide="file-plus"></i>
+                                    {% elif entry.event_type == 'assignment' %}
                                     <i data-lucide="user-check"></i>
+                                    {% elif entry.new_status == 'resolved' %}
+                                    <i data-lucide="check-circle"></i>
+                                    {% elif entry.new_status == 'closed' %}
+                                    <i data-lucide="circle-check"></i>
                                     {% else %}
                                     <i data-lucide="refresh-ccw"></i>
                                     {% endif %}
                                 </span>
                                 <div class="sd-timeline-item-content">
-                                    {% if entry.event_type == 'assignment' %}
-                                        {% if entry.new_assignee_id %}
-                                        <span class="sd-timeline-item-title">Assigned to {{ user_map.get(entry.new_assignee_id, 'Unknown') }}</span>
+                                    <span class="sd-timeline-item-title">
+                                        {% if entry.event_type == 'creation' %}
+                                            Ticket created
+                                        {% elif entry.event_type == 'assignment' %}
+                                            {% if entry.new_assignee_id %}
+                                                Assigned to {{ user_map.get(entry.new_assignee_id, 'Unknown') }}
+                                            {% else %}
+                                                Unassigned
+                                            {% endif %}
                                         {% else %}
-                                        <span class="sd-timeline-item-title">Unassigned</span>
+                                            Status: {{ (entry.old_status or '—')|replace('_', ' ')|title }} → {{ (entry.new_status or '—')|replace('_', ' ')|title }}{% if entry.extra %} ({{ entry.extra }}){% endif %}
                                         {% endif %}
-                                    {% else %}
-                                        <span class="sd-timeline-item-title">Status: {{ (entry.old_status or '—')|replace('_', ' ')|title }} → {{ (entry.new_status or '—')|replace('_', ' ')|title }}{% if entry.extra %} ({{ entry.extra }}){% endif %}</span>
-                                    {% endif %}
-                                    <span class="sd-timeline-item-meta">{{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}</span>
+                                    </span>
+                                    <span class="sd-timeline-item-meta" title="{{ entry.created_at.strftime('%b %d, %Y %H:%M') }}">
+                                        {{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}
+                                    </span>
                                 </div>
                             </li>
                             {% endfor %}
                         </ul>
                     </div>
-                    {% elif not is_requestor_portal %}
-                    <p class="sd-timeline-empty text-muted">No assignment or status changes yet.</p>
+                    {% else %}
+                    <p class="sd-timeline-empty text-muted">No history recorded yet.</p>
                     {% endif %}
                 </div>
             </aside>

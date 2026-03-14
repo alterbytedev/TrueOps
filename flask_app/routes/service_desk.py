@@ -376,6 +376,28 @@ def view(ticket_id: int):
     user_map = {user.id: user.username for user in staff_users}
     pending_logs = get_pending_logs(ticket_id)
     activity_log = list_ticket_activity(ticket_id)
+    
+    # Build unified timeline events starting with creation
+    timeline_events = [
+        {
+            "event_type": "creation",
+            "created_at": ticket.created_at,
+            "performed_by_id": ticket.requester_id,
+        }
+    ]
+    for entry in activity_log:
+        timeline_events.append({
+            "event_type": entry.event_type,
+            "created_at": entry.created_at,
+            "performed_by_id": entry.performed_by_id,
+            "old_assignee_id": entry.old_assignee_id,
+            "new_assignee_id": entry.new_assignee_id,
+            "old_status": entry.old_status,
+            "new_status": entry.new_status,
+            "extra": entry.extra,
+        })
+    timeline_events.sort(key=lambda x: x["created_at"])
+
     active_seconds = compute_current_active_seconds(ticket)
     paused_seconds = compute_current_paused_seconds(ticket)
     timer_started_at_iso = ticket.timer_started_at.isoformat() if ticket.timer_started_at else None
@@ -419,6 +441,7 @@ def view(ticket_id: int):
         user_map=user_map,
         pending_logs=pending_logs,
         activity_log=activity_log,
+        timeline_events=timeline_events,
         active_seconds=active_seconds,
         paused_seconds=paused_seconds,
         timer_started_at_iso=timer_started_at_iso,

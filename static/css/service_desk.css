@@ -2117,6 +2117,23 @@ body.service-desk-view-page .container > * {
     margin-top: 1rem;
     padding-top: 1rem;
     border-top: 1px solid var(--border);
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+}
+
+/* Custom scrollbar for timeline */
+.sd-timeline::-webkit-scrollbar {
+    width: 4px;
+}
+
+.sd-timeline::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sd-timeline::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
 }
 
 .sd-timeline-list {
@@ -2175,6 +2192,26 @@ body.service-desk-view-page .container > * {
     color: var(--primary);
 }
 
+.sd-timeline-item--creation .sd-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    background: color-mix(in srgb, var(--accent) 10%, var(--background));
+}
+
+.sd-timeline-item--creation .sd-timeline-item-marker .lucide {
+    color: var(--accent);
+}
+
+.sd-timeline-item--status-resolved .sd-timeline-item-marker,
+.sd-timeline-item--status-closed .sd-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--status-success) 50%, var(--border));
+    background: color-mix(in srgb, var(--status-success) 10%, var(--background));
+}
+
+.sd-timeline-item--status-resolved .sd-timeline-item-marker .lucide,
+.sd-timeline-item--status-closed .sd-timeline-item-marker .lucide {
+    color: var(--status-success-dark);
+}
+
 .sd-timeline-item--status_change .sd-timeline-item-marker {
     border-color: color-mix(in srgb, var(--muted-foreground) 40%, var(--border));
     background: color-mix(in srgb, var(--muted-foreground) 8%, var(--background));
@@ -2202,6 +2239,26 @@ body.service-desk-view-page .container > * {
 .sd-timeline-item-meta {
     font-size: 0.7rem;
     color: var(--muted-foreground);
+}
+
+.sd-timeline-item.is-milestone {
+    padding: 0.75rem 0;
+}
+
+.sd-timeline-item.is-milestone .sd-timeline-item-title {
+    font-size: 0.875rem;
+}
+
+.sd-sidebar-card-due {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.5rem;
+    background: color-mix(in srgb, var(--status-warning) 10%, var(--background));
+    color: var(--status-warning-dark);
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
 }
 
 .sd-timeline-empty {
