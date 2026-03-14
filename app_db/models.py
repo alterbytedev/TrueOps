@@ -208,6 +208,32 @@ class ServiceDeskPendingLog(db.Model):
         return f"<ServiceDeskPendingLog id={self.id} ticket_id={self.ticket_id}>"
 
 
+class ServiceDeskCommentAttachment(db.Model):
+    """Attachment record for a service desk comment (chat message)."""
+
+    __tablename__ = "service_desk_comment_attachments"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    comment_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("service_desk_comments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    stored_filename: str = db.Column(db.String(255), nullable=False)
+    original_filename: str | None = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    comment = db.relationship(
+        "ServiceDeskComment", back_populates="attachments"
+    )
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskCommentAttachment id={self.id} comment_id={self.comment_id} file={self.stored_filename!r}>"
+
+
 class ServiceDeskComment(db.Model):
     """A comment or internal note attached to a Service Desk ticket."""
 
@@ -225,6 +251,12 @@ class ServiceDeskComment(db.Model):
     is_internal: bool = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    attachments = db.relationship(
+        "ServiceDeskCommentAttachment",
+        back_populates="comment",
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:

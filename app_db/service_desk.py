@@ -18,6 +18,7 @@ from app_db.engine import get_sql_engine
 from app_db.models import (
     ServiceDeskAttachment,
     ServiceDeskComment,
+    ServiceDeskCommentAttachment,
     ServiceDeskPendingLog,
     ServiceDeskTicket,
 )
@@ -202,6 +203,27 @@ def ensure_service_desk_tables():
                 """
                 CREATE INDEX IF NOT EXISTS ix_service_desk_attachments_ticket_id
                 ON service_desk_attachments (ticket_id, created_at DESC)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_comment_attachments (
+                    id SERIAL PRIMARY KEY,
+                    comment_id INTEGER NOT NULL REFERENCES service_desk_comments(id) ON DELETE CASCADE,
+                    stored_filename VARCHAR(255) NOT NULL,
+                    original_filename VARCHAR(255),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_comment_attachments_comment_id
+                ON service_desk_comment_attachments (comment_id, created_at DESC)
                 """
             )
         )
@@ -617,6 +639,68 @@ def add_attachments(
     return created
 
 
+def add_comment_attachments(
+    comment_id: int, files: List[Dict[str, str | None]]
+) -> List[ServiceDeskCommentAttachment]:
+    created = []
+    for data in files:
+        stored = data.get("stored_filename")
+        if not stored:
+            continue
+        attachment = ServiceDeskCommentAttachment(
+            comment_id=comment_id,
+            stored_filename=stored,
+            original_filename=data.get("original_filename"),
+        )
+        db.session.add(attachment)
+        created.append(attachment)
+    if created:
+        db.session.commit()
+    return created
+
+
+def list_comment_attachments(
+    comment_id: int,
+) -> List[ServiceDeskCommentAttachment]:
+    return (
+        ServiceDeskCommentAttachment.query.filter_by(comment_id=comment_id)
+        .order_by(ServiceDeskCommentAttachment.created_at.desc())
+        .all()
+    )
+
+
+def list_comment_attachments_for_ticket(
+    ticket_id: int,
+) -> List[ServiceDeskCommentAttachment]:
+    """Return all comment attachments for comments on this ticket (for building view context)."""
+    return (
+        ServiceDeskCommentAttachment.query.join(ServiceDeskComment)
+        .filter(ServiceDeskComment.ticket_id == ticket_id)
+        .order_by(ServiceDeskCommentAttachment.comment_id, ServiceDeskCommentAttachment.created_at.desc())
+        .all()
+    )
+
+
+def get_comment_by_id(comment_id: int) -> ServiceDeskComment | None:
+    return ServiceDeskComment.query.get(comment_id)
+
+
+def delete_comment(comment_id: int, user_id: int) -> bool:
+    """Delete a comment if the user is the author. Removes DB rows and physical files."""
+    comment = get_comment_by_id(comment_id)
+    if not comment or comment.user_id != user_id:
+        return False
+    stored_filenames = [a.stored_filename for a in comment.attachments]
+    db.session.delete(comment)
+    db.session.commit()
+    dir_path = get_service_desk_attachments_dir()
+    for name in stored_filenames:
+        path = dir_path / name
+        if path.exists():
+            path.unlink(missing_ok=True)
+    return True
+
+
 def collect_attachment_filenames() -> List[str]:
     filenames = [
         fn
@@ -629,6 +713,13 @@ def collect_attachment_filenames() -> List[str]:
         fn
         for (fn,) in ServiceDeskAttachment.query.with_entities(
             ServiceDeskAttachment.stored_filename
+        ).all()
+        if fn
+    )
+    filenames.extend(
+        fn
+        for (fn,) in ServiceDeskCommentAttachment.query.with_entities(
+            ServiceDeskCommentAttachment.stored_filename
         ).all()
         if fn
     )

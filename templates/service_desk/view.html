@@ -211,17 +211,39 @@
                                         <ul class="sd-pending-history-list">
                                             {% for log in pending_logs %}
                                             <li class="sd-pending-history-item">
-                                                <div class="sd-pending-item-header">
-                                                    <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
-                                                    <span class="sd-pending-duration {% if not log.paused_duration_seconds %}is-ongoing{% else %}is-completed{% endif %}">
-                                                        {% if log.paused_duration_seconds %}
-                                                            {{ (log.paused_duration_seconds / 60)|int }}m
-                                                        {% else %}
-                                                            Ongoing
-                                                        {% endif %}
-                                                    </span>
+                                                <div class="sd-pending-history-header">
+                                                    <div>
+                                                        <span class="sd-pending-history-label">Reason</span>
+                                                        <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
+                                                    </div>
+                                                    <div class="sd-pending-history-status {% if not log.paused_duration_seconds %}is-ongoing{% endif %}">
+                                                        <span class="sd-pending-history-status-title">
+                                                            {% if log.paused_duration_seconds %}Paused{% else %}Ongoing{% endif %}
+                                                        </span>
+                                                        <span class="sd-pending-history-status-value">
+                                                            {% if log.paused_duration_seconds %}
+                                                                {{ (log.paused_duration_seconds / 60)|int }}m total
+                                                            {% else %}
+                                                                {% set ongoing_minutes = ((now - log.paused_at).total_seconds() / 60)|int %}
+                                                                {% if ongoing_minutes < 0 %}
+                                                                    {% set ongoing_minutes = 0 %}
+                                                                {% endif %}
+                                                                {% if ongoing_minutes < 1 %}
+                                                                    <span>Less than a minute</span>
+                                                                {% else %}
+                                                                    {{ ongoing_minutes }}m
+                                                                {% endif %}
+                                                            {% endif %}
+                                                        </span>
+                                                    </div>
                                                 </div>
-                                                <span class="sd-pending-meta">{{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%H:%M') }}{% endif %}</span>
+                                                <div class="sd-pending-history-meta">
+                                                    <span>Paused {{ log.paused_at.strftime('%b %d, %H:%M') }}</span>
+                                                    {% if log.resumed_at %}
+                                                        <span class="sd-pending-history-meta-sep" aria-hidden="true">·</span>
+                                                        <span>Resumed {{ log.resumed_at.strftime('%b %d, %H:%M') }}</span>
+                                                    {% endif %}
+                                                </div>
                                             </li>
                                             {% endfor %}
                                         </ul>
@@ -280,8 +302,35 @@
                                         {% if comment.is_internal %}
                                         <span class="service-desk-pill service-desk-pill--status">Internal</span>
                                         {% endif %}
+                                        {% if current_user.is_authenticated and comment.user_id == current_user.id %}
+                                        <form method="POST" action="{{ url_for('service_desk.delete_comment', ticket_id=ticket.id, comment_id=comment.id) }}" class="service-desk-comment-delete-form" data-confirm="Are you sure you want to delete this comment?">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-small service-desk-comment-delete-btn" title="Delete this comment">
+                                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Delete</span>
+                                            </button>
+                                        </form>
+                                        {% endif %}
                                     </header>
                                     <p>{{ comment.body }}</p>
+                                    {% set comment_att_list = comment_attachments.get(comment.id, []) %}
+                                    {% if comment_att_list %}
+                                    <ul class="service-desk-comment-attachments">
+                                        {% for att in comment_att_list %}
+                                        <li class="service-desk-comment-attachment">
+                                            <a href="{{ att.url }}" target="_blank" rel="noopener" class="service-desk-attachment-link">
+                                                <i data-lucide="download" aria-hidden="true"></i>
+                                                {{ att.label }}
+                                            </a>
+                                            {% if att.created_at %}
+                                            <span class="service-desk-attachment-meta">
+                                                {{ att.created_at.strftime('%b %d, %Y %H:%M') }}
+                                            </span>
+                                            {% endif %}
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% endif %}
                                 </li>
                                 {% endfor %}
                             </ul>
@@ -290,16 +339,21 @@
                             {% endif %}
                         </section>
 
-                        <section class="service-desk-section">
-                            <h2 class="service-desk-section-title">
+                        <section class="service-desk-section service-desk-section--new-comment" aria-labelledby="new-comment-heading">
+                            <h2 id="new-comment-heading" class="service-desk-section-title service-desk-section-title--new-comment">
                                 <i data-lucide="plus-circle" aria-hidden="true"></i>
                                 Add Comment
                             </h2>
-                            <form method="POST" action="{{ url_for('service_desk.comment', ticket_id=ticket.id) }}" class="service-desk-comment-form">
+                            <form method="POST" action="{{ url_for('service_desk.comment', ticket_id=ticket.id) }}" class="service-desk-comment-form" enctype="multipart/form-data">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="form-group">
                                     <label class="form-label" for="comment_body">Comment</label>
                                     <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="comment_attachments">Attachments</label>
+                                    <input type="file" name="comment_attachments" id="comment_attachments" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
+                                    <span class="form-text text-muted">Optional. Same types and size limit as ticket attachments.</span>
                                 </div>
                                 {% if is_staff and not is_requestor_portal %}
                                 <div class="form-group service-desk-checkbox">
@@ -743,9 +797,22 @@
         });
     }
 
+    function attachDeleteCommentConfirm() {
+        document.querySelectorAll('.service-desk-comment-delete-form').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                var msg = form.getAttribute('data-confirm') || 'Are you sure you want to delete this comment?';
+                if (!confirm(msg)) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        });
+    }
+
     function initInteractiveWidgets() {
         initAssignmentWidget();
         initStatusSelector();
+        attachDeleteCommentConfirm();
     }
 
     if (document.readyState === 'loading') {

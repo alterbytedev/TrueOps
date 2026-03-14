@@ -42,17 +42,21 @@ from app_db.service_desk import (
     VALID_TYPES,
     add_attachments,
     add_comment,
+    add_comment_attachments,
     assign_ticket,
     compute_current_active_seconds,
     compute_current_paused_seconds,
     compute_sla_state,
     create_ticket,
+    delete_comment as delete_comment_sd,
     delete_ticket,
     get_all_categories,
+    get_comment_by_id,
     get_pending_logs,
     get_service_desk_attachments_dir,
     get_ticket_by_id,
     list_attachments,
+    list_comment_attachments_for_ticket,
     list_comments,
     list_tickets,
     mark_escalated_if_needed,
@@ -134,9 +138,11 @@ def _parse_datetime(raw: str | None):
         return None
 
 
-def _handle_attachment_upload():
+def _handle_attachment_upload(field_name: str = "attachments"):
     attachments = []
-    files = request.files.getlist("attachments") or request.files.getlist("attachment")
+    files = request.files.getlist(field_name) or (
+        request.files.getlist("attachment") if field_name == "attachments" else []
+    )
     for file in files:
         if not file or not file.filename:
             continue
@@ -375,11 +381,27 @@ def view(ticket_id: int):
     sla_state = compute_sla_state(ticket)
     mark_escalated_if_needed(ticket, sla_state)
     sla_state["escalated"] = ticket.escalated_at is not None
+    comment_attachments = {}
+    for att in list_comment_attachments_for_ticket(ticket_id):
+        token = _generate_attachment_token(att.stored_filename)
+        comment_attachments.setdefault(att.comment_id, []).append(
+            {
+                "url": url_for(
+                    "service_desk.attachment",
+                    filename=att.stored_filename,
+                    token=token,
+                ),
+                "label": att.original_filename or att.stored_filename,
+                "created_at": att.created_at,
+            }
+        )
+    now = datetime.now(timezone.utc)
     return render_template(
         "service_desk/view.html",
         ticket=ticket,
         comments=comments,
         attachments=attachments_data,
+        comment_attachments=comment_attachments,
         types=VALID_TYPES,
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
@@ -399,6 +421,7 @@ def view(ticket_id: int):
         timer_started_at_iso=timer_started_at_iso,
         timer_paused_at_iso=timer_paused_at_iso,
         sla_state=sla_state,
+        now=now,
         role_display_name=get_role_display_name,
         is_operator_role=_is_operator_role(current_user),
     )
@@ -503,8 +526,31 @@ def comment(ticket_id: int):
     if is_internal and not _is_staff(current_user):
         flash("Internal notes are reserved for staff.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
-    add_comment(ticket_id, current_user.id, body, is_internal=is_internal)
+    new_comment = add_comment(ticket_id, current_user.id, body, is_internal=is_internal)
+    if new_comment:
+        comment_files = _handle_attachment_upload("comment_attachments")
+        if comment_files:
+            add_comment_attachments(new_comment.id, comment_files)
+        from app_db.base import db
+        ticket.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
     flash("Comment added.")
+    return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+
+
+@bp.route("/service-desk/<int:ticket_id>/comment/<int:comment_id>/delete", methods=["POST"])
+@login_required
+def delete_comment(ticket_id: int, comment_id: int):
+    ticket = get_ticket_by_id(ticket_id)
+    if not ticket:
+        flash("Ticket not found.")
+        return redirect(url_for("service_desk.index"))
+    comment = get_comment_by_id(comment_id)
+    if not comment or comment.ticket_id != ticket_id or comment.user_id != current_user.id:
+        flash("Comment not found or you cannot delete it.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    delete_comment_sd(comment_id, current_user.id)
+    flash("Comment removed.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 
 
