@@ -1357,12 +1357,25 @@ body.service-desk-view-page .container > * {
 }
 
 .sd-pending-duration {
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     font-weight: 700;
-    background: var(--muted);
-    padding: 0.1rem 0.4rem;
-    border-radius: var(--radius-sm);
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-pill);
     white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.sd-pending-duration.is-ongoing {
+    background: color-mix(in srgb, var(--status-warning) 10%, var(--background));
+    color: var(--status-warning-dark);
+    border: 1px solid color-mix(in srgb, var(--status-warning) 30%, transparent);
+}
+
+.sd-pending-duration.is-completed {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
 }
 
 .sd-pending-meta {

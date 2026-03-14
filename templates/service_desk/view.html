@@ -383,7 +383,7 @@
                                 <li class="sd-pending-history-item">
                                     <div class="sd-pending-item-header">
                                         <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
-                                        <span class="sd-pending-duration">
+                                        <span class="sd-pending-duration {% if not log.paused_duration_seconds %}is-ongoing{% else %}is-completed{% endif %}">
                                             {% if log.paused_duration_seconds %}
                                                 {{ (log.paused_duration_seconds / 60)|int }}m
                                             {% else %}
