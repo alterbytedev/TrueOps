@@ -117,7 +117,7 @@ def ensure_service_desk_tables():
                 """
                 CREATE TABLE IF NOT EXISTS service_desk_comments (
                     id SERIAL PRIMARY KEY,
-                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id),
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id) ON DELETE CASCADE,
                     user_id INTEGER NOT NULL REFERENCES "user"(id),
                     body TEXT NOT NULL,
                     is_internal BOOLEAN NOT NULL DEFAULT false,
@@ -167,7 +167,7 @@ def ensure_service_desk_tables():
                 """
                 CREATE TABLE IF NOT EXISTS service_desk_pending_log (
                     id SERIAL PRIMARY KEY,
-                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id),
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id) ON DELETE CASCADE,
                     reason TEXT NOT NULL,
                     paused_at TIMESTAMP WITH TIME ZONE NOT NULL,
                     resumed_at TIMESTAMP WITH TIME ZONE,

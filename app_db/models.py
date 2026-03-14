@@ -140,6 +140,16 @@ class ServiceDeskTicket(db.Model):
         back_populates="ticket",
         cascade="all, delete-orphan",
     )
+    comments = db.relationship(
+        "ServiceDeskComment",
+        backref="ticket",
+        cascade="all, delete-orphan",
+    )
+    pending_logs = db.relationship(
+        "ServiceDeskPendingLog",
+        backref="ticket",
+        cascade="all, delete-orphan",
+    )
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
     )
@@ -187,7 +197,7 @@ class ServiceDeskPendingLog(db.Model):
 
     id: int = db.Column(db.Integer, primary_key=True)
     ticket_id: int = db.Column(
-        db.Integer, db.ForeignKey("service_desk_tickets.id"), nullable=False, index=True
+        db.Integer, db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     reason: str = db.Column(db.Text, nullable=False)
     paused_at = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -208,7 +218,7 @@ class ServiceDeskComment(db.Model):
 
     id: int = db.Column(db.Integer, primary_key=True)
     ticket_id: int = db.Column(
-        db.Integer, db.ForeignKey("service_desk_tickets.id"), nullable=False, index=True
+        db.Integer, db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     body: str = db.Column(db.Text, nullable=False)
