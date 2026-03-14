@@ -16,6 +16,7 @@ from app_db.app_settings import get_sla_target_hours
 from app_db.base import db
 from app_db.engine import get_sql_engine
 from app_db.models import (
+    ServiceDeskActivityLog,
     ServiceDeskAttachment,
     ServiceDeskComment,
     ServiceDeskCommentAttachment,
@@ -232,6 +233,32 @@ def ensure_service_desk_tables():
                 "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMP WITH TIME ZONE"
             )
         )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_activity_log (
+                    id SERIAL PRIMARY KEY,
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id) ON DELETE CASCADE,
+                    event_type VARCHAR(20) NOT NULL,
+                    performed_by_id INTEGER REFERENCES "user"(id),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                    old_assignee_id INTEGER REFERENCES "user"(id),
+                    new_assignee_id INTEGER REFERENCES "user"(id),
+                    old_status VARCHAR(32),
+                    new_status VARCHAR(32),
+                    extra TEXT
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_activity_log_ticket_id_created_at
+                ON service_desk_activity_log (ticket_id, created_at)
+                """
+            )
+        )
         # Ensure foreign keys have ON DELETE CASCADE if they were created without it
         for table in ["service_desk_comments", "service_desk_attachments", "service_desk_pending_log"]:
             conn.execute(
@@ -416,7 +443,8 @@ def delete_ticket(ticket_id: int) -> bool:
     ticket = ServiceDeskTicket.query.options(
         joinedload(ServiceDeskTicket.comments),
         joinedload(ServiceDeskTicket.attachments),
-        joinedload(ServiceDeskTicket.pending_logs)
+        joinedload(ServiceDeskTicket.pending_logs),
+        joinedload(ServiceDeskTicket.activity_logs),
     ).get(ticket_id)
 
     if not ticket:
@@ -456,10 +484,27 @@ def list_comments(ticket_id: int) -> List[ServiceDeskComment]:
     )
 
 
-def assign_ticket(ticket_id: int, assignee_id: int) -> ServiceDeskTicket | None:
+def assign_ticket(
+    ticket_id: int,
+    assignee_id: int,
+    *,
+    performed_by_id: int | None = None,
+) -> ServiceDeskTicket | None:
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
         return None
+    old_assignee_id = ticket.assignee_id
+    if old_assignee_id == assignee_id:
+        return ticket
+    db.session.add(
+        ServiceDeskActivityLog(
+            ticket_id=ticket_id,
+            event_type="assignment",
+            performed_by_id=performed_by_id,
+            old_assignee_id=old_assignee_id,
+            new_assignee_id=assignee_id,
+        )
+    )
     ticket.assignee_id = assignee_id
     db.session.commit()
     return ticket
@@ -483,6 +528,15 @@ def get_pending_logs(ticket_id: int) -> List[ServiceDeskPendingLog]:
     return (
         ServiceDeskPendingLog.query.filter_by(ticket_id=ticket_id)
         .order_by(ServiceDeskPendingLog.paused_at.desc())
+        .all()
+    )
+
+
+def list_ticket_activity(ticket_id: int) -> List[ServiceDeskActivityLog]:
+    """Return assignment and status change events for a ticket, oldest first (for timeline)."""
+    return (
+        ServiceDeskActivityLog.query.filter_by(ticket_id=ticket_id)
+        .order_by(ServiceDeskActivityLog.created_at.asc())
         .all()
     )
 
@@ -548,6 +602,7 @@ def set_ticket_status(
     resolved_at=None,
     closed_at=None,
     pending_reason: str | None = None,
+    performed_by_id: int | None = None,
 ) -> ServiceDeskTicket | None:
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
@@ -556,6 +611,17 @@ def set_ticket_status(
         return None
     now = datetime.now(timezone.utc)
     old_status = ticket.status
+
+    db.session.add(
+        ServiceDeskActivityLog(
+            ticket_id=ticket_id,
+            event_type="status_change",
+            performed_by_id=performed_by_id,
+            old_status=old_status,
+            new_status=new_status,
+            extra=((pending_reason or "").strip() or None) if new_status == "pending" else None,
+        )
+    )
 
     if new_status == "pending":
         _bank_active_seconds(ticket, now)

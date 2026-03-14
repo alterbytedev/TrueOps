@@ -566,6 +566,37 @@
                             <dd>{{ ticket.closed_at.strftime('%b %d, %Y %H:%M') if ticket.closed_at else '—' }}</dd>
                         </div>
                     </dl>
+                    {% if not is_requestor_portal and activity_log %}
+                    <div class="sd-timeline" aria-label="Assignment and status change history">
+                        <ul class="sd-timeline-list">
+                            {% for entry in activity_log %}
+                            <li class="sd-timeline-item sd-timeline-item--{{ entry.event_type }}">
+                                <span class="sd-timeline-item-marker" aria-hidden="true">
+                                    {% if entry.event_type == 'assignment' %}
+                                    <i data-lucide="user-check"></i>
+                                    {% else %}
+                                    <i data-lucide="refresh-ccw"></i>
+                                    {% endif %}
+                                </span>
+                                <div class="sd-timeline-item-content">
+                                    {% if entry.event_type == 'assignment' %}
+                                        {% if entry.new_assignee_id %}
+                                        <span class="sd-timeline-item-title">Assigned to {{ user_map.get(entry.new_assignee_id, 'Unknown') }}</span>
+                                        {% else %}
+                                        <span class="sd-timeline-item-title">Unassigned</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="sd-timeline-item-title">Status: {{ (entry.old_status or '—')|replace('_', ' ')|title }} → {{ (entry.new_status or '—')|replace('_', ' ')|title }}{% if entry.extra %} ({{ entry.extra }}){% endif %}</span>
+                                    {% endif %}
+                                    <span class="sd-timeline-item-meta">{{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}</span>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% elif not is_requestor_portal %}
+                    <p class="sd-timeline-empty text-muted">No assignment or status changes yet.</p>
+                    {% endif %}
                 </div>
             </aside>
         </div>

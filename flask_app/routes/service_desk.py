@@ -58,6 +58,7 @@ from app_db.service_desk import (
     list_attachments,
     list_comment_attachments_for_ticket,
     list_comments,
+    list_ticket_activity,
     list_tickets,
     mark_escalated_if_needed,
     set_ticket_status,
@@ -374,6 +375,7 @@ def view(ticket_id: int):
     )
     user_map = {user.id: user.username for user in staff_users}
     pending_logs = get_pending_logs(ticket_id)
+    activity_log = list_ticket_activity(ticket_id)
     active_seconds = compute_current_active_seconds(ticket)
     paused_seconds = compute_current_paused_seconds(ticket)
     timer_started_at_iso = ticket.timer_started_at.isoformat() if ticket.timer_started_at else None
@@ -416,6 +418,7 @@ def view(ticket_id: int):
         current_assignee=current_assignee,
         user_map=user_map,
         pending_logs=pending_logs,
+        activity_log=activity_log,
         active_seconds=active_seconds,
         paused_seconds=paused_seconds,
         timer_started_at_iso=timer_started_at_iso,
@@ -506,7 +509,7 @@ def assign(ticket_id: int):
             flash("Please pick a staff member to assign.")
             return redirect(url_for("service_desk.view", ticket_id=ticket_id))
         assignee_id = requested_assignee_id
-    assign_ticket(ticket_id, assignee_id)
+    assign_ticket(ticket_id, assignee_id, performed_by_id=current_user.id)
     flash("Ticket assignment updated.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 
@@ -581,7 +584,12 @@ def set_status(ticket_id: int):
     if new_status == "pending" and not pending_reason:
         flash("A reason is required when setting status to Pending. The SLA timer will be paused.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
-    set_ticket_status(ticket_id, new_status, pending_reason=pending_reason or None)
+    set_ticket_status(
+        ticket_id,
+        new_status,
+        pending_reason=pending_reason or None,
+        performed_by_id=current_user.id,
+    )
     flash("Status updated.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 

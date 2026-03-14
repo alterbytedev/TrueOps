@@ -150,6 +150,11 @@ class ServiceDeskTicket(db.Model):
         backref="ticket",
         cascade="all, delete-orphan",
     )
+    activity_logs = db.relationship(
+        "ServiceDeskActivityLog",
+        backref="ticket",
+        cascade="all, delete-orphan",
+    )
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
     )
@@ -206,6 +211,41 @@ class ServiceDeskPendingLog(db.Model):
 
     def __repr__(self) -> str:
         return f"<ServiceDeskPendingLog id={self.id} ticket_id={self.ticket_id}>"
+
+
+class ServiceDeskActivityLog(db.Model):
+    """Log of assignment and status changes for a service desk ticket."""
+
+    __tablename__ = "service_desk_activity_log"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    ticket_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_type: str = db.Column(db.String(20), nullable=False)  # 'assignment' | 'status_change'
+    performed_by_id: int | None = db.Column(
+        db.Integer, db.ForeignKey("user.id"), nullable=True
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+    # Assignment fields (nullable when event_type != 'assignment')
+    old_assignee_id: int | None = db.Column(
+        db.Integer, db.ForeignKey("user.id"), nullable=True
+    )
+    new_assignee_id: int | None = db.Column(
+        db.Integer, db.ForeignKey("user.id"), nullable=True
+    )
+    # Status fields (nullable when event_type != 'status_change')
+    old_status: str | None = db.Column(db.String(32), nullable=True)
+    new_status: str | None = db.Column(db.String(32), nullable=True)
+    extra: str | None = db.Column(db.Text, nullable=True)  # e.g. pending_reason
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskActivityLog id={self.id} ticket_id={self.ticket_id} event_type={self.event_type!r}>"
 
 
 class ServiceDeskCommentAttachment(db.Model):
