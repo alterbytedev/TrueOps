@@ -65,7 +65,7 @@ def load_engagement_data():
 
 col_title, col_refresh = st.columns([0.8, 0.2])
 with col_title:
-    st.title("📊 Service Desk Analytics")
+    st.title("Service Desk Analytics")
 with col_refresh:
     st.write("") # vertical spacing
     if st.button("🔄 Refresh"):
