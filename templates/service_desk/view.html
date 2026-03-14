@@ -478,10 +478,11 @@
                             <div class="sd-sidebar-card-header">
                                 <h3 class="service-desk-sidebar-title">
                                     <i data-lucide="refresh-ccw" aria-hidden="true"></i>
-                                    Status
+                                    Change Status
                                 </h3>
+                                <span class="text-muted" style="font-size: 0.8em;">Current:</span>
                                 <span class="sd-sidebar-card-current">
-                                    {{ ticket.status.replace('_',' ').title() }}
+                                 {{ ticket.status.replace('_',' ').title() }}
                                 </span>
                             </div>
                             <form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="statusForm">
@@ -493,7 +494,7 @@
                                 <div class="service-desk-status-grid" role="radiogroup" aria-label="Ticket status options">
                                     {% for step in service_desk_status_steps %}
                                     {% set value = step.value %}
-                                    {% if not ((value == 'resolved' and not can_resolve) or (value == 'closed' and not can_close)) %}
+                                    {% if not ((value == 'resolved' and not can_resolve) or (value == 'closed' and not can_close) or (value == 'open' and is_operator_role)) %}
                                     <button type="button"
                                             class="service-desk-status-option {% if ticket.status == value %}is-selected{% endif %}"
                                             data-status-value="{{ value }}"

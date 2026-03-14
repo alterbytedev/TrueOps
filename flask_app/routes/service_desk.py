@@ -293,7 +293,7 @@ def index():
         search=search or "",
         ticket_type=ticket_type if ticket_type in VALID_TYPES else "",
         priority=priority if priority in VALID_PRIORITIES else "",
-        status=status if status in VALID_STATUSES else "",
+        status=status if (status in VALID_STATUSES or status == "active") else "",
         assignee_id=assignee_id,
         unassigned=unassigned,
         users=users,
@@ -584,6 +584,9 @@ def assign(ticket_id: int):
             return redirect(url_for("service_desk.view", ticket_id=ticket_id))
         assignee_id = requested_assignee_id
     assign_ticket(ticket_id, assignee_id, performed_by_id=current_user.id)
+    if _is_operator_role(current_user):
+        if ticket.status in ("open", "pending"):
+            set_ticket_status(ticket_id, "in_progress", performed_by_id=current_user.id)
     flash("Ticket assignment updated.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 
@@ -647,6 +650,9 @@ def set_status(ticket_id: int):
     new_status = (request.form.get("status") or "").strip().lower()
     if not new_status or new_status not in VALID_STATUSES:
         flash("Invalid status.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    if new_status == "open" and _is_operator_role(current_user):
+        flash("Operators cannot set ticket status back to Open.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     if new_status == "resolved" and not _can_resolve(current_user):
         flash("You do not have permission to resolve tickets.")

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from sqlalchemy import or_
 from app_db.base import db
 from app_db.models import ChangeRequest, ServiceDeskTicket
+from app_db.service_desk import ACTIVE_STATUSES
 from app_db.user_roles import (
     can_approve_change_stage1,
     can_approve_change_stage2,
@@ -63,7 +64,7 @@ def count_open_tickets_assigned_to(user_id: int) -> int:
     """Count open tickets assigned to a specific user."""
     return ServiceDeskTicket.query.filter(
         ServiceDeskTicket.assignee_id == user_id,
-        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).count()
 
 def count_pending_approvals_for(user) -> tuple[int, str | None]:
@@ -103,14 +104,6 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
         
     return 0, None
 
-def get_next_scheduled_change() -> dict | None:
-    """Get the next scheduled change from upcoming events."""
-    events = get_upcoming_events(limit=10)
-    for event in events:
-        if event['source_type'] == 'change':
-            return event
-    return None
-
 def count_my_change_requests(user_id: int) -> int:
     """Count in-progress change requests created by the user."""
     return ChangeRequest.query.filter(
@@ -122,12 +115,12 @@ def count_my_open_tickets(user_id: int) -> int:
     """Count open tickets requested by the user (for requestors)."""
     return ServiceDeskTicket.query.filter(
         ServiceDeskTicket.requester_id == user_id,
-        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).count()
 
 def count_unassigned_open_tickets() -> int:
     """Count open tickets with no assignee."""
     return ServiceDeskTicket.query.filter(
         ServiceDeskTicket.assignee_id.is_(None),
-        ServiceDeskTicket.status.in_(['open', 'in_progress', 'pending'])
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).count()

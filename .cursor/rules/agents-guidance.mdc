@@ -1,0 +1,39 @@
+---
+description: Always follow the repository's core execution guide and project standards defined in AGENTS.md
+globs: 
+alwaysApply: true
+---
+
+# Project Execution Guide (AGENTS.md)
+
+Always refer to `docs/AGENTS.md` for the primary execution strategy, repository map, and coding standards of this project.
+
+## Critical Instructions from AGENTS.md:
+
+1. **Mission & Delivery Mode**:
+   - Work in **spec-first mode** for any non-trivial change.
+   - Use `docs/SPECS.md` for planning and tracking (plan -> implement -> verify -> update evidence).
+   - Follow the spec-driven delivery rules in §1.1.
+
+2. **Layout & UI/UX Standards**:
+   - Every new Flask feature page MUST follow the layout and responsive rhythm of `templates/change_management/create.html`.
+   - Use the canonical HTML skeleton and visual quality checklist defined in §8.5.
+   - Ensure page width matches `templates/home.html` (PC wide, responsive on mobile).
+
+3. **System Architecture**:
+   - Flask (auth gateway) + Streamlit (dashboard wrapper).
+   - Primary DB: PostgreSQL (ORM for core, raw SQL for reporting).
+   - Auth: Flask-Login + Flask-WTF CSRF.
+
+4. **Repo Organization**:
+   - `flask_app/`: Blueprints, routes, and extensions.
+   - `app_db/`: DB models, engine, and feature-specific logic.
+   - `lib/`: Framework-agnostic utilities and API clients.
+   - `templates/`: Jinja2 templates (no inline styles).
+   - `static/css/`: Modular stylesheets (imported in `base.css`).
+
+5. **Security**:
+   - Always include CSRF tokens in POST forms.
+   - Use `@login_required` and role decorators (`admin_required`, etc.) for protected routes.
+
+**Before starting any task, always read `docs/AGENTS.md` to ensure compliance with the current repo state and standards.**

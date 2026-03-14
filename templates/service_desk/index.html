@@ -55,6 +55,7 @@
                     </select>
                     <select name="status" class="form-control form-select">
                         <option value="">Any status</option>
+                        <option value="active" {% if status == 'active' %}selected{% endif %}>Active (Open, In Progress, Pending)</option>
                         {% for value in statuses %}
                         <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
                         {% endfor %}

@@ -69,6 +69,7 @@ ATTACHMENT_MIME_TYPES = {
 VALID_TYPES = ("incident", "request")
 VALID_PRIORITIES = ("critical", "high", "medium", "low")
 VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
+ACTIVE_STATUSES = ("open", "in_progress", "pending")
 ID_SEARCH_PATTERN = re.compile(r"^SD-(\d+)$", re.IGNORECASE)
 
 
@@ -327,8 +328,11 @@ def list_tickets(
         q = q.filter(ServiceDeskTicket.type == ticket_type)
     if priority and priority in VALID_PRIORITIES:
         q = q.filter(ServiceDeskTicket.priority == priority)
-    if status and status in VALID_STATUSES:
-        q = q.filter(ServiceDeskTicket.status == status)
+    if status:
+        if status == "active":
+            q = q.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES))
+        elif status in VALID_STATUSES:
+            q = q.filter(ServiceDeskTicket.status == status)
     if unassigned:
         q = q.filter(ServiceDeskTicket.assignee_id.is_(None))
     elif assignee_id:
