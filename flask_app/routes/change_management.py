@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User
+from app_db import User, can_change_full_crud
 from app_db.change_management import (
     VALID_STATUSES,
     approve1 as db_approve1,
@@ -45,7 +45,6 @@ ATTACHMENT_MIME_TYPES = {
     ".txt":  "text/plain",
 }
 SEVERITY_CHOICES = ("low", "medium", "high")
-FULL_CRUD_ROLES = ("admin", "approval1", "approval2")
 
 
 def _can_edit(cr, user) -> bool:
@@ -53,7 +52,7 @@ def _can_edit(cr, user) -> bool:
     if not user or not user.is_authenticated:
         return False
     role = getattr(user, "role", "viewer")
-    if role in FULL_CRUD_ROLES:
+    if can_change_full_crud(role):
         return True
     return cr.created_by == user.id and cr.status == "draft"
 
@@ -64,7 +63,7 @@ def _can_mark_complete(cr, user) -> bool:
         return False
     if cr.created_by == user.id:
         return True
-    return getattr(user, "role", "viewer") in FULL_CRUD_ROLES
+    return can_change_full_crud(getattr(user, "role", "viewer"))
 
 
 def _parse_execute_at(raw: str | None):
@@ -268,7 +267,7 @@ def delete(request_id: int):
 
 @bp.route("/change-management/approve1/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("approval1", "admin", message="Access denied: approval1 or admin required.")
+@role_required("change_approver_1", "admin", message="Access denied: change approver (stage 1) or admin required.")
 def approve1(request_id: int):
     cr = db_approve1(request_id, current_user.id)
     if not cr:
@@ -280,7 +279,7 @@ def approve1(request_id: int):
 
 @bp.route("/change-management/approve2/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("approval2", "admin", message="Access denied: approval2 or admin required.")
+@role_required("change_approver_2", "admin", message="Access denied: change approver (stage 2) or admin required.")
 def approve2(request_id: int):
     cr = db_approve2(request_id, current_user.id)
     if not cr:
@@ -292,7 +291,7 @@ def approve2(request_id: int):
 
 @bp.route("/change-management/reject1/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("approval1", "admin", message="Access denied: approval1 or admin required.")
+@role_required("change_approver_1", "admin", message="Access denied: change approver (stage 1) or admin required.")
 def reject1(request_id: int):
     reason = (request.form.get("rejection_reason") or "").strip()
     if not reason:
@@ -308,7 +307,7 @@ def reject1(request_id: int):
 
 @bp.route("/change-management/reject2/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("approval2", "admin", message="Access denied: approval2 or admin required.")
+@role_required("change_approver_2", "admin", message="Access denied: change approver (stage 2) or admin required.")
 def reject2(request_id: int):
     reason = (request.form.get("rejection_reason") or "").strip()
     if not reason:

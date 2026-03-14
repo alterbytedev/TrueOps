@@ -176,7 +176,7 @@
                             {% endif %}                   
                     </section>
 
-                    {% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
+                    {% if can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
                     <section class="change-mgmt-view-section change-mgmt-view-actions">
                         <div class="change-mgmt-action-buttons">
                             <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-action-form">
@@ -191,7 +191,7 @@
                     </section>
                     {% endif %}
 
-                    {% if can_edit and cr.status == 'approved_approval1' and current_user.role in ['approval2', 'admin'] %}
+                    {% if can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2 %}
                     <section class="change-mgmt-view-section change-mgmt-view-actions">
                         <div class="change-mgmt-action-buttons">
                             <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-action-form">
@@ -265,7 +265,7 @@
     </div>
 </div>
 
-{% if can_edit and cr.status == 'draft' and current_user.role in ['approval1', 'admin'] %}
+{% if can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
 <!-- Reject (Step 1) Modal -->
 {% call modal('reject1Modal', 'modal-compact') %}
     <div class="text-center">
@@ -289,7 +289,7 @@
 {% endcall %}
 {% endif %}
 
-{% if can_edit and cr.status == 'approved_approval1' and current_user.role in ['approval2', 'admin'] %}
+{% if can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2 %}
 <!-- Reject (Step 2) Modal -->
 {% call modal('reject2Modal', 'modal-compact') %}
     <div class="text-center">

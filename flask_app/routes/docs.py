@@ -18,6 +18,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app_db import (
+    can_manage_docs,
     create_or_update_document,
     db,
     get_all_tags,
@@ -61,13 +62,6 @@ def _decorate_docs(rows):
         item["preview_text"] = _preview_text(item.get("summary"), item.get("content_html"))
         docs.append(item)
     return docs
-
-
-EDITOR_ROLES = ("editor", "approval1", "approval2", "admin")
-
-
-def _can_manage_docs(user) -> bool:
-    return getattr(user, "role", None) in EDITOR_ROLES
 
 
 def _parse_positive_int(raw_value, default_value):
@@ -135,7 +129,7 @@ def docs_index():
         query=search,
         active_tags=tags,
         available_tags=get_all_tags(),
-        can_manage_docs=_can_manage_docs(current_user),
+        can_manage_docs=can_manage_docs(getattr(current_user, "role", "viewer")),
         per_page_options=DOCS_PER_PAGE_OPTIONS,
         pagination=_pagination_context(page_data),
         pagination_endpoint="docs.docs_index",
@@ -172,7 +166,7 @@ def docs_view(slug: str):
         doc=doc,
         tags=tags,
         creator_name=creator.username if creator else "Unknown",
-        can_manage_docs=_can_manage_docs(current_user),
+        can_manage_docs=can_manage_docs(getattr(current_user, "role", "viewer")),
     )
 
 
@@ -180,8 +174,8 @@ def docs_view(slug: str):
 @login_required
 @role_required(
     "editor",
-    "approval1",
-    "approval2",
+    "change_approver_1",
+    "change_approver_2",
     "admin",
     message="Access denied: You only have view permission for docs.",
 )
@@ -235,7 +229,7 @@ def docs_editor(doc_id: int):
 @bp.route("/docs/upload-image", methods=["POST"])
 @login_required
 def docs_upload_image():
-    if not _can_manage_docs(current_user):
+    if not can_manage_docs(getattr(current_user, "role", "viewer")):
         return jsonify({"error": "Forbidden"}), 403
 
     if request.content_length is None:
@@ -328,8 +322,8 @@ def docs_admin_attachments_housekeeping():
 @login_required
 @role_required(
     "editor",
-    "approval1",
-    "approval2",
+    "change_approver_1",
+    "change_approver_2",
     "admin",
     message="Access denied: You only have view permission for docs.",
 )

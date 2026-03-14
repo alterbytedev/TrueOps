@@ -71,7 +71,7 @@ Result: authenticated nav should have only **Home** (and **Admin Panel** for adm
 - **Apps** section:
   - Remove the **Dashboard** card that links to `url_for('iframe_app_streamlit.iframe_app_streamlit')`.
   - Remove the **Docs** card that links to `url_for('docs.docs_index')`.
-  - Remove the **Example CRUD** and **Example API Form** cards (the ones inside `{% if current_user.role in ['editor', 'approval1', 'approval2', 'admin'] %}`).
+  - Remove the **Example CRUD** and **Example API Form** cards (the ones inside `{% if current_user_can_see_example_features %}`).
 
 You can leave the Apps grid structure and add your own cards later, or simplify the section.
 

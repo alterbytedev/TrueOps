@@ -1,19 +1,100 @@
+"""Canonical role definitions and permission helpers.
+
+All capability sets and role checks live here. Routes and templates should
+use the helper functions or these constants instead of defining their own
+role lists. See docs/ROLES_AND_PERMISSIONS.md for the permission matrix.
+"""
+
+from __future__ import annotations
+
 from sqlalchemy import text
 
 from app_db.engine import get_sql_engine
 
-ROLE_CHOICES = ("viewer", "user", "editor", "approval1", "approval2", "admin", "customer")
+# --- Canonical role list (DB values) ---
+# Enterprise naming: operator (staff), requestor (ticket requester), change_approver_1/2 (change workflow).
+ROLE_CHOICES = (
+    "viewer",
+    "operator",
+    "editor",
+    "change_approver_1",
+    "change_approver_2",
+    "admin",
+    "requestor",
+)
 ALLOWED_ROLES = set(ROLE_CHOICES)
 DEFAULT_ROLE = "viewer"
-EDITOR_MENU_ROLES = {"user", "editor", "approval1", "approval2", "admin"}
+
+# --- Capability sets (named by capability, not by role) ---
+# Roles that see Example Features nav and act as service-desk staff (assign/resolve/close).
+ROLES_SEE_EXAMPLE_FEATURES = frozenset(
+    {"operator", "editor", "change_approver_1", "change_approver_2", "admin"}
+)
+ROLES_SERVICE_DESK_STAFF = ROLES_SEE_EXAMPLE_FEATURES
+
+# Roles that can create/edit docs (excludes operator — operator is staff but not doc editor).
+ROLES_CAN_MANAGE_DOCS = frozenset(
+    {"editor", "change_approver_1", "change_approver_2", "admin"}
+)
+
+# Roles that can do full CRUD on change requests (any status) and approve.
+ROLES_CHANGE_FULL_CRUD = frozenset({"admin", "change_approver_1", "change_approver_2"})
+ROLES_CHANGE_APPROVER_1 = frozenset({"change_approver_1", "admin"})
+ROLES_CHANGE_APPROVER_2 = frozenset({"change_approver_2", "admin"})
+
+# Admin-only.
+ROLES_ADMIN = frozenset({"admin"})
+
+# Requestor — limited to own tickets; limited nav (ITOM-style).
+ROLES_REQUESTOR = frozenset({"requestor"})
 
 
-def normalize_role(value: str) -> str:
+def normalize_role(value: str | None) -> str:
+    """Return a valid role string; unknown values fall back to DEFAULT_ROLE."""
     candidate = (value or "").strip().lower()
     if candidate in ALLOWED_ROLES:
         return candidate
     return DEFAULT_ROLE
 
+
+def can_manage_docs(role: str) -> bool:
+    """True if this role can create and edit documentation."""
+    return normalize_role(role) in ROLES_CAN_MANAGE_DOCS
+
+
+def is_service_desk_staff(role: str) -> bool:
+    """True if this role can assign/resolve/close tickets and see staff features."""
+    return normalize_role(role) in ROLES_SERVICE_DESK_STAFF
+
+
+def can_see_example_features(role: str) -> bool:
+    """True if this role sees the Example Features nav."""
+    return normalize_role(role) in ROLES_SEE_EXAMPLE_FEATURES
+
+
+def can_change_full_crud(role: str) -> bool:
+    """True if this role can edit any change request and perform approvals."""
+    return normalize_role(role) in ROLES_CHANGE_FULL_CRUD
+
+
+def can_approve_change_stage1(role: str) -> bool:
+    """True if this role can approve at change approval stage 1."""
+    return normalize_role(role) in ROLES_CHANGE_APPROVER_1
+
+
+def can_approve_change_stage2(role: str) -> bool:
+    """True if this role can approve at change approval stage 2."""
+    return normalize_role(role) in ROLES_CHANGE_APPROVER_2
+
+
+def is_admin(role: str) -> bool:
+    """True if this role is administrator."""
+    return normalize_role(role) in ROLES_ADMIN
+
+
+def is_requestor(role: str) -> bool:
+    """True if this role is requestor (limited to own tickets; limited nav)."""
+    return normalize_role(role) in ROLES_REQUESTOR
 
 
 def ensure_user_role_column():
@@ -38,3 +119,28 @@ def ensure_user_role_column():
                 "default_role": DEFAULT_ROLE,
             },
         )
+
+
+# Legacy role names (Phase B rename). Migrate existing DB values to new names once.
+_LEGACY_ROLE_MIGRATIONS = (
+    ("user", "operator"),
+    ("customer", "requestor"),
+    ("approval1", "change_approver_1"),
+    ("approval2", "change_approver_2"),
+)
+
+
+def migrate_legacy_role_values() -> None:
+    """One-time migration: update legacy role strings to enterprise names. Idempotent."""
+    with get_sql_engine().begin() as conn:
+        for old_role, new_role in _LEGACY_ROLE_MIGRATIONS:
+            conn.execute(
+                text(
+                    '''
+                    UPDATE "user"
+                    SET role = :new_role
+                    WHERE role = :old_role
+                    '''
+                ),
+                {"old_role": old_role, "new_role": new_role},
+            )

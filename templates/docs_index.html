@@ -9,7 +9,7 @@
         <div class="docs-index-header-row">
             <h1 class="docs-index-title">Documentation</h1>
             <div class="docs-index-actions">
-                {% if current_user.role == "admin" %}
+                {% if current_user_is_admin %}
                 <div class="docs-index-admin">
                     <form method="POST" action="{{ url_for('docs.docs_admin_attachments_housekeeping') }}"
                         class="docs-housekeeping-form">

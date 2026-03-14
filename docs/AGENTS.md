@@ -164,9 +164,9 @@ Read these in order when starting a task:
   - `/change-management/delete/<id>` (POST)
   - `/change-management/approve1/<id>` (POST)
   - `/change-management/approve2/<id>` (POST)
-  - `/change-management/reject1/<id>` (POST; approval1/admin when status is draft; requires rejection_reason)
-  - `/change-management/reject2/<id>` (POST; approval2/admin when status is approved_approval1; requires rejection_reason; reverts to draft)
-  - `/change-management/mark-complete/<id>` (POST; creator, admin, approval1, approval2 when status is ready)
+  - `/change-management/reject1/<id>` (POST; change_approver_1/admin when status is draft; requires rejection_reason)
+  - `/change-management/reject2/<id>` (POST; change_approver_2/admin when status is approved_approval1; requires rejection_reason; reverts to draft)
+  - `/change-management/mark-complete/<id>` (POST; creator, admin, change_approver_1, change_approver_2 when status is ready)
   - `/change-management/set-status/<id>` (POST; admin only)
   - `/change-management/attachments/<filename>` (serve PDF)
   - `/change-management/admin/attachments-housekeeping` (GET/POST; admin only)
@@ -511,7 +511,7 @@ For new code, import from `app_db`.
 - Missing CSRF token in templates will break form submissions.
 - `db.create_all()` runs in app factory; avoid relying on it for non-ORM raw SQL tables.
 - Docs uploads now write to `uploads/attachments/docs`; `/docs/attachments/<filename>` also falls back to legacy `uploads/attachments/changemanagement`.
-- User roles are `viewer`, `editor`, `approval1`, `approval2`, `admin`; role is the single source for authorization checks.
+- User roles are `viewer`, `operator`, `editor`, `change_approver_1`, `change_approver_2`, `admin`, `requestor`; see [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md) for the permission matrix and naming convention.
 - Sign up can be disabled by admin via **Admin Panel → Site settings** (“Allow new sign ups” toggle); when disabled, `/signup` redirects to login and the Sign Up nav link is hidden.
 
 ---

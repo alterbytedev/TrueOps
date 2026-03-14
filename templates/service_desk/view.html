@@ -117,7 +117,7 @@
                                 </span>
                                 <p>{{ user_map.get(ticket.requester_id, "Unknown") }}</p>
                             </div>
-                            {% if not is_customer_portal %}
+                            {% if not is_requestor_portal %}
                             <div>
                                 <span class="service-desk-meta-label">
                                     <i data-lucide="user-check" aria-hidden="true"></i>
@@ -205,7 +205,7 @@
                                     <label class="form-label" for="comment_body">Comment</label>
                                     <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
                                 </div>
-                                {% if is_staff and not is_customer_portal %}
+                                {% if is_staff and not is_requestor_portal %}
                                 <div class="form-group service-desk-checkbox">
                                     <label>
                                         <input type="checkbox" name="is_internal" value="1">
@@ -223,7 +223,7 @@
                 </div>
             </div>
             <aside class="service-desk-view-sidebar">
-                {% if not is_customer_portal %}
+                {% if not is_requestor_portal %}
                 {% if ticket.status != 'closed' %}
                 {% if can_assign %}
                 <div class="service-desk-sidebar-card">

@@ -82,7 +82,7 @@
                             <th>Status</th>
                             <th>SLA</th>
                             <th>Requester</th>
-                            {% if not is_customer_portal %}
+                            {% if not is_requestor_portal %}
                             <th>Assignee</th>
                             {% endif %}
                             <th>Updated</th>
@@ -111,14 +111,14 @@
                                 {% endif %}
                             </td>
                             <td>{{ users.get(ticket.requester_id, 'Unknown') }}</td>
-                            {% if not is_customer_portal %}
+                            {% if not is_requestor_portal %}
                             <td>{{ users.get(ticket.assignee_id, 'Unassigned') if ticket.assignee_id else 'Unassigned' }}</td>
                             {% endif %}
                             <td>{{ ticket.updated_at.strftime('%b %d, %Y') if ticket.updated_at else '—' }}</td>
                         </tr>
                         {% else %}
                         <tr class="service-desk-empty-row">
-                            <td colspan="{{ 9 if not is_customer_portal else 8 }}">No tickets match your filters.</td>
+                            <td colspan="{{ 9 if not is_requestor_portal else 8 }}">No tickets match your filters.</td>
                         </tr>
                         {% endfor %}
                     </tbody>

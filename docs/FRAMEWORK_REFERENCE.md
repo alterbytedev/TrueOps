@@ -573,22 +573,27 @@ def my_feature_page():
 
 ### Available roles
 
-Defined in `app_db/user_roles.py`:
+Defined in `app_db/user_roles.py`. Full permission matrix and naming convention: **[docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md)**.
 
 > **FRAMEWORK CODE** — `app_db/user_roles.py` — modify only when adding a new role (see [Section 18](#18-adding-a-new-role)).
 
 ```python
-ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin")
+ROLE_CHOICES = (
+    "viewer", "operator", "editor",
+    "change_approver_1", "change_approver_2",
+    "admin", "requestor",
+)
 ```
 
-
-| Role        | Typical permissions                          |
-| ----------- | -------------------------------------------- |
-| `viewer`    | Read-only access; default for new sign-ups   |
-| `editor`    | Can create/edit docs and access editor menus |
-| `approval1` | Same as editor (used for approval workflows) |
-| `approval2` | Same as editor (used for approval workflows) |
-| `admin`     | Full access; user management, housekeeping   |
+| Role                | Typical permissions                                              |
+| ------------------- | ---------------------------------------------------------------- |
+| `viewer`            | Read-only access; default for new sign-ups                       |
+| `operator`          | Staff: Service Desk (assign/resolve/close), Example Features; no docs edit |
+| `editor`            | Same as operator + create/edit docs                               |
+| `change_approver_1` | Change approval stage 1 (draft → approved_approval1)             |
+| `change_approver_2` | Change approval stage 2 (approved_approval1 → ready)             |
+| `admin`             | Full access; user management, housekeeping                        |
+| `requestor`         | Ticket requestor; own tickets only; limited nav                   |
 
 
 ### How roles are stored
@@ -657,8 +662,8 @@ def admin():
 @login_required
 @role_required(
     "editor",
-    "approval1",
-    "approval2",
+    "change_approver_1",
+    "change_approver_2",
     "admin",
     message="Access denied: You only have view permission for docs.",
 )
@@ -702,10 +707,10 @@ def my_view():
 
 ```python
 # Before
-ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin")
+ROLE_CHOICES = ("viewer", "operator", "editor", "change_approver_1", "change_approver_2", "admin", "requestor")
 
 # After — example: adding "manager"
-ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "manager", "admin")
+ROLE_CHOICES = ("viewer", "operator", "editor", "change_approver_1", "change_approver_2", "manager", "admin", "requestor")
 ```
 
 `ALLOWED_ROLES` is derived from `ROLE_CHOICES` automatically (framework handles this).
@@ -722,15 +727,17 @@ def manager_dashboard():
     return render_template("manager_dashboard.html")
 ```
 
-### Step 3 — Update nav visibility in templates/base.html
+### Step 3 — Update nav visibility (use permission flags)
 
-> **YOUR CODE** — add this inside the authenticated block in `templates/base.html`.
+Templates receive permission booleans from the context processor (e.g. `current_user_is_admin`, `current_user_can_see_example_features`). For a new role that should see a nav link, add the role to the appropriate capability set in `app_db/user_roles.py` (e.g. `ROLES_SEE_EXAMPLE_FEATURES`). If the new capability is specific (e.g. "manager dashboard"), add a new capability set and helper, then inject a flag in `flask_app/__init__.py` context processor and use it in `templates/base.html`:
 
 ```html
-{% if current_user.role in ['manager', 'admin'] %}
+{% if current_user_can_see_manager_dashboard %}
 <a href="{{ url_for('my_feature.manager_dashboard') }}">Manager Dashboard</a>
 {% endif %}
 ```
+
+Do not hardcode role lists in templates; use the injected flags or helpers. See [ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md).
 
 ### Step 4 — Assign the role to users
 
@@ -1153,7 +1160,7 @@ The nav bar in `templates/base.html` uses Jinja conditionals to show links based
 > **FRAMEWORK CODE** — `templates/base.html` — already configured. Shown as reference.
 
 ```html
-{% if current_user.role in ['editor', 'approval1', 'approval2', 'admin'] %}
+{% if current_user_can_see_example_features %}
 <div class="nav-dropdown">
     <button class="nav-dropdown-toggle" type="button">
         Example Features <span class="nav-dropdown-caret">▾</span>
@@ -1748,7 +1755,7 @@ def admin_page(): ...
 # Editors, approvers, and admins
 @bp.route("/editor-page")
 @login_required
-@role_required("editor", "approval1", "approval2", "admin")
+@role_required("editor", "change_approver_1", "change_approver_2", "admin")
 def editor_page(): ...
 
 # Custom flash message on denial

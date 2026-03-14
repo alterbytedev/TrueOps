@@ -18,10 +18,23 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, flash, redirect, request, url_for
+from flask_login import current_user
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFError, generate_csrf
 
-from app_db import build_database_uri, db, ensure_user_role_column
+from app_db import (
+    build_database_uri,
+    can_approve_change_stage1,
+    can_approve_change_stage2,
+    can_manage_docs,
+    can_see_example_features,
+    db,
+    ensure_user_role_column,
+    is_admin,
+    is_requestor,
+    is_service_desk_staff,
+    migrate_legacy_role_values,
+)
 from app_db.app_settings import ensure_app_settings_table
 from app_db.change_management import (
     ensure_change_request_completion_notes_column,
@@ -101,6 +114,20 @@ def create_app() -> Flask:
 
         return {"allow_signup": get_allow_signup()}
 
+    @app.context_processor
+    def inject_permission_flags():
+        """Inject permission booleans for templates. Avoids hardcoded role lists in Jinja."""
+        role = getattr(current_user, "role", "viewer") if current_user.is_authenticated else "viewer"
+        return {
+            "current_user_can_manage_docs": can_manage_docs(role),
+            "current_user_is_staff": is_service_desk_staff(role),
+            "current_user_can_see_example_features": can_see_example_features(role),
+            "current_user_is_admin": is_admin(role),
+            "current_user_is_requestor": is_requestor(role),
+            "current_user_can_approve_change_stage1": can_approve_change_stage1(role),
+            "current_user_can_approve_change_stage2": can_approve_change_stage2(role),
+        }
+
     # ── Security headers ─────────────────────────────────────────────────────
     @app.after_request
     def set_security_headers(response):
@@ -176,6 +203,7 @@ def create_app() -> Flask:
     with app.app_context():
         db.create_all()
         ensure_user_role_column()
+        migrate_legacy_role_values()
         ensure_app_settings_table()
         ensure_change_request_rejection_columns()
         ensure_change_request_completion_notes_column()

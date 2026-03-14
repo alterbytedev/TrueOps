@@ -43,7 +43,11 @@ def app():
     app.config["WTF_CSRF_ENABLED"] = False  # Disable CSRF for easier form testing
 
     # Mock user loader for integration tests (avoids needing real users in DB)
-    _mock_users = {1: _MockUser(1, "admin"), 2: _MockUser(2, "viewer")}
+    _mock_users = {
+        1: _MockUser(1, "admin"),
+        2: _MockUser(2, "viewer"),
+        3: _MockUser(3, "operator"),
+    }
 
     def mock_user_loader(user_id):
         try:
@@ -81,4 +85,12 @@ def logged_in_viewer_client(app, client):
     """Create client with viewer user logged in (via session, no DB)."""
     with client.session_transaction() as sess:
         sess["_user_id"] = "2"
+    return client
+
+
+@pytest.fixture
+def logged_in_operator_client(app, client):
+    """Create client with operator role logged in (via session, no DB)."""
+    with client.session_transaction() as sess:
+        sess["_user_id"] = "3"
     return client

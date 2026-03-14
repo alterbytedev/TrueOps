@@ -25,7 +25,7 @@ from flask import (
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User
+from app_db import User, is_admin, is_requestor, is_service_desk_staff
 from app_db.service_desk import (
     ALLOWED_ATTACHMENT_EXTENSIONS,
     ATTACHMENT_MIME_TYPES,
@@ -56,36 +56,35 @@ from app_db.service_desk import (
 
 bp = Blueprint("service_desk", __name__)
 
-STAFF_ROLES = ("user", "editor", "approval1", "approval2", "admin")
-ROLES_CAN_ASSIGN = STAFF_ROLES
-ROLES_CAN_RESOLVE = STAFF_ROLES
-ROLES_CAN_CLOSE = STAFF_ROLES
+
+def _role(user):
+    return getattr(user, "role", "viewer") if user else "viewer"
 
 
 def _is_staff(user):
-    return user and getattr(user, "role", "viewer") in STAFF_ROLES
+    return user and is_service_desk_staff(_role(user))
 
 
 def _can_assign(user):
-    return user and getattr(user, "role", "") in ROLES_CAN_ASSIGN
+    return user and is_service_desk_staff(_role(user))
 
 
 def _can_resolve(user):
-    return user and getattr(user, "role", "") in ROLES_CAN_RESOLVE
+    return user and is_service_desk_staff(_role(user))
 
 
 def _can_close(user):
-    return user and getattr(user, "role", "") in ROLES_CAN_CLOSE
+    return user and is_service_desk_staff(_role(user))
 
 
-def _is_customer(user):
-    return user and getattr(user, "role", "") == "customer"
+def _is_requestor(user):
+    return user and is_requestor(_role(user))
 
 
 def _can_edit(ticket, user):
     if not user or not user.is_authenticated:
         return False
-    if _is_customer(user):
+    if _is_requestor(user):
         return False
     if _is_staff(user):
         return True
@@ -103,9 +102,9 @@ def _can_edit(ticket, user):
 def _can_delete(ticket, user):
     if not user or not user.is_authenticated:
         return False
-    if _is_customer(user):
+    if _is_requestor(user):
         return False
-    if user.role == "admin":
+    if is_admin(_role(user)):
         return True
     if ticket.requester_id == user.id and ticket.status in {"open", "pending"}:
         return True
@@ -216,7 +215,7 @@ def index():
     page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=24)
 
-    requester_filter = current_user.id if _is_customer(current_user) else None
+    requester_filter = current_user.id if _is_requestor(current_user) else None
     result = list_tickets(
         search=search,
         ticket_type=ticket_type,
@@ -258,7 +257,7 @@ def index():
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
         per_page_options=(12, 24, 48, 96),
-        is_customer_portal=_is_customer(current_user),
+        is_requestor_portal=_is_requestor(current_user),
         sla_states=sla_states,
     )
 
@@ -314,10 +313,10 @@ def view(ticket_id: int):
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
         abort(404)
-    if _is_customer(current_user) and ticket.requester_id != current_user.id:
+    if _is_requestor(current_user) and ticket.requester_id != current_user.id:
         abort(404)
     comments = list_comments(ticket_id)
-    if _is_customer(current_user):
+    if _is_requestor(current_user):
         comments = [c for c in comments if not c.is_internal]
     attachments_data = []
     seen_stored = set()
@@ -369,7 +368,7 @@ def view(ticket_id: int):
         can_edit=_can_edit(ticket, current_user),
         can_delete=_can_delete(ticket, current_user),
         is_staff=_is_staff(current_user),
-        is_customer_portal=_is_customer(current_user),
+        is_requestor_portal=_is_requestor(current_user),
         can_assign=_can_assign(current_user),
         can_resolve=_can_resolve(current_user),
         can_close=_can_close(current_user),
