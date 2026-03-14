@@ -41,6 +41,7 @@ from app_db.service_desk import (
     compute_sla_state,
     create_ticket,
     delete_ticket,
+    get_all_categories,
     get_pending_logs,
     get_service_desk_attachments_dir,
     get_ticket_by_id,
@@ -413,6 +414,7 @@ def edit(ticket_id: int):
         ticket=ticket,
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
+        available_categories=get_all_categories(),
     )
 
 

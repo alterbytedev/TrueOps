@@ -274,6 +274,22 @@ def list_tickets(
     }
 
 
+def get_all_categories():
+    """Return sorted list of distinct categories used across all tickets."""
+    query = text(
+        """
+        SELECT DISTINCT LOWER(TRIM(cat)) AS cat
+        FROM service_desk_tickets,
+             LATERAL unnest(string_to_array(coalesce(category, ''), ',')) AS cat
+        WHERE TRIM(cat) != ''
+        ORDER BY cat
+        """
+    )
+    with get_sql_engine().connect() as conn:
+        rows = conn.execute(query).fetchall()
+    return [r[0] for r in rows]
+
+
 def get_ticket_by_id(ticket_id: int) -> ServiceDeskTicket | None:
     return ServiceDeskTicket.query.get(ticket_id)
 

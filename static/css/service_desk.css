@@ -1229,3 +1229,117 @@ body.service-desk-view-page .container > * {
     color: var(--muted-foreground);
     line-height: 1.5;
 }
+
+/* Category Tag Input */
+.docs-tag-input {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius);
+    background: var(--background);
+    transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.docs-tag-input:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.08);
+}
+
+.docs-tag-input-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.docs-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.docs-tag-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    margin: 0 -0.125rem 0 0.125rem;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+    color: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.docs-tag-chip-remove:hover {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+.docs-tag-input-field {
+    flex: 1;
+    min-width: 140px;
+    border: none;
+    background: transparent;
+    font-size: 0.875rem;
+    color: var(--foreground);
+    outline: none;
+}
+
+.docs-tag-input-field::placeholder {
+    color: var(--muted-foreground);
+}
+
+.docs-tag-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 0.25rem 0 0;
+    padding: 0.375rem;
+    list-style: none;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 10;
+    display: none;
+}
+
+.docs-tag-input.is-suggesting .docs-tag-suggestions {
+    display: block;
+}
+
+.docs-tag-suggestions li {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.docs-tag-suggestions li:hover {
+    background: var(--muted);
+}
+
+.docs-tag-input-hint {
+    margin: 0.375rem 0 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
