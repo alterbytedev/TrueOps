@@ -30,8 +30,8 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="change-mgmt-form-grid">
                     <div class="change-mgmt-form-main">
-                        <section class="change-mgmt-form-section">
-                            <h2 class="change-mgmt-form-section-title">
+                        <section class="change-mgmt-form-section" role="group" aria-labelledby="section-overview">
+                            <h2 class="change-mgmt-form-section-title" id="section-overview">
                                 <i data-lucide="file-text" aria-hidden="true"></i>
                                 Overview
                             </h2>
@@ -46,8 +46,8 @@
                             </div>
                         </section>
 
-                        <section class="change-mgmt-form-section">
-                            <h2 class="change-mgmt-form-section-title">
+                        <section class="change-mgmt-form-section" role="group" aria-labelledby="section-change-details">
+                            <h2 class="change-mgmt-form-section-title" id="section-change-details">
                                 <i data-lucide="git-compare" aria-hidden="true"></i>
                                 Change Details
                             </h2>
@@ -70,8 +70,8 @@
                     </div>
 
                     <aside class="change-mgmt-form-sidebar">
-                        <div class="change-mgmt-sidebar-card">
-                            <h3 class="change-mgmt-sidebar-title">
+                        <div class="change-mgmt-sidebar-card" role="region" aria-labelledby="sidebar-details">
+                            <h3 class="change-mgmt-sidebar-title" id="sidebar-details">
                                 <i data-lucide="settings" aria-hidden="true"></i>
                                 Details
                             </h3>

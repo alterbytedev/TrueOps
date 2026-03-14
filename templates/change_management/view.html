@@ -148,36 +148,70 @@
 
                 <div class="change-mgmt-view-body">
                     <section class="change-mgmt-view-section">
-                        <h2>Background</h2>
-                        <div class="change-mgmt-markdown">{{ cr.background | markdown | safe }}</div>
+                        <h2 class="change-mgmt-view-section-header">
+                            <i data-lucide="file-text" aria-hidden="true"></i>
+                            Background
+                        </h2>
+                        <div class="change-mgmt-view-section-content">
+                            <div class="change-mgmt-markdown">{{ cr.background | markdown | safe }}</div>
+                        </div>
                     </section>
 
                     <section class="change-mgmt-view-section">
-                        <h2>Current state of system</h2>
-                        <div class="change-mgmt-markdown">{{ cr.current_state | markdown | safe }}</div>
+                        <h2 class="change-mgmt-view-section-header">
+                            <i data-lucide="layers" aria-hidden="true"></i>
+                            Current state of system
+                        </h2>
+                        <div class="change-mgmt-view-section-content">
+                            <div class="change-mgmt-markdown">{{ cr.current_state | markdown | safe }}</div>
+                        </div>
                     </section>
 
                     <section class="change-mgmt-view-section">
-                        <h2>Planned config or changes</h2>
-                        <div class="change-mgmt-markdown">{{ cr.planned_changes | markdown | safe }}</div>
+                        <h2 class="change-mgmt-view-section-header">
+                            <i data-lucide="git-compare" aria-hidden="true"></i>
+                            Planned config or changes
+                        </h2>
+                        <div class="change-mgmt-view-section-content">
+                            <div class="change-mgmt-markdown">{{ cr.planned_changes | markdown | safe }}</div>
+                        </div>
                     </section>
 
                     <section class="change-mgmt-view-section">
-                        <h2>Rollback plan</h2>
-                        <div class="change-mgmt-markdown">{{ cr.rollback_plan | markdown | safe }}</div>
+                        <h2 class="change-mgmt-view-section-header">
+                            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                            Rollback plan
+                        </h2>
+                        <div class="change-mgmt-view-section-content">
+                            <div class="change-mgmt-markdown">{{ cr.rollback_plan | markdown | safe }}</div>
+                        </div>
                     </section>
 
-                    <section class="change-mgmt-view-section">
-                        <h2>Date and time of execution</h2>
-                            {% if cr.execute_at %}
-                            <p class="change-mgmt-view-text">{{ cr.execute_at.strftime('%b %d, %Y %H:%M') }}</p>
-                            {% else %}
-                            —
-                            {% endif %}                   
+                    <section class="change-mgmt-view-section change-mgmt-view-section--meta">
+                        <h2 class="change-mgmt-view-section-header">
+                            <i data-lucide="calendar-clock" aria-hidden="true"></i>
+                            Execution Schedule
+                        </h2>
+                        <div class="change-mgmt-view-section-content">
+                            <div class="change-mgmt-view-execution-badge">
+                                {% if cr.execute_at %}
+                                <span class="change-mgmt-execute-date">
+                                    <i data-lucide="calendar" aria-hidden="true"></i>
+                                    {{ cr.execute_at.strftime('%b %d, %Y') }}
+                                </span>
+                                <span class="change-mgmt-execute-time">
+                                    <i data-lucide="clock" aria-hidden="true"></i>
+                                    {{ cr.execute_at.strftime('%H:%M') }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">Not scheduled</span>
+                                {% endif %}
+                            </div>
+                        </div>
                     </section>
 
                     {% if can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
-                    <section class="change-mgmt-view-section change-mgmt-view-actions">
+                    <section class="change-mgmt-view-actions">
                         <div class="change-mgmt-action-buttons">
                             <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-action-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -192,7 +226,7 @@
                     {% endif %}
 
                     {% if can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2 %}
-                    <section class="change-mgmt-view-section change-mgmt-view-actions">
+                    <section class="change-mgmt-view-actions">
                         <div class="change-mgmt-action-buttons">
                             <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-action-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -207,8 +241,11 @@
                     {% endif %}
 
                     {% if is_admin %}
-                    <section class="change-mgmt-view-section change-mgmt-admin-status">
-                        <h2>Admin: Change Status</h2>
+                    <section class="change-mgmt-admin-status">
+                        <h2 class="change-mgmt-admin-status-title">
+                            <i data-lucide="shield-check" aria-hidden="true"></i>
+                            Admin: Change Status
+                        </h2>
                         <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-status-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <select class="form-control form-select" name="status" required>
@@ -245,10 +282,15 @@
                             ></iframe>
                         </div>
                         {% else %}
-                        <div class="change-mgmt-no-attachment">
-                            <i data-lucide="file" aria-hidden="true"></i>
-                            <p>{{ cr.attachment_filename.rsplit('.', 1)[-1].upper() }} document attached.</p>
-                            <a href="{{ attachment_url }}" class="btn btn-secondary btn-small" style="margin-top: 0.75rem;">
+                        <div class="change-mgmt-attachment-info">
+                            <div class="change-mgmt-attachment-icon-wrapper">
+                                <i data-lucide="file-check" aria-hidden="true"></i>
+                            </div>
+                            <div class="change-mgmt-attachment-details">
+                                <span class="change-mgmt-attachment-name">{{ cr.attachment_filename }}</span>
+                                <span class="change-mgmt-attachment-type">{{ cr.attachment_filename.rsplit('.', 1)[-1].upper() }} Document</span>
+                            </div>
+                            <a href="{{ attachment_url }}" class="btn btn-primary btn-small">
                                 <i data-lucide="download" aria-hidden="true"></i>
                                 Download File
                             </a>

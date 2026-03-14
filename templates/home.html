@@ -465,36 +465,26 @@
         <div class="home-upcoming-panel home-panel">
             <header class="home-upcoming-header">
                 <h2 class="home-upcoming-title">Upcoming</h2>
-                <a href="/#" class="home-upcoming-viewall">
+                <a href="{{ url_for('change_management.index') }}" class="home-upcoming-viewall">
                     View calendar
                     <i data-lucide="calendar" class="home-upcoming-viewall-icon" aria-hidden="true"></i>
                 </a>
             </header>
             <div class="home-upcoming-list">
-                <a href="/#" class="home-upcoming-item">
-                    <span class="home-upcoming-item-date">Mar 12</span>
+                {% for event in upcoming_events %}
+                <a href="{% if event.source_type == 'change' %}{{ url_for('change_management.view', request_id=event.id) }}{% else %}{{ url_for('service_desk.view', ticket_id=event.id) }}{% endif %}" class="home-upcoming-item">
+                    <span class="home-upcoming-item-date">{{ event.date_str }}</span>
                     <span class="home-upcoming-item-content">
-                        <span class="home-upcoming-item-title">CAB meeting</span>
-                        <span class="home-upcoming-item-meta">14:00 · Change approvals</span>
+                        <span class="home-upcoming-item-title">{{ event.title }}</span>
+                        <span class="home-upcoming-item-meta">{{ event.meta }}</span>
                     </span>
                     <span class="home-upcoming-item-arrow"><i data-lucide="chevron-right" aria-hidden="true"></i></span>
                 </a>
-                <a href="/#" class="home-upcoming-item">
-                    <span class="home-upcoming-item-date">Mar 10</span>
-                    <span class="home-upcoming-item-content">
-                        <span class="home-upcoming-item-title">Planned maintenance</span>
-                        <span class="home-upcoming-item-meta">02:00–04:00 UTC · Core services</span>
-                    </span>
-                    <span class="home-upcoming-item-arrow"><i data-lucide="chevron-right" aria-hidden="true"></i></span>
-                </a>
-                <a href="/#" class="home-upcoming-item">
-                    <span class="home-upcoming-item-date">Mar 15</span>
-                    <span class="home-upcoming-item-content">
-                        <span class="home-upcoming-item-title">SLA review (March)</span>
-                        <span class="home-upcoming-item-meta">Delivery &amp; ops</span>
-                    </span>
-                    <span class="home-upcoming-item-arrow"><i data-lucide="chevron-right" aria-hidden="true"></i></span>
-                </a>
+                {% else %}
+                <div class="home-upcoming-item home-upcoming-item-empty">
+                    <span class="home-upcoming-item-meta">No upcoming events.</span>
+                </div>
+                {% endfor %}
             </div>
         </div>
     </section>
