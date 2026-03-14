@@ -128,6 +128,299 @@
     margin: 0;
 }
 
+/* Hero Tools — Todo & Notepad */
+.home-hero-tools {
+    min-height: 320px;
+}
+
+.home-hero-todo,
+.home-hero-notepad {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.home-hero-todo {
+    background: var(--background);
+    padding: 1.5rem 1.75rem;
+    border-right: 1px solid var(--border);
+}
+
+.home-hero-notepad {
+    background: var(--muted);
+}
+
+.home-hero-tool-header {
+    margin-bottom: 1rem;
+    flex-shrink: 0;
+}
+
+.home-hero-tool-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.home-hero-todo-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.home-hero-todo-add {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.home-hero-todo-add .form-control {
+    flex: 1;
+    height: 2.25rem;
+    font-size: 0.875rem;
+}
+
+.home-hero-todo-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-right: 0.5rem;
+}
+
+.home-hero-todo-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    background: var(--muted);
+    transition: background var(--transition);
+}
+
+.home-hero-todo-item:hover {
+    background: var(--border);
+}
+
+.home-hero-todo-item.completed .todo-text {
+    text-decoration: line-through;
+    color: var(--muted-foreground);
+    opacity: 0.7;
+}
+
+.home-hero-todo-toggle {
+    flex-shrink: 0;
+}
+
+.todo-checkbox {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--muted-foreground);
+    display: flex;
+    transition: color var(--transition);
+}
+
+.todo-checkbox:hover {
+    color: var(--primary);
+}
+
+.home-hero-todo-item.completed .todo-checkbox {
+    color: var(--primary);
+}
+
+.todo-text {
+    flex: 1;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--foreground);
+    word-break: break-word;
+}
+
+.btn-todo-delete {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--muted-foreground);
+    opacity: 0;
+    transition: opacity var(--transition), color var(--transition);
+}
+
+.home-hero-todo-item:hover .btn-todo-delete {
+    opacity: 1;
+}
+
+.btn-todo-delete:hover {
+    color: var(--destructive);
+}
+
+.home-hero-todo-empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: var(--muted-foreground);
+}
+
+.home-hero-todo-empty .lucide {
+    width: 2rem;
+    height: 2rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.5;
+}
+
+/* Notepad Styles */
+.home-hero-notepad {
+    display: flex;
+    flex-direction: column;
+}
+
+.home-hero-notepad .home-hero-tool-header {
+    background: var(--border);
+    padding: 0.5rem 0.5rem 0 0.5rem;
+    margin-bottom: 0;
+}
+
+.home-hero-notepad-tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.home-hero-notepad-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.notepad-tab {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    background: var(--muted);
+    border-radius: var(--radius) var(--radius) 0 0;
+    text-decoration: none;
+    white-space: nowrap;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all var(--transition);
+}
+
+.notepad-tab:hover {
+    background: var(--background);
+    color: var(--foreground);
+}
+
+.notepad-tab.active {
+    background: var(--background);
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.notepad-new-form {
+    padding-bottom: 2px;
+    margin-left: 0.25rem;
+}
+
+.btn-notepad-new {
+    background: none;
+    border: none;
+    padding: 0.25rem;
+    cursor: pointer;
+    color: var(--muted-foreground);
+    border-radius: var(--radius);
+    transition: all var(--transition);
+    display: flex;
+}
+
+.btn-notepad-new:hover {
+    background: var(--background);
+    color: var(--primary);
+}
+
+.home-hero-notepad-body {
+    flex: 1;
+    background: var(--background);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.home-hero-notepad-form {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+}
+
+.notepad-title-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+}
+
+.notepad-title-input {
+    flex: 1;
+    background: none;
+    border: none;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    padding: 0;
+    border-bottom: 1px solid transparent;
+    transition: border-color var(--transition);
+}
+
+.notepad-title-input:focus {
+    outline: none;
+    border-bottom-color: var(--primary);
+}
+
+.notepad-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.notepad-content-input {
+    flex: 1;
+    background: none;
+    border: none;
+    resize: none;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--foreground);
+    padding: 0;
+    min-height: 120px;
+}
+
+.notepad-content-input:focus {
+    outline: none;
+}
+
+.home-hero-notepad-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-style: italic;
+}
+
 .home-section-panel {
     display: flex;
     flex-direction: column;
@@ -1141,6 +1434,10 @@ body.page-home .container {
     .home-hero-inner {
         grid-template-columns: 1fr;
         min-height: auto;
+    }
+    .home-hero-todo {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
     }
     .home-hero-content {
         padding: 1.5rem 1.5rem;

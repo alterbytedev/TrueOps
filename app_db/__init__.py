@@ -18,7 +18,26 @@ from app_db.home import (
 )
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
-from app_db.models import ChangeRequest, DocumentationPage, User, validate_password
+from app_db.personal_notes import (
+    add_todo_item,
+    create_notepad,
+    delete_notepad,
+    delete_todo_item,
+    ensure_personal_notes_tables,
+    get_notepad,
+    get_todo_items,
+    list_notepads,
+    toggle_todo_item,
+    update_notepad,
+)
+from app_db.models import (
+    ChangeRequest,
+    DocumentationPage,
+    User,
+    UserNotepad,
+    UserTodoItem,
+    validate_password,
+)
 from app_db.user_roles import (
     ROLE_CHOICES,
     ROLES_ADMIN,
@@ -54,10 +73,22 @@ __all__ = [
     "ChangeRequest",
     "db",
     "User",
+    "UserNotepad",
+    "UserTodoItem",
     "DocumentationPage",
     "build_database_uri",
     "get_sql_engine",
     "ensure_example_crud_table",
+    "ensure_personal_notes_tables",
+    "add_todo_item",
+    "create_notepad",
+    "delete_notepad",
+    "delete_todo_item",
+    "get_notepad",
+    "get_todo_items",
+    "list_notepads",
+    "toggle_todo_item",
+    "update_notepad",
     "get_all_tags",
     "get_document_by_id",
     "get_document_by_slug",

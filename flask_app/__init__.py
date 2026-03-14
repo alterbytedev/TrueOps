@@ -47,6 +47,7 @@ from app_db.change_management import (
     ensure_change_request_pagination_index,
     ensure_change_request_rejection_columns,
 )
+from app_db.personal_notes import ensure_personal_notes_tables
 from app_db.service_desk import ensure_service_desk_tables
 from flask_app.extensions import csrf, limiter, login_manager
 from flask_app.logging_config import configure_logging
@@ -243,5 +244,6 @@ def create_app() -> Flask:
         ensure_change_request_pagination_index()
         ensure_change_request_activity_table()
         ensure_service_desk_tables()
+        ensure_personal_notes_tables()
 
     return app

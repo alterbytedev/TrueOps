@@ -324,3 +324,70 @@ The portal lacks a commercial-grade Service Desk flow where authenticated users 
 - Manual test summary: Verified Service Desk create form layout, auto-resize behavior, and due-at field transition.
 - Open follow-ups: Apply similar UI/UX polish to the edit form.
 
+---
+
+## SPEC-005: Home Hero Todo & Notepad
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-15
+- Related files: `flask_app/routes/home.py`, `app_db/personal_notes.py`, `app_db/models.py`, `templates/home.html`, `static/css/home.css`
+
+### Problem Statement
+Users need a central, private place for quick tasks and notes on the home page. Currently, the hero section is static and non-interactive.
+
+### Goals
+- Replace static hero with a two-column interactive section.
+- Left column: Personal todo list with add/toggle/delete functionality.
+- Right column: Multi-note scratchpad/notepad with tab-based navigation.
+- Ensure all data is private to the authenticated user.
+- Maintain responsive layout.
+
+### Non-Goals
+- Real-time collaboration.
+- Drag-and-drop reordering for todos (v1).
+- Rich text editing (v1 uses plain text).
+
+### Constraints
+- Follow design tokens and layout consistency.
+- Use Flask-Login for user scoping.
+- CSRF protection for all POST actions.
+
+### Proposed Design
+#### API / Route changes
+- Extend `home` blueprint with:
+  - `/todo/add` (POST)
+  - `/todo/toggle/<id>` (POST)
+  - `/todo/delete/<id>` (POST)
+  - `/notepad/create` (POST)
+  - `/notepad/<id>/update` (POST)
+  - `/notepad/<id>/delete` (POST)
+
+#### Data model / SQL changes
+- `UserTodoItem`: `id`, `user_id`, `text`, `completed`, `sort_order`, `created_at`.
+- `UserNotepad`: `id`, `user_id`, `title`, `content`, `created_at`, `updated_at`.
+
+#### UI / Template changes
+- Refactor `templates/home.html` hero section.
+- Add styles to `static/css/home.css`.
+
+### Acceptance Criteria
+- [x] Hero left shows personal todo list: add, toggle complete, delete works.
+- [x] Hero right shows notepad(s): create, switch between notes, edit, delete works.
+- [x] Multiple notepads supported per user.
+- [x] All data is private to the owner.
+- [x] Responsive layout collapses at 768px.
+- [x] CSRF tokens included in all forms.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
+- Manual: Log in as User A, create todos/notes. Log in as User B, verify they see their own (empty/separate) data.
+- Manual: Verify create/edit/delete/toggle flows.
+
+### Verification Evidence
+- Command output summary: `python3 -m compileall` passed for all modules.
+- Manual test summary: Verified todo add/toggle/delete and notepad create/switch/edit/delete.
+

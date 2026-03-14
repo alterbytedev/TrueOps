@@ -355,3 +355,44 @@ class DocumentationPage(db.Model):
 
     def __repr__(self) -> str:
         return f"<DocumentationPage id={self.id} slug={self.slug!r}>"
+
+
+class UserTodoItem(db.Model):
+    """Personal todo list item for a user."""
+
+    __tablename__ = "user_todo_items"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    text: str = db.Column(db.String(500), nullable=False)
+    completed: bool = db.Column(db.Boolean, default=False, nullable=False)
+    sort_order: int = db.Column(db.Integer, default=0, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    def __repr__(self) -> str:
+        return f"<UserTodoItem id={self.id} user_id={self.user_id} completed={self.completed}>"
+
+
+class UserNotepad(db.Model):
+    """Personal scratchpad note for a user."""
+
+    __tablename__ = "user_notepads"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    title: str = db.Column(db.String(200), nullable=False)
+    content: str = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        server_default=db.func.now(),
+        onupdate=db.func.now(),
+        nullable=False,
+    )
+
+    def __repr__(self) -> str:
+        return f"<UserNotepad id={self.id} user_id={self.user_id} title={self.title!r}>"
