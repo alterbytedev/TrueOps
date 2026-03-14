@@ -1,0 +1,14 @@
+.venv
+__pycache__
+.git
+*.pyc
+.env
+uploads/
+docs/
+tests/
+terminals/
+mcps/
+agent-transcripts/
+.cursor/
+*.log
+.DS_Store

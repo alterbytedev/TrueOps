@@ -9,8 +9,10 @@ This guide covers deploying the app on a **Linux server** behind Nginx, with sys
 1. [Conventions and placeholders](#1-conventions-and-placeholders)
 2. [Prerequisites](#2-prerequisites)
 3. [Server (Production) Deployment](#3-server-production-deployment)
-4. [Environment Variables Reference](#4-environment-variables-reference)
-5. [Troubleshooting](#5-troubleshooting)
+4. [Docker (Production) Deployment](#4-docker-production-deployment)
+5. [One-line / Wizard Install](#5-one-line--wizard-install)
+6. [Environment Variables Reference](#6-environment-variables-reference)
+7. [Troubleshooting](#7-troubleshooting)
 
 ---
 
@@ -338,6 +340,7 @@ sudo systemctl reload nginx
 
 ### 3.6 Production checklist
 
+(See [Server Deployment](#3-server-production-deployment) above for manual steps, or use the [Docker](#4-docker-production-deployment) or [Wizard](#5-one-line--wizard-install) options below.)
 
 | Step | Action                                                                                   |
 | ---- | ---------------------------------------------------------------------------------------- |
@@ -353,7 +356,113 @@ sudo systemctl reload nginx
 
 ---
 
-## 4. Environment Variables Reference
+## 4. Docker (Production) Deployment
+
+This is the recommended way to deploy if you want a reproducible environment and easy management of dependencies.
+
+### 4.1 Quick Start (Docker)
+
+1. **Clone the repository** to your server.
+2. **Copy the environment template**:
+   ```bash
+   cp .env.example .env
+   ```
+3. **Configure `.env`**: Generate a `SECRET_KEY` and set your `POSTGRES_PASSWORD`.
+   ```bash
+   # Generate a secret key
+   python3 -c "import secrets; print(secrets.token_hex(32))"
+   ```
+4. **Run the stack**:
+   ```bash
+   docker compose up -d
+   ```
+5. **Create the first admin user**:
+   ```bash
+   docker compose exec app python3 scripts/manage_admin.py create admin admin@example.com YourSecurePassword123
+   ```
+
+### 4.2 Production Nginx Integration
+
+For production, you **must** use Nginx as a reverse proxy to handle HTTPS and to protect the Streamlit dashboard via Flask authentication.
+
+#### Option A: Host Nginx (Recommended)
+
+Use this if you already have Nginx installed on your server or want to manage it outside of Docker.
+
+1. **Run Docker Compose** as described in 4.1. Only port 5001 (Flask) is published to the host by default.
+2. **Install Nginx** on the host:
+   - **Ubuntu/Debian**: `sudo apt install nginx`
+   - **RHEL/Rocky**: `sudo dnf install nginx`
+3. **Create Nginx config**: Create `/etc/nginx/sites-available/streamgatekeeper` (Ubuntu) or `/etc/nginx/conf.d/streamgatekeeper.conf` (RHEL).
+   ```nginx
+   server {
+       listen 80;
+       server_name your-domain.com;
+
+       location / {
+           proxy_pass http://127.0.0.1:5001;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+
+       location = /auth-check {
+           internal;
+           proxy_pass http://127.0.0.1:5001/auth-check;
+           proxy_pass_request_body off;
+           proxy_set_header Content-Length "";
+       }
+
+       location /streamlit/ {
+           auth_request /auth-check;
+           proxy_pass http://127.0.0.1:8501/streamlit/;
+           proxy_http_version 1.1;
+           proxy_set_header Upgrade $http_upgrade;
+           proxy_set_header Connection "upgrade";
+           proxy_set_header Host $host;
+       }
+   }
+   ```
+4. **Enable and Reload**: `sudo nginx -t && sudo systemctl reload nginx`.
+5. **HTTPS**: Use `sudo certbot --nginx -d your-domain.com` to add TLS.
+
+#### Option B: Nginx as a Compose Service
+
+Use this if you want everything managed by Docker.
+
+1. **Use the Nginx override file**:
+   Instead of just `docker-compose.yml`, use both the base file and the Nginx override:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d
+   ```
+2. **Configure `nginx/streamgatekeeper.conf`**: The template in the `nginx/` directory is already pre-configured to work with the Docker service name `app`.
+3. **Summary**: Port 80 (and 443) will be exposed by the Nginx container, which will then route traffic to the app container.
+
+---
+
+## 5. One-line / Wizard Install
+
+For bare-metal installs on **Ubuntu** or **RHEL-based** systems (Rocky, Alma, Fedora), we provide an interactive installation wizard that handles everything: packages, database, venv, environment, systemd, and Nginx.
+
+### How to use
+
+1. **Clone the repo** to your server.
+2. **Run the wizard** as root:
+   ```bash
+   sudo ./scripts/install_wizard.sh
+   ```
+3. **Follow the prompts**: The script will ask for:
+   - Deploy user and installation path.
+   - Database name and password.
+   - Initial admin credentials.
+   - Domain name for Nginx and SSL.
+
+The script is idempotent and can be safely re-run to update the configuration or the admin user.
+
+---
+
+## 6. Environment Variables Reference
 
 
 | Variable           | Required   | Default         | Description                                                                  |
@@ -375,7 +484,7 @@ sudo systemctl reload nginx
 
 ---
 
-## 5. Troubleshooting
+## 7. Troubleshooting
 
 ### Missing PostgreSQL configuration
 

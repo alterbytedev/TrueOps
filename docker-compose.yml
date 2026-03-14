@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: streamgatekeeper_app
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # These can be overridden in .env
+      - FLASK_PORT=${FLASK_PORT:-5001}
+      - STREAMLIT_PORT=${STREAMLIT_PORT:-8501}
+      - GUNICORN_WORKERS=${GUNICORN_WORKERS:-4}
+      - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      # Only publish Flask port to all interfaces.
+      - "${FLASK_PORT:-5001}:5001"
+      # Streamlit (8501) is only published to localhost so host Nginx can reach it,
+      # but it is not exposed directly to the internet.
+      - "127.0.0.1:${STREAMLIT_PORT:-8501}:8501"
+    volumes:
+      - streamgatekeeper_uploads:/app/uploads
+      - streamgatekeeper_logs:/var/log/streamgatekeeper
+
+  postgres:
+    image: postgres:16
+    container_name: streamgatekeeper_db
+    restart: always
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-appuser}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-CHANGEME}
+      - POSTGRES_DB=${POSTGRES_DB:-appdb}
+    volumes:
+      - streamgatekeeper_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appdb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  streamgatekeeper_db_data:
+  streamgatekeeper_uploads:
+  streamgatekeeper_logs:

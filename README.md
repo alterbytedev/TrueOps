@@ -170,6 +170,25 @@ python3 run.py
 
 **Production deployment:** see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
+### Docker & Wizard Deployment (Production)
+
+For a fast, production-ready setup, we recommend using Docker or the interactive installation wizard.
+
+**Option A — Docker Compose**
+1. Copy the environment template: `cp .env.example .env`
+2. Generate a `SECRET_KEY` and set your `POSTGRES_PASSWORD` in `.env`.
+3. Run the stack: `docker compose up -d`
+   *For built-in Nginx, use:* `docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d`
+4. Create the first admin: `docker compose exec app python3 scripts/manage_admin.py create admin admin@example.com YourPassword`
+5. See **[docs/DEPLOYMENT.md#4-docker-production-deployment](docs/DEPLOYMENT.md#4-docker-production-deployment)** for detailed Nginx and SSL setup.
+
+**Option B — Installation Wizard (Bare-metal)**
+For Ubuntu or RHEL-based systems, run the single-file wizard:
+```bash
+sudo ./scripts/install_wizard.sh
+```
+Follow the interactive prompts to configure your database, admin user, and Nginx with SSL. See **[docs/DEPLOYMENT.md#5-one-line--wizard-install](docs/DEPLOYMENT.md#5-one-line--wizard-install)**.
+
 ---
 
 ## Adding Your First Feature
