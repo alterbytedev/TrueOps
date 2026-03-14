@@ -43,24 +43,32 @@
                         {% set step_classes = step_classes + " is-complete" %}
                     {% elif step_stage == current_stage %}
                         {% set step_classes = step_classes + " is-current" %}
-                        {% if ticket.status == "closed" %}
+                        {% if ticket.status == "closed" or ticket.status == "resolved" %}
                             {% set step_classes = step_classes + " is-complete" %}
                         {% endif %}
                     {% endif %}
                     <li class="{{ step_classes }}">
                         <span class="service-desk-stepper-icon" aria-hidden="true">
-                            {% if step.value == ticket.status and ticket.status == "closed" %}
-                            <i data-lucide="circle-check"></i>
-                            {% elif step_stage < current_stage %}
+                            {% if step_stage < current_stage or (step_stage == current_stage and (ticket.status == 'closed' or ticket.status == 'resolved')) %}
                             <i data-lucide="check"></i>
                             {% else %}
                             <i data-lucide="{{ step.icon }}"></i>
                             {% endif %}
                         </span>
-                        <span class="service-desk-stepper-label">{{ step.label }}</span>
-                        {% if step.value == "in_progress" and ticket.assignee_id %}
-                        <span class="service-desk-stepper-meta">Assigned to {{ user_map.get(ticket.assignee_id, "Team") }}</span>
-                        {% endif %}
+                        <div class="service-desk-stepper-content">
+                            <span class="service-desk-stepper-label">{{ step.label }}</span>
+                            {% if step.value == "in_progress" and ticket.assignee_id and ticket.status == "in_progress" %}
+                            <span class="service-desk-stepper-meta" title="Assigned to {{ user_map.get(ticket.assignee_id, 'Team') }}">
+                                {{ user_map.get(ticket.assignee_id, "Team") }}
+                            </span>
+                            {% endif %}
+                            {% if step.value == "pending" and ticket.status == "pending" and pending_logs %}
+                                {% set last_log = pending_logs[0] %}
+                                <span class="service-desk-stepper-meta" title="Reason: {{ last_log.reason }}">
+                                    {{ last_log.reason }}
+                                </span>
+                            {% endif %}
+                        </div>
                     </li>
                 {% endfor %}
             </ol>
@@ -100,17 +108,26 @@
                         </div>
                         <div class="service-desk-meta-stack">
                             <div>
-                                <span class="service-desk-meta-label">Requester</span>
+                                <span class="service-desk-meta-label">
+                                    <i data-lucide="user" aria-hidden="true"></i>
+                                    Requester
+                                </span>
                                 <p>{{ user_map.get(ticket.requester_id, "Unknown") }}</p>
                             </div>
                             {% if not is_customer_portal %}
                             <div>
-                                <span class="service-desk-meta-label">Assignee</span>
+                                <span class="service-desk-meta-label">
+                                    <i data-lucide="user-check" aria-hidden="true"></i>
+                                    Assignee
+                                </span>
                                 <p>{{ user_map.get(ticket.assignee_id, "Unassigned") if ticket.assignee_id else "Unassigned" }}</p>
                             </div>
                             {% endif %}
                             <div>
-                                <span class="service-desk-meta-label">Updated</span>
+                                <span class="service-desk-meta-label">
+                                    <i data-lucide="calendar" aria-hidden="true"></i>
+                                    Updated
+                                </span>
                                 <p>{{ ticket.updated_at.strftime('%b %d, %Y %H:%M') if ticket.updated_at else '—' }}</p>
                             </div>
                         </div>
