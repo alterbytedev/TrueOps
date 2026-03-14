@@ -35,7 +35,7 @@
             <form method="GET" action="{{ url_for('service_desk.index') }}" class="service-desk-filters">
                 <input type="hidden" name="page" value="1">
                 <div class="service-desk-filter-row">
-                    <input name="q" value="{{ search }}" type="search" class="form-control service-desk-search" placeholder="Search by title, category, or description">
+                    <input name="q" value="{{ search }}" type="search" class="form-control service-desk-search" placeholder="Search by ticket ID, title, category, or description">
                     <select name="type" class="form-control form-select">
                         <option value="">Any type</option>
                         {% for value in types %}

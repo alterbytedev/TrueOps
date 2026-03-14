@@ -135,6 +135,11 @@ class ServiceDeskTicket(db.Model):
     accumulated_active_seconds: int = db.Column(db.Integer, nullable=False, default=0)
     accumulated_paused_seconds: int = db.Column(db.Integer, nullable=False, default=0)
     escalated_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    attachments = db.relationship(
+        "ServiceDeskAttachment",
+        back_populates="ticket",
+        cascade="all, delete-orphan",
+    )
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
     )
@@ -151,6 +156,27 @@ class ServiceDeskTicket(db.Model):
 
     def __repr__(self) -> str:
         return f"<ServiceDeskTicket id={self.id} status={self.status!r}>"
+
+
+class ServiceDeskAttachment(db.Model):
+    """Attachment record for a service desk ticket."""
+
+    __tablename__ = "service_desk_attachments"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    ticket_id: int = db.Column(
+        db.Integer, db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"), nullable=False
+    )
+    stored_filename: str = db.Column(db.String(255), nullable=False)
+    original_filename: str | None = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    ticket = db.relationship("ServiceDeskTicket", back_populates="attachments")
+
+    def __repr__(self) -> str:
+        return f"<ServiceDeskAttachment id={self.id} ticket_id={self.ticket_id} file={self.stored_filename!r}>"
 
 
 class ServiceDeskPendingLog(db.Model):

@@ -33,6 +33,7 @@ from app_db.service_desk import (
     VALID_PRIORITIES,
     VALID_STATUSES,
     VALID_TYPES,
+    add_attachments,
     add_comment,
     assign_ticket,
     compute_current_active_seconds,
@@ -43,6 +44,7 @@ from app_db.service_desk import (
     get_pending_logs,
     get_service_desk_attachments_dir,
     get_ticket_by_id,
+    list_attachments,
     list_comments,
     list_tickets,
     mark_escalated_if_needed,
@@ -119,18 +121,35 @@ def _parse_datetime(raw: str | None):
 
 
 def _handle_attachment_upload():
-    file = request.files.get("attachment")
-    if not file or not file.filename:
-        return None
-    ext = Path(secure_filename(file.filename)).suffix.lower()
-    if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
-        return None
-    if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
-        return None
-    stored_name = f"{uuid.uuid4().hex}{ext}"
-    dest = get_service_desk_attachments_dir() / stored_name
-    file.save(dest)
-    return stored_name
+    attachments = []
+    files = request.files.getlist("attachments") or request.files.getlist("attachment")
+    for file in files:
+        if not file or not file.filename:
+            continue
+        original_name = secure_filename(file.filename)
+        ext = Path(original_name).suffix.lower()
+        if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
+            continue
+        size = file.content_length
+        try:
+            file.stream.seek(0, os.SEEK_END)
+            size = file.stream.tell()
+        except (AttributeError, OSError):
+            pass
+        finally:
+            try:
+                file.stream.seek(0)
+            except (AttributeError, OSError):
+                pass
+        if size is not None and size > MAX_ATTACHMENT_UPLOAD_BYTES:
+            continue
+        stored_name = f"{uuid.uuid4().hex}{ext}"
+        dest = get_service_desk_attachments_dir() / stored_name
+        file.save(dest)
+        attachments.append(
+            {"stored_filename": stored_name, "original_filename": original_name}
+        )
+    return attachments
 
 
 def _get_attachment_dir_and_path(filename: str):
@@ -257,9 +276,9 @@ def create():
         priority = (request.form.get("priority") or "medium").lower()
         category = (request.form.get("category") or "").strip() or None
         due_at = _parse_datetime(request.form.get("due_at"))
-        attachment_filename = _handle_attachment_upload()
+        attachments_payload = _handle_attachment_upload()
 
-        create_ticket(
+        ticket = create_ticket(
             ticket_type=ticket_type,
             title=title,
             description=description,
@@ -267,8 +286,9 @@ def create():
             requester_id=current_user.id,
             category=category,
             due_at=due_at,
-            attachment_filename=attachment_filename,
         )
+        if attachments_payload:
+            add_attachments(ticket.id, attachments_payload)
         flash("Service Desk ticket created.")
         return redirect(url_for("service_desk.index"))
 
@@ -290,13 +310,34 @@ def view(ticket_id: int):
     comments = list_comments(ticket_id)
     if _is_customer(current_user):
         comments = [c for c in comments if not c.is_internal]
-    attachment_url = None
-    if ticket.attachment_filename:
+    attachments_data = []
+    seen_stored = set()
+    for attachment in list_attachments(ticket_id):
+        token = _generate_attachment_token(attachment.stored_filename)
+        attachments_data.append(
+            {
+                "url": url_for(
+                    "service_desk.attachment",
+                    filename=attachment.stored_filename,
+                    token=token,
+                ),
+                "label": attachment.original_filename or attachment.stored_filename,
+                "created_at": attachment.created_at,
+            }
+        )
+        seen_stored.add(attachment.stored_filename)
+    if ticket.attachment_filename and ticket.attachment_filename not in seen_stored:
         token = _generate_attachment_token(ticket.attachment_filename)
-        attachment_url = url_for(
-            "service_desk.attachment",
-            filename=ticket.attachment_filename,
-            token=token,
+        attachments_data.append(
+            {
+                "url": url_for(
+                    "service_desk.attachment",
+                    filename=ticket.attachment_filename,
+                    token=token,
+                ),
+                "label": ticket.attachment_filename,
+                "created_at": ticket.updated_at or ticket.created_at,
+            }
         )
     staff_users = User.query.order_by(User.username).all()
     user_map = {user.id: user.username for user in staff_users}
@@ -312,7 +353,7 @@ def view(ticket_id: int):
         "service_desk/view.html",
         ticket=ticket,
         comments=comments,
-        attachment_url=attachment_url,
+        attachments=attachments_data,
         types=VALID_TYPES,
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
@@ -353,9 +394,6 @@ def edit(ticket_id: int):
         priority = (request.form.get("priority") or ticket.priority).lower()
         category = (request.form.get("category") or "").strip() or None
         due_at = _parse_datetime(request.form.get("due_at"))
-        attachment_filename = _handle_attachment_upload()
-        if attachment_filename is None:
-            attachment_filename = ticket.attachment_filename
         update_ticket(
             ticket_id,
             title=title,
@@ -363,8 +401,10 @@ def edit(ticket_id: int):
             category=category,
             priority=priority,
             due_at=due_at,
-            attachment_filename=attachment_filename,
         )
+        attachments_payload = _handle_attachment_upload()
+        if attachments_payload:
+            add_attachments(ticket_id, attachments_payload)
         flash("Service Desk ticket updated.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 

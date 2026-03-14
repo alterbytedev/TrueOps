@@ -7,6 +7,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 from typing import Dict, List
 
 from sqlalchemy import or_, text
@@ -14,10 +15,34 @@ from sqlalchemy import or_, text
 from app_db.app_settings import get_sla_target_hours
 from app_db.base import db
 from app_db.engine import get_sql_engine
-from app_db.models import ServiceDeskComment, ServiceDeskPendingLog, ServiceDeskTicket
+from app_db.models import (
+    ServiceDeskAttachment,
+    ServiceDeskComment,
+    ServiceDeskPendingLog,
+    ServiceDeskTicket,
+)
 
 MAX_ATTACHMENT_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
-ALLOWED_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt"}
+ALLOWED_ATTACHMENT_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".md",
+    ".txt",
+    ".json",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".webp",
+    ".zip",
+    ".rar",
+    ".7z",
+    ".tar",
+    ".gz",
+}
 ATTACHMENT_MIME_TYPES = {
     ".pdf": "application/pdf",
     ".doc": "application/msword",
@@ -27,11 +52,22 @@ ATTACHMENT_MIME_TYPES = {
     ".md": "text/markdown",
     ".txt": "text/plain",
     ".json": "application/json",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".zip": "application/zip",
+    ".rar": "application/x-rar-compressed",
+    ".7z": "application/x-7z-compressed",
+    ".tar": "application/x-tar",
+    ".gz": "application/gzip",
 }
 
 VALID_TYPES = ("incident", "request", "ticket")
 VALID_PRIORITIES = ("critical", "high", "medium", "low")
 VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
+ID_SEARCH_PATTERN = re.compile(r"^SD-(\d+)$", re.IGNORECASE)
 
 
 def get_project_root() -> Path:
@@ -150,6 +186,27 @@ def ensure_service_desk_tables():
         )
         conn.execute(
             text(
+                """
+                CREATE TABLE IF NOT EXISTS service_desk_attachments (
+                    id SERIAL PRIMARY KEY,
+                    ticket_id INTEGER NOT NULL REFERENCES service_desk_tickets(id) ON DELETE CASCADE,
+                    stored_filename VARCHAR(255) NOT NULL,
+                    original_filename VARCHAR(255),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_service_desk_attachments_ticket_id
+                ON service_desk_attachments (ticket_id, created_at DESC)
+                """
+            )
+        )
+        conn.execute(
+            text(
                 "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMP WITH TIME ZONE"
             )
         )
@@ -168,14 +225,23 @@ def list_tickets(
 ) -> Dict[str, object]:
     q = ServiceDeskTicket.query
     if search:
-        term = f"%{search.strip().lower()}%"
-        q = q.filter(
-            or_(
-                db.func.lower(ServiceDeskTicket.title).like(term),
-                db.func.lower(ServiceDeskTicket.description).like(term),
-                db.func.lower(ServiceDeskTicket.category).like(term),
-            )
-        )
+        stripped = search.strip()
+        term = f"%{stripped.lower()}%"
+        search_filters = [
+            db.func.lower(ServiceDeskTicket.title).like(term),
+            db.func.lower(ServiceDeskTicket.description).like(term),
+            db.func.lower(ServiceDeskTicket.category).like(term),
+        ]
+        ticket_id = None
+        if stripped.isdigit():
+            ticket_id = int(stripped)
+        else:
+            match = ID_SEARCH_PATTERN.match(stripped)
+            if match:
+                ticket_id = int(match.group(1))
+        if ticket_id:
+            search_filters.append(ServiceDeskTicket.id == ticket_id)
+        q = q.filter(or_(*search_filters))
     if ticket_type and ticket_type in VALID_TYPES:
         q = q.filter(ServiceDeskTicket.type == ticket_type)
     if priority and priority in VALID_PRIORITIES:
@@ -221,7 +287,6 @@ def create_ticket(
     requester_id: int,
     category: str | None = None,
     due_at=None,
-    attachment_filename: str | None = None,
 ) -> ServiceDeskTicket:
     ticket_type = ticket_type if ticket_type in VALID_TYPES else "incident"
     priority = priority if priority in VALID_PRIORITIES else "medium"
@@ -234,7 +299,6 @@ def create_ticket(
         requester_id=requester_id,
         category=category,
         due_at=due_at,
-        attachment_filename=attachment_filename,
         timer_started_at=now,
     )
     db.session.add(ticket)
@@ -250,7 +314,6 @@ def update_ticket(
     category: str | None = None,
     priority: str | None = None,
     due_at=None,
-    attachment_filename: str | None = None,
 ) -> ServiceDeskTicket | None:
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
@@ -261,7 +324,6 @@ def update_ticket(
     if priority and priority in VALID_PRIORITIES:
         ticket.priority = priority
     ticket.due_at = due_at
-    ticket.attachment_filename = attachment_filename
     db.session.commit()
     return ticket
 
@@ -459,14 +521,50 @@ def set_ticket_status(
     return ticket
 
 
+def list_attachments(ticket_id: int) -> List[ServiceDeskAttachment]:
+    return (
+        ServiceDeskAttachment.query.filter_by(ticket_id=ticket_id)
+        .order_by(ServiceDeskAttachment.created_at.desc())
+        .all()
+    )
+
+
+def add_attachments(
+    ticket_id: int, files: List[Dict[str, str | None]]
+) -> List[ServiceDeskAttachment]:
+    created = []
+    for data in files:
+        stored = data.get("stored_filename")
+        if not stored:
+            continue
+        attachment = ServiceDeskAttachment(
+            ticket_id=ticket_id,
+            stored_filename=stored,
+            original_filename=data.get("original_filename"),
+        )
+        db.session.add(attachment)
+        created.append(attachment)
+    if created:
+        db.session.commit()
+    return created
+
+
 def collect_attachment_filenames() -> List[str]:
-    return [
+    filenames = [
         fn
         for (fn,) in ServiceDeskTicket.query.with_entities(
             ServiceDeskTicket.attachment_filename
         ).all()
         if fn
     ]
+    filenames.extend(
+        fn
+        for (fn,) in ServiceDeskAttachment.query.with_entities(
+            ServiceDeskAttachment.stored_filename
+        ).all()
+        if fn
+    )
+    return filenames
 
 
 def find_orphaned_attachments() -> Dict[str, List[str]]:

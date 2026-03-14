@@ -743,6 +743,45 @@ body.service-desk-view-page .container > * {
     font-size: 0.9375rem;
 }
 
+.service-desk-attachment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.service-desk-attachment {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--sd-surface-alt);
+    flex-wrap: wrap;
+}
+
+.service-desk-attachment-link {
+    font-weight: 600;
+    color: var(--foreground);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.service-desk-attachment-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.service-desk-attachment-meta {
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+
 /* ===== Comments ===== */
 .service-desk-comments {
     list-style: none;

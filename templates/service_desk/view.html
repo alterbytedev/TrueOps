@@ -125,16 +125,27 @@
                             <p class="service-desk-description">{{ ticket.description }}</p>
                         </section>
 
-                        {% if ticket.attachment_filename and attachment_url %}
+                        {% if attachments %}
                         <section class="service-desk-section">
                             <h2 class="service-desk-section-title">
                                 <i data-lucide="paperclip" aria-hidden="true"></i>
-                                Attachment
+                                Attachments
                             </h2>
-                            <a href="{{ attachment_url }}" target="_blank" rel="noopener" class="btn btn-secondary">
-                                <i data-lucide="download" aria-hidden="true"></i>
-                                Download Attachment
-                            </a>
+                            <ul class="service-desk-attachment-list">
+                                {% for attachment in attachments %}
+                                <li class="service-desk-attachment">
+                                    <a href="{{ attachment.url }}" target="_blank" rel="noopener" class="service-desk-attachment-link">
+                                        <i data-lucide="download" aria-hidden="true"></i>
+                                        {{ attachment.label }}
+                                    </a>
+                                    {% if attachment.created_at %}
+                                    <span class="service-desk-attachment-meta">
+                                        Added {{ attachment.created_at.strftime('%b %d, %Y %H:%M') }}
+                                    </span>
+                                    {% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
                         </section>
                         {% endif %}
 
