@@ -97,7 +97,7 @@
             {% if current_user.is_authenticated and current_user_can_view_admin %}
             <a href="{{ url_for('admin.admin') }}">Admin</a>
             {% endif %}
-            <span class="portal-footer-meta">Portal</span>
+            <span class="portal-footer-meta">TrueOps v{{ app_version }}</span>
         </div>
     </footer>
 

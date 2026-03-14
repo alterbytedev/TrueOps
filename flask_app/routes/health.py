@@ -18,12 +18,11 @@ import logging
 from flask import Blueprint, jsonify
 
 from app_db.base import db
+from lib.version import __version__ as APP_VERSION
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("health", __name__)
-
-APP_VERSION = "1.0.0"
 
 
 @bp.route("/health")

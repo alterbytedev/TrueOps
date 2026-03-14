@@ -101,7 +101,7 @@ sudo chown YOUR_USER:YOUR_USER /opt/streamgatekeeper
 
 # 2. Clone and install
 cd /opt/streamgatekeeper
-git clone https://github.com/ramadlana/streamlit-starter .
+git clone https://github.com/ramadlana/TrueOps .
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

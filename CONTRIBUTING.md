@@ -33,8 +33,8 @@ Follow these steps to get the app running locally.
 ### Step 1 — Clone and enter the project
 
 ```bash
-git clone https://github.com/ramadlana/streamlit-starter
-cd streamlit-starter
+git clone https://github.com/ramadlana/TrueOps
+cd TrueOps
 ```
 
 ### Step 2 — Create a virtual environment

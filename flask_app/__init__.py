@@ -114,6 +114,11 @@ def create_app() -> Flask:
         return {"csrf_token": generate_csrf}
 
     @app.context_processor
+    def inject_version():
+        from lib.version import __version__
+        return {"app_version": __version__}
+
+    @app.context_processor
     def inject_allow_signup():
         from app_db.app_settings import get_allow_signup
 

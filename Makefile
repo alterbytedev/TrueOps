@@ -6,7 +6,7 @@
 .DEFAULT_GOAL := help
 PYTHON        := python3
 
-.PHONY: help install install-dev run test lint format type-check migrate admin clean
+.PHONY: help install install-dev run test lint format type-check migrate admin release clean
 
 help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -90,3 +90,17 @@ clean: ## Remove Python caches and build artifacts
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null; true
 	find . -type f -name "*.pyc" -delete 2>/dev/null; true
 	rm -rf .coverage htmlcov/ .mypy_cache/ .ruff_cache/
+
+# ── Releasing ─────────────────────────────────────────────────────────────────
+
+release: ## Create a new versioned release (VERSION= required)
+	@if [ -z "$(VERSION)" ]; then echo "Error: VERSION= is required (e.g. make release VERSION=1.2.0)"; exit 1; fi
+	@echo "Releasing v$(VERSION)..."
+	@sed -i '' 's/__version__ = ".*"/__version__ = "$(VERSION)"/' lib/version.py
+	@# Update CHANGELOG links if needed (regex assumes standard format)
+	@sed -i '' 's|compare/v.*...HEAD|compare/v$(VERSION)...HEAD|' CHANGELOG.md
+	@echo "Version updated in lib/version.py and CHANGELOG.md"
+	@echo "Next steps:"
+	@echo "  1. Review CHANGELOG.md and commit: git add -A && git commit -m \"chore: release v$(VERSION)\""
+	@echo "  2. Create tag: git tag -a v$(VERSION) -m \"Release v$(VERSION)\""
+	@echo "  3. Push: git push origin main && git push origin v$(VERSION)"

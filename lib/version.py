@@ -1,0 +1,3 @@
+"""Application version. Single source of truth."""
+
+__version__ = "1.1.0"
