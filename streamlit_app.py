@@ -17,10 +17,13 @@ table_pagination_example_crud_page = st.Page("streamlit_pages/example/table_pagi
 
 table_data_editor_example_crud_page = st.Page("streamlit_pages/example/table_data_editor_example_crud.py", title="Table Data Editor Example CRUD", icon=":material/edit_note:")
 
+service_desk_analytics_page = st.Page("streamlit_pages/service_desk_analytics.py", title="Service Desk Analytics", icon=":material/analytics:")
+
 # Navigation
 pg = st.navigation(
     {
         "Main Menu": [home_page],
+        "Service Desk": [service_desk_analytics_page],
         "Example": [basic_page, streamlit_components_page, chat_ui_page, table_view_example_crud_page, table_pagination_example_crud_page, table_data_editor_example_crud_page],
     }
 )

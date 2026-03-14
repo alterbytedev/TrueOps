@@ -210,6 +210,37 @@ def ensure_service_desk_tables():
                 "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMP WITH TIME ZONE"
             )
         )
+        # Ensure foreign keys have ON DELETE CASCADE if they were created without it
+        for table in ["service_desk_comments", "service_desk_attachments", "service_desk_pending_log"]:
+            conn.execute(
+                text(
+                    f"""
+                    DO $$
+                    DECLARE
+                        r RECORD;
+                    BEGIN
+                        -- Drop any foreign key constraints on the ticket_id column to service_desk_tickets
+                        -- This handles cases where constraints have different names or don't have CASCADE.
+                        FOR r IN (
+                            SELECT conname 
+                            FROM pg_constraint 
+                            WHERE conrelid = '{table}'::regclass 
+                            AND confrelid = 'service_desk_tickets'::regclass
+                            AND contype = 'f'
+                        ) LOOP
+                            EXECUTE 'ALTER TABLE {table} DROP CONSTRAINT ' || quote_ident(r.conname);
+                        END LOOP;
+                        
+                        -- Add/Re-add standard named constraint with ON DELETE CASCADE
+                        ALTER TABLE {table} 
+                        ADD CONSTRAINT {table}_ticket_id_fkey 
+                        FOREIGN KEY (ticket_id) 
+                        REFERENCES service_desk_tickets(id) 
+                        ON DELETE CASCADE;
+                    END $$;
+                    """
+                )
+            )
 
 
 def list_tickets(
@@ -345,9 +376,18 @@ def update_ticket(
 
 
 def delete_ticket(ticket_id: int) -> bool:
-    ticket = get_ticket_by_id(ticket_id)
+    from sqlalchemy.orm import joinedload
+    # Load the ticket with its related collections to ensure ORM cascade works correctly.
+    # This avoids IntegrityError by letting SQLAlchemy handle the deletion order of loaded objects.
+    ticket = ServiceDeskTicket.query.options(
+        joinedload(ServiceDeskTicket.comments),
+        joinedload(ServiceDeskTicket.attachments),
+        joinedload(ServiceDeskTicket.pending_logs)
+    ).get(ticket_id)
+
     if not ticket:
         return False
+
     db.session.delete(ticket)
     db.session.commit()
     return True
