@@ -56,10 +56,10 @@ from app_db.service_desk import (
 
 bp = Blueprint("service_desk", __name__)
 
-STAFF_ROLES = ("editor", "approval1", "approval2", "admin")
+STAFF_ROLES = ("user", "editor", "approval1", "approval2", "admin")
 ROLES_CAN_ASSIGN = STAFF_ROLES
 ROLES_CAN_RESOLVE = STAFF_ROLES
-ROLES_CAN_CLOSE = ("admin",)
+ROLES_CAN_CLOSE = STAFF_ROLES
 
 
 def _is_staff(user):
@@ -502,7 +502,7 @@ def set_status(ticket_id: int):
         flash("You do not have permission to resolve tickets.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     if new_status == "closed" and not _can_close(current_user):
-        flash("Only admins can close tickets.")
+        flash("You do not have permission to close tickets.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     pending_reason = (request.form.get("pending_reason") or "").strip()
     if new_status == "pending" and not pending_reason:

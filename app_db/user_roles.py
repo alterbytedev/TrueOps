@@ -2,10 +2,10 @@ from sqlalchemy import text
 
 from app_db.engine import get_sql_engine
 
-ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin", "customer")
+ROLE_CHOICES = ("viewer", "user", "editor", "approval1", "approval2", "admin", "customer")
 ALLOWED_ROLES = set(ROLE_CHOICES)
 DEFAULT_ROLE = "viewer"
-EDITOR_MENU_ROLES = {"editor", "approval1", "approval2", "admin"}
+EDITOR_MENU_ROLES = {"user", "editor", "approval1", "approval2", "admin"}
 
 
 def normalize_role(value: str) -> str:

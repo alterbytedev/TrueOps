@@ -20,6 +20,7 @@
     </section>
 
     <!-- Unified Today Overview + Quick actions -->
+    {% if current_user.role != 'customer' %}
     <section class="home-dashboard-bar" aria-label="Today's overview and quick actions">
         <header class="home-dashboard-bar-header">
             <h2 class="home-dashboard-bar-title">Today</h2>
@@ -103,6 +104,7 @@
             </div>
         </div>
     </section>
+    
 
     <!-- My work today -->
     <section class="home-section home-mystats">
@@ -494,6 +496,7 @@
             </div>
         </div>
     </section>
+    
 
     <section class="home-section mt-5">
         <div class="home-workspace-panel home-panel">
@@ -578,6 +581,7 @@
             </div>
         </div>
     </section>
+    {% endif %}
 
 </div>
 

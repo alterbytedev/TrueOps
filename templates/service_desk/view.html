@@ -285,61 +285,93 @@
                      data-timer-paused-at="{{ timer_paused_at_iso or '' }}"
                      data-accumulated-active="{{ active_seconds }}"
                      data-accumulated-paused="{{ paused_seconds }}">
-                    <h3 class="service-desk-sidebar-title">
-                        <i data-lucide="timer" aria-hidden="true"></i>
-                        SLA Timer
-                    </h3>
+                    
+                    <div class="sd-timer-header">
+                        <h3 class="service-desk-sidebar-title">
+                            <i data-lucide="timer" aria-hidden="true"></i>
+                            SLA Progress
+                        </h3>
+                        {% set timer_state = 'stopped' if ticket.status in ['resolved', 'closed'] else ('paused' if ticket.status == 'pending' else 'running') %}
+                        <span class="sd-timer-status-badge sd-timer-status-badge--{{ timer_state }}">
+                            {{ timer_state|title }}
+                        </span>
+                    </div>
+
                     {% if sla_state %}
-                    <div class="sd-sla-callout sd-sla-callout--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}">
-                        <span class="sd-sla-target">Target: {{ (sla_state.target_seconds / 3600)|round(1) }}h</span>
-                        {% if sla_state.breached %}
-                        <span class="sd-sla-status sd-sla-status--breached">SLA breached</span>
-                        {% if sla_state.escalated %}<span class="sd-sla-badge">Escalated</span>{% endif %}
-                        {% elif sla_state.at_risk %}
-                        <span class="sd-sla-status sd-sla-status--at_risk">At risk – {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m left</span>
-                        {% if sla_state.escalated %}<span class="sd-sla-badge">Escalated</span>{% endif %}
-                        {% else %}
-                        <span class="sd-sla-status sd-sla-status--on_track">On track – {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m left</span>
-                        {% endif %}
-                    </div>
-                    {% endif %}
-                    {% if ticket.status in ['resolved', 'closed'] %}
-                    <div class="sd-timer-summary">
-                        <p class="sd-timer-status sd-timer-status--stopped">Stopped</p>
-                        <dl class="sd-timer-summary-list">
-                            <div><dt>Total active time</dt><dd id="timerActiveDisplay" data-seconds="{{ active_seconds }}"></dd></div>
-                            <div><dt>Total paused time</dt><dd id="timerPausedDisplay" data-seconds="{{ paused_seconds }}"></dd></div>
-                            <div><dt>Total elapsed</dt><dd id="timerTotalDisplay" data-seconds="{{ active_seconds + paused_seconds }}"></dd></div>
-                            <div><dt>Times paused</dt><dd>{{ pending_logs|length }}</dd></div>
-                        </dl>
-                    </div>
-                    {% else %}
-                    <p class="sd-timer-status sd-timer-status--{{ 'paused' if ticket.status == 'pending' else 'running' }}">
-                        {{ 'Paused' if ticket.status == 'pending' else 'Running' }}
-                    </p>
-                    <div class="sd-timer-values">
-                        <div>
-                            <span class="sd-timer-label">Active</span>
-                            <span class="sd-timer-value" id="timerActiveLive" aria-live="polite">{{ active_seconds }}</span>
+                    <div class="sd-sla-visual">
+                        <div class="sd-sla-progress-bar" title="{{ (active_seconds / sla_state.target_seconds * 100)|round(1) }}% consumed">
+                            {% set consumed_percent = (active_seconds / sla_state.target_seconds * 100)|round(0) %}
+                            {% if consumed_percent > 100 %}{% set consumed_percent = 100 %}{% endif %}
+                            <div class="sd-sla-progress-fill sd-sla-progress-fill--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}" style="--consumed-width: {{ consumed_percent }}%; width: var(--consumed-width);"></div>
                         </div>
-                        <div>
-                            <span class="sd-timer-label">Paused</span>
-                            <span class="sd-timer-value" id="timerPausedLive" aria-live="polite">{{ paused_seconds }}</span>
+                        <div class="sd-sla-metrics">
+                            <div class="sd-sla-metric">
+                                <span class="sd-sla-metric-label">Target</span>
+                                <span class="sd-sla-metric-value">{{ (sla_state.target_seconds / 3600)|round(1) }}h</span>
+                            </div>
+                            <div class="sd-sla-metric">
+                                <span class="sd-sla-metric-label">Remaining</span>
+                                <span class="sd-sla-metric-value {{ 'sd-sla-metric-value--breached' if sla_state.breached else ('sd-sla-metric-value--at_risk' if sla_state.at_risk else '') }}">
+                                    {% if sla_state.breached %}
+                                        Overdue
+                                    {% else %}
+                                        {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m
+                                    {% endif %}
+                                </span>
+                            </div>
                         </div>
                     </div>
                     {% endif %}
+
+                    <div class="sd-timer-stats">
+                        <div class="sd-timer-stat-main">
+                            <span class="sd-timer-stat-label">Active Duration</span>
+                            <span class="sd-timer-stat-value" id="timerActiveLive">
+                                {{ active_seconds }}
+                            </span>
+                        </div>
+                        <div class="sd-timer-stat-grid">
+                            <div class="sd-timer-stat">
+                                <span class="sd-timer-stat-label">Paused</span>
+                                <span class="sd-timer-stat-value" id="timerPausedLive">
+                                    {{ paused_seconds }}
+                                </span>
+                            </div>
+                            <div class="sd-timer-stat">
+                                <span class="sd-timer-stat-label">Total Elapsed</span>
+                                <span class="sd-timer-stat-value" id="timerTotalDisplay" data-seconds="{{ active_seconds + paused_seconds }}">
+                                    {{ active_seconds + paused_seconds }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
                     {% if pending_logs %}
-                    <details class="sd-pending-history">
-                        <summary>Pending history ({{ pending_logs|length }})</summary>
-                        <ul class="sd-pending-history-list">
-                            {% for log in pending_logs %}
-                            <li class="sd-pending-history-item">
-                                <span class="sd-pending-reason">Paused Notes: {{ log.reason }}</span>
-                                <span class="sd-pending-meta">Paused {{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%b %d, %H:%M') }}{% if log.paused_duration_seconds %} ({{ log.paused_duration_seconds }}s){% endif %}{% else %} — ongoing{% endif %}</span>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </details>
+                    <div class="sd-pending-section">
+                        <button class="sd-pending-toggle" type="button" onclick="this.parentElement.classList.toggle('is-open')">
+                            <span>Pending History ({{ pending_logs|length }})</span>
+                            <i data-lucide="chevron-down"></i>
+                        </button>
+                        <div class="sd-pending-content">
+                            <ul class="sd-pending-history-list">
+                                {% for log in pending_logs %}
+                                <li class="sd-pending-history-item">
+                                    <div class="sd-pending-item-header">
+                                        <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
+                                        <span class="sd-pending-duration">
+                                            {% if log.paused_duration_seconds %}
+                                                {{ (log.paused_duration_seconds / 60)|int }}m
+                                            {% else %}
+                                                Ongoing
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                    <span class="sd-pending-meta">{{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%H:%M') }}{% endif %}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
                     {% endif %}
                 </div>
 
@@ -417,29 +449,32 @@
         function getNowSeconds() { return Math.floor(Date.now() / 1000); }
 
         function updateLiveDisplay() {
-            if (status === 'resolved' || status === 'closed') return;
             var now = getNowSeconds();
             var active = accumulatedActive;
             var paused = accumulatedPaused;
-            if (startedAt && status !== 'pending') {
-                var start = Math.floor(new Date(startedAt).getTime() / 1000);
-                active += (now - start);
+            
+            if (status !== 'resolved' && status !== 'closed') {
+                if (startedAt && status !== 'pending') {
+                    var start = Math.floor(new Date(startedAt).getTime() / 1000);
+                    active += (now - start);
+                }
+                if (pausedAt && status === 'pending') {
+                    var pause = Math.floor(new Date(pausedAt).getTime() / 1000);
+                    paused += (now - pause);
+                }
             }
-            if (pausedAt && status === 'pending') {
-                var pause = Math.floor(new Date(pausedAt).getTime() / 1000);
-                paused += (now - pause);
-            }
+
             var activeEl = document.getElementById('timerActiveLive');
             var pausedEl = document.getElementById('timerPausedLive');
+            var totalEl = document.getElementById('timerTotalDisplay');
+            
             if (activeEl) activeEl.textContent = formatDuration(active);
             if (pausedEl) pausedEl.textContent = formatDuration(paused);
+            if (totalEl) totalEl.textContent = formatDuration(active + paused);
         }
 
         if (status === 'resolved' || status === 'closed') {
-            document.querySelectorAll('#slaTimerCard [data-seconds]').forEach(function (el) {
-                var sec = parseInt(el.getAttribute('data-seconds') || '0', 10);
-                el.textContent = formatDuration(sec);
-            });
+            updateLiveDisplay(); // One-time update for resolved/closed
         } else {
             var tick = setInterval(updateLiveDisplay, 1000);
             updateLiveDisplay();

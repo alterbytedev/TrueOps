@@ -1076,245 +1076,273 @@ body.service-desk-view-page .container > * {
 
 }
 
-/* ===== SLA Timer card ===== */
+/* ===== Improved SLA Timer Card UI/UX ===== */
 .sd-timer-card {
     margin-top: 0;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
 }
 
-.sd-timer-status {
-    display: inline-block;
-    font-size: 0.75rem;
-    font-weight: 600;
+.sd-timer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+}
+
+.sd-timer-header .service-desk-sidebar-title {
+    margin: 0;
+}
+
+.sd-timer-status-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    padding: 0.25rem 0.6rem;
+    padding: 0.2rem 0.6rem;
     border-radius: var(--radius-pill);
-    margin-bottom: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
 }
 
-.sd-timer-status--running {
-    background: color-mix(in srgb, var(--status-success) 18%, transparent);
+.sd-timer-status-badge--running {
+    background: color-mix(in srgb, var(--status-success) 12%, transparent);
     color: var(--status-success-dark);
 }
 
-.sd-timer-status--paused {
-    background: color-mix(in srgb, var(--status-warning) 18%, transparent);
+.sd-timer-status-badge--running::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: sd-timer-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes sd-timer-ping {
+    0% { transform: scale(1); opacity: 1; }
+    75%, 100% { transform: scale(2); opacity: 0; }
+}
+
+.sd-timer-status-badge--paused {
+    background: color-mix(in srgb, var(--status-warning) 12%, transparent);
     color: var(--status-warning-dark);
 }
 
-.sd-timer-status--stopped {
+.sd-timer-status-badge--stopped {
     background: var(--muted);
     color: var(--muted-foreground);
 }
 
-.sd-timer-values {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+/* SLA Visual Representation */
+.sd-sla-visual {
+    padding: 1rem;
+    background: var(--sd-surface-alt);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
 }
 
-.sd-timer-values > div {
+.sd-sla-progress-bar {
+    height: 6px;
+    background: var(--muted);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.sd-sla-progress-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    transition: width 0.5s ease-out;
+}
+
+.sd-sla-progress-fill--on_track { background: var(--status-success); }
+.sd-sla-progress-fill--at_risk { background: var(--status-warning); }
+.sd-sla-progress-fill--breached { background: var(--status-danger, #ef4444); }
+
+.sd-sla-metrics {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
-    gap: 0.5rem;
 }
 
-.sd-timer-label {
-    font-size: 0.8125rem;
+.sd-sla-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.sd-sla-metric-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--muted-foreground);
 }
 
-.sd-timer-value {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 1rem;
+.sd-sla-metric-value {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--foreground);
+}
+
+.sd-sla-metric-value--at_risk { color: var(--status-warning-dark); }
+.sd-sla-metric-value--breached { color: var(--status-danger, #ef4444); }
+
+/* Timer Statistics */
+.sd-timer-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.sd-timer-stat-main {
+    text-align: center;
+    padding: 0.5rem 0;
+}
+
+.sd-timer-stat-main .sd-timer-stat-label {
+    display: block;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin-bottom: 0.25rem;
 }
 
-.sd-timer-summary {
-    padding: 0.25rem 0 0;
+.sd-timer-stat-main .sd-timer-stat-value {
+    font-size: 1.75rem;
+    font-weight: 800;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    letter-spacing: -0.02em;
+    color: var(--foreground);
 }
 
-.sd-timer-summary .sd-timer-status {
-    margin-bottom: 0.75rem;
-}
-
-.sd-timer-summary-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.sd-timer-stat-grid {
     display: grid;
-    gap: 0.5rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
 }
 
-.sd-timer-summary-list > div {
+.sd-timer-stat {
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
 }
 
-.sd-timer-summary-list dt {
-    font-size: 0.7rem;
+.sd-timer-stat-label {
+    font-size: 0.65rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
     color: var(--muted-foreground);
-    margin: 0;
 }
 
-.sd-timer-summary-list dd {
-    margin: 0;
+.sd-timer-stat-value {
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
     font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--foreground);
 }
 
-/* ===== Pending modal warning ===== */
-.sd-pending-modal-warning {
-    padding: 0.75rem 1rem;
-    margin-bottom: 1rem;
-    border-radius: var(--radius);
-    border-left: 4px solid var(--status-warning);
-    background: color-mix(in srgb, var(--status-warning) 12%, transparent);
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
-
-.sd-pending-modal-warning strong {
-    display: block;
-    margin-bottom: 0.25rem;
-}
-
-/* ===== Pending history ===== */
-.sd-pending-history {
-    margin-top: 1rem;
-    padding-top: 1rem;
+/* Pending History Improvements */
+.sd-pending-section {
     border-top: 1px solid var(--border);
-    font-size: 0.8125rem;
+    margin-top: 0.25rem;
 }
 
-.sd-pending-history summary {
+.sd-pending-toggle {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.875rem 0;
+    background: none;
+    border: none;
     cursor: pointer;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--muted-foreground);
+    transition: color 0.2s;
+}
+
+.sd-pending-toggle:hover {
+    color: var(--foreground);
+}
+
+.sd-pending-toggle .lucide {
+    width: 1rem;
+    height: 1rem;
+    transition: transform 0.3s;
+}
+
+.sd-pending-section.is-open .sd-pending-toggle .lucide {
+    transform: rotate(180deg);
+}
+
+.sd-pending-content {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s cubic-bezier(0, 1, 0, 1);
+}
+
+.sd-pending-section.is-open .sd-pending-content {
+    max-height: 1000px;
+    transition: max-height 0.3s cubic-bezier(1, 0, 1, 0);
+    padding-bottom: 0.5rem;
 }
 
 .sd-pending-history-list {
     list-style: none;
-    margin: 0.5rem 0 0;
     padding: 0;
+    margin: 0;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
 }
 
 .sd-pending-history-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem 0.6rem;
+    padding: 0.75rem;
     background: var(--sd-surface-alt);
     border-radius: var(--radius);
     border: 1px solid var(--border);
 }
 
+.sd-pending-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
 .sd-pending-reason {
-    font-weight: 500;
+    font-size: 0.8125rem;
+    font-weight: 600;
     color: var(--foreground);
+    line-height: 1.4;
+}
+
+.sd-pending-duration {
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--muted);
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
 }
 
 .sd-pending-meta {
-    font-size: 0.75rem;
-    color: var(--muted-foreground);
-}
-
-/* ===== SLA callout and pills ===== */
-.sd-sla-callout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    padding: 0.5rem 0.75rem;
-    margin-bottom: 0.75rem;
-    border-radius: var(--radius);
-    font-size: 0.8125rem;
-}
-
-.sd-sla-callout--on_track {
-    background: color-mix(in srgb, var(--status-success) 12%, transparent);
-    border-left: 4px solid var(--status-success);
-}
-
-.sd-sla-callout--at_risk {
-    background: color-mix(in srgb, var(--status-warning) 12%, transparent);
-    border-left: 4px solid var(--status-warning);
-}
-
-.sd-sla-callout--breached {
-    background: color-mix(in srgb, var(--status-danger, #dc2626) 12%, transparent);
-    border-left: 4px solid var(--status-danger, #dc2626);
-}
-
-.sd-sla-target {
-    color: var(--muted-foreground);
-    font-weight: 500;
-}
-
-.sd-sla-status {
-    font-weight: 600;
-}
-
-.sd-sla-status--on_track {
-    color: var(--status-success-dark, #166534);
-}
-
-.sd-sla-status--at_risk {
-    color: var(--status-warning-dark, #a16207);
-}
-
-.sd-sla-status--breached {
-    color: var(--status-danger, #dc2626);
-}
-
-.sd-sla-badge {
     font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    padding: 0.15rem 0.4rem;
-    border-radius: var(--radius-pill);
-    background: var(--muted);
     color: var(--muted-foreground);
 }
 
-.sd-sla-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.75rem;
-    font-weight: 500;
-}
-
-.sd-sla-pill--on_track {
-    background: color-mix(in srgb, var(--status-success) 18%, transparent);
-    color: var(--status-success-dark, #166534);
-}
-
-.sd-sla-pill--at_risk {
-    background: color-mix(in srgb, var(--status-warning) 18%, transparent);
-    color: var(--status-warning-dark, #a16207);
-}
-
-.sd-sla-pill--breached {
-    background: color-mix(in srgb, var(--status-danger, #dc2626) 18%, transparent);
-    color: var(--status-danger, #dc2626);
-}
-
-.sd-sla-pill-esc {
-    font-size: 0.65rem;
-    opacity: 0.9;
+/* Keep previous styles for consistency or override as needed */
+.sd-timer-status {
+    display: none; /* Replaced by badge */
 }
 
 .sd-closed-message {
