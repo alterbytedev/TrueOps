@@ -7,6 +7,7 @@ from app_db.user_roles import (
     can_approve_change_stage2,
     can_change_full_crud,
     can_manage_docs,
+    can_mark_change_complete,
     can_see_example_features,
     can_view_admin,
     is_admin,
@@ -109,6 +110,17 @@ def test_can_approve_change_stage2():
     assert can_approve_change_stage2("admin") is True
     assert can_approve_change_stage2("change_approver_1") is False
     assert can_approve_change_stage2("editor") is False
+
+
+def test_can_mark_change_complete():
+    assert can_mark_change_complete("operator") is True
+    assert can_mark_change_complete("editor") is True
+    assert can_mark_change_complete("change_approver_1") is True
+    assert can_mark_change_complete("change_approver_2") is True
+    assert can_mark_change_complete("admin") is True
+    assert can_mark_change_complete("viewer") is False
+    assert can_mark_change_complete("requestor") is False
+    assert can_mark_change_complete("auditor") is False
 
 
 def test_is_admin():

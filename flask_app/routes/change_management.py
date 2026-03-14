@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User, can_change_full_crud, is_admin
+from app_db import User, can_change_full_crud, can_mark_change_complete, is_admin
 from app_db.change_management import (
     VALID_STATUSES,
     approve1 as db_approve1,
@@ -23,6 +23,7 @@ from app_db.change_management import (
     get_change_request_by_id,
     get_change_management_attachments_dir,
     list_change_requests,
+    list_change_request_activity,
     mark_change_request_complete,
     reject1 as db_reject1,
     reject2 as db_reject2,
@@ -58,12 +59,12 @@ def _can_edit(cr, user) -> bool:
 
 
 def _can_mark_complete(cr, user) -> bool:
-    """Creator, admin, approval1, or approval2 can mark ready change requests as complete."""
+    """Creator, admin, operator, editor, approval1, or approval2 can mark ready change requests as complete."""
     if not user or not user.is_authenticated or cr.status != "ready":
         return False
     if cr.created_by == user.id:
         return True
-    return can_change_full_crud(getattr(user, "role", "viewer"))
+    return can_mark_change_complete(getattr(user, "role", "viewer"))
 
 
 def _parse_execute_at(raw: str | None):
@@ -193,6 +194,38 @@ def view(request_id: int):
             token=token,
         )
         is_pdf_attachment = Path(cr.attachment_filename).suffix.lower() == ".pdf"
+
+    activity_log = list_change_request_activity(request_id)
+    if not activity_log:
+        timeline_events = [
+            {
+                "event_type": "creation",
+                "created_at": cr.created_at,
+                "performed_by_id": cr.created_by,
+                "new_status": "draft",
+            }
+        ]
+    else:
+        timeline_events = []
+        for entry in activity_log:
+            timeline_events.append({
+                "event_type": entry.event_type,
+                "created_at": entry.created_at,
+                "performed_by_id": entry.performed_by_id,
+                "old_status": entry.old_status,
+                "new_status": entry.new_status,
+                "extra": entry.extra,
+            })
+    
+    # Collect all user IDs involved for user_map
+    user_ids = {cr.created_by, cr.approved_by_1, cr.approved_by_2, cr.rejected_by}
+    for e in timeline_events:
+        if e["performed_by_id"]:
+            user_ids.add(e["performed_by_id"])
+    
+    users = User.query.filter(User.id.in_(filter(None, user_ids))).all()
+    user_map = {u.id: u.username for u in users}
+
     return render_template(
         "change_management/view.html",
         cr=cr,
@@ -206,6 +239,8 @@ def view(request_id: int):
         valid_statuses=VALID_STATUSES,
         attachment_url=attachment_url,
         is_pdf_attachment=is_pdf_attachment,
+        timeline_events=timeline_events,
+        user_map=user_map,
     )
 
 
@@ -243,6 +278,7 @@ def edit(request_id: int):
             execute_at=_parse_execute_at(request.form.get("execute_at")),
             severity=severity,
             attachment_filename=attachment_filename,
+            performed_by_id=current_user.id,
         )
         flash("Change request updated.")
         return redirect(url_for("change_management.view", request_id=request_id))
@@ -335,7 +371,7 @@ def mark_complete(request_id: int):
     if not completion_notes:
         flash("Completion notes are required when marking as complete.")
         return redirect(url_for("change_management.view", request_id=request_id))
-    result = mark_change_request_complete(request_id, completion_notes=completion_notes)
+    result = mark_change_request_complete(request_id, user_id=current_user.id, completion_notes=completion_notes)
     if not result:
         flash("Cannot mark complete: invalid request or status is not ready.")
     else:
@@ -348,7 +384,7 @@ def mark_complete(request_id: int):
 @admin_required()
 def set_status(request_id: int):
     new_status = (request.form.get("status") or "").strip().lower()
-    cr = set_change_request_status(request_id, new_status)
+    cr = set_change_request_status(request_id, new_status, user_id=current_user.id)
     if not cr:
         flash("Cannot change status: invalid request or status.")
     else:

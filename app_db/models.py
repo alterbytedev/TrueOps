@@ -109,6 +109,33 @@ class ChangeRequest(db.Model):
         return f"<ChangeRequest id={self.id} status={self.status!r}>"
 
 
+class ChangeRequestActivity(db.Model):
+    """Log of lifecycle events for a change request."""
+
+    __tablename__ = "change_request_activity"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    change_request_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("change_requests.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_type: str = db.Column(db.String(32), nullable=False)
+    performed_by_id: int | None = db.Column(
+        db.Integer, db.ForeignKey("user.id"), nullable=True
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+    old_status: str | None = db.Column(db.String(32), nullable=True)
+    new_status: str | None = db.Column(db.String(32), nullable=True)
+    extra: str | None = db.Column(db.Text, nullable=True)  # e.g. rejection reason, notes
+
+    def __repr__(self) -> str:
+        return f"<ChangeRequestActivity id={self.id} cr_id={self.change_request_id} type={self.event_type!r}>"
+
+
 class ServiceDeskTicket(db.Model):
     """An incident/request/ticket tracked by the Service Desk area."""
 

@@ -40,6 +40,7 @@ All capability sets live in `app_db/user_roles.py`. Use these constants or the h
 | `ROLES_SEE_EXAMPLE_FEATURES` | operator, editor, change_approver_1, change_approver_2, admin | Example Features nav visibility. |
 | `ROLES_SERVICE_DESK_STAFF`   | operator, editor, change_approver_1, change_approver_2, admin | Assign/resolve/close tickets; staff vs requestor. |
 | `ROLES_CAN_MANAGE_DOCS`      | editor, change_approver_1, change_approver_2, admin | Create and edit documentation (excludes operator). |
+| `ROLES_CAN_MARK_CHANGE_COMPLETE` | operator, editor, change_approver_1, change_approver_2, admin | Mark ready change requests as complete. |
 | `ROLES_CHANGE_FULL_CRUD`     | admin, change_approver_1, change_approver_2 | Edit any change request; mark complete; approve/reject. |
 | `ROLES_CHANGE_APPROVER_1`    | change_approver_1, admin | Approve or reject at change approval stage 1. |
 | `ROLES_CHANGE_APPROVER_2`    | change_approver_2, admin | Approve or reject at change approval stage 2. |
@@ -57,6 +58,7 @@ Import from `app_db` and call with a role string (e.g. `current_user.role` or `g
 | `can_manage_docs(role)` | Role can create/edit docs. |
 | `is_service_desk_staff(role)` | Role can assign/resolve/close tickets. |
 | `can_see_example_features(role)` | Role sees Example Features nav. |
+| `can_mark_change_complete(role)` | Role can mark ready change requests as complete. |
 | `can_change_full_crud(role)` | Role can edit any change request and perform approvals. |
 | `can_approve_change_stage1(role)` | Role can approve at stage 1. |
 | `can_approve_change_stage2(role)` | Role can approve at stage 2. |
@@ -78,6 +80,7 @@ The app injects these booleans into every template so you can avoid hardcoded ro
 - `current_user_is_requestor`
 - `current_user_can_approve_change_stage1`
 - `current_user_can_approve_change_stage2`
+- `current_user_can_mark_change_complete`
 
 Use these instead of `current_user.role in ['...']` or `current_user.role == 'admin'`.
 

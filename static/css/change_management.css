@@ -1258,3 +1258,169 @@ body.change-mgmt-view-page .container > * {
         gap: 2rem;
     }
 }
+
+/* Change Management Timeline Styles */
+
+.change-mgmt-timeline-card {
+    margin-top: 1.5rem;
+}
+
+.change-mgmt-timeline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.change-mgmt-timeline {
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+}
+
+/* Custom scrollbar for timeline */
+.change-mgmt-timeline::-webkit-scrollbar {
+    width: 4px;
+}
+
+.change-mgmt-timeline::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.change-mgmt-timeline::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
+}
+
+.change-mgmt-timeline-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+}
+
+.change-mgmt-timeline-list::before {
+    content: "";
+    position: absolute;
+    left: 0.6875rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    background: var(--border);
+    border-radius: 1px;
+}
+
+.change-mgmt-timeline-item {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    position: relative;
+}
+
+.change-mgmt-timeline-item-marker {
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--background);
+    border: 2px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+}
+
+.change-mgmt-timeline-item-marker .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-timeline-item--creation .change-mgmt-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--status-info) 50%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 10%, var(--background));
+}
+.change-mgmt-timeline-item--creation .change-mgmt-timeline-item-marker .lucide {
+    color: var(--status-info-dark);
+}
+
+.change-mgmt-timeline-item--edit .change-mgmt-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--muted-foreground) 40%, var(--border));
+    background: color-mix(in srgb, var(--muted-foreground) 8%, var(--background));
+}
+.change-mgmt-timeline-item--edit .change-mgmt-timeline-item-marker .lucide {
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-timeline-item--approval1 .change-mgmt-timeline-item-marker,
+.change-mgmt-timeline-item--approval2 .change-mgmt-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+}
+.change-mgmt-timeline-item--approval1 .change-mgmt-timeline-item-marker .lucide,
+.change-mgmt-timeline-item--approval2 .change-mgmt-timeline-item-marker .lucide {
+    color: var(--primary);
+}
+
+.change-mgmt-timeline-item--rejection .change-mgmt-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--destructive) 50%, var(--border));
+    background: color-mix(in srgb, var(--destructive) 10%, var(--background));
+}
+.change-mgmt-timeline-item--rejection .change-mgmt-timeline-item-marker .lucide {
+    color: var(--destructive);
+}
+
+.change-mgmt-timeline-item--complete .change-mgmt-timeline-item-marker {
+    border-color: color-mix(in srgb, var(--status-success) 50%, var(--border));
+    background: color-mix(in srgb, var(--status-success) 10%, var(--background));
+}
+.change-mgmt-timeline-item--complete .change-mgmt-timeline-item-marker .lucide {
+    color: var(--status-success-dark);
+}
+
+.change-mgmt-timeline-item-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.change-mgmt-timeline-item-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    line-height: 1.35;
+}
+
+.change-mgmt-timeline-item-meta {
+    font-size: 0.7rem;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+}
+
+.change-mgmt-timeline-item-extra {
+    margin-top: 0.25rem;
+    font-style: italic;
+    color: var(--muted-foreground);
+    padding-left: 0.5rem;
+    border-left: 2px solid var(--border);
+    font-size: 0.6875rem;
+}
+
+.change-mgmt-timeline-item.is-milestone {
+    padding: 0.75rem 0;
+}
+
+.change-mgmt-timeline-item.is-milestone .change-mgmt-timeline-item-title {
+    font-size: 0.875rem;
+}
+
+.change-mgmt-timeline-empty {
+    margin-top: 1rem;
+    font-size: 0.875rem;
+}

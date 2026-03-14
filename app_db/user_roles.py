@@ -61,6 +61,9 @@ ROLES_CHANGE_FULL_CRUD = frozenset({"admin", "change_approver_1", "change_approv
 ROLES_CHANGE_APPROVER_1 = frozenset({"change_approver_1", "admin"})
 ROLES_CHANGE_APPROVER_2 = frozenset({"change_approver_2", "admin"})
 
+# Roles that can mark ready change requests as complete (all staff internal roles).
+ROLES_CAN_MARK_CHANGE_COMPLETE = ROLES_SERVICE_DESK_STAFF
+
 # Admin-only (full mutate).
 ROLES_ADMIN = frozenset({"admin"})
 
@@ -108,6 +111,11 @@ def can_approve_change_stage1(role: str) -> bool:
 def can_approve_change_stage2(role: str) -> bool:
     """True if this role can approve at change approval stage 2."""
     return normalize_role(role) in ROLES_CHANGE_APPROVER_2
+
+
+def can_mark_change_complete(role: str) -> bool:
+    """True if this role can mark ready change requests as complete."""
+    return normalize_role(role) in ROLES_CAN_MARK_CHANGE_COMPLETE
 
 
 def is_admin(role: str) -> bool:

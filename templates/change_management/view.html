@@ -260,6 +260,68 @@
                         <p>The requestor didn't provide any attachment for this change request</p>
                     </div>
                     {% endif %}
+                <div class="card change-mgmt-sidebar-card change-mgmt-timeline-card">
+                    <div class="change-mgmt-timeline-header">
+                        <h3 class="change-mgmt-sidebar-title">
+                            <i data-lucide="history" aria-hidden="true"></i>
+                            Timeline
+                        </h3>
+                    </div>
+                    {% if timeline_events %}
+                    <div class="change-mgmt-timeline" aria-label="Change request lifecycle history">
+                        <ul class="change-mgmt-timeline-list">
+                            {% for entry in timeline_events %}
+                            {% set is_milestone = entry.event_type in ['complete', 'rejection', 'creation'] %}
+                            <li class="change-mgmt-timeline-item change-mgmt-timeline-item--{{ entry.event_type }} {% if is_milestone %}is-milestone{% endif %}">
+                                <span class="change-mgmt-timeline-item-marker" aria-hidden="true">
+                                    {% if entry.event_type == 'creation' %}
+                                    <i data-lucide="file-plus"></i>
+                                    {% elif entry.event_type == 'edit' %}
+                                    <i data-lucide="pencil"></i>
+                                    {% elif entry.event_type == 'approval1' %}
+                                    <i data-lucide="user-check"></i>
+                                    {% elif entry.event_type == 'approval2' %}
+                                    <i data-lucide="rocket"></i>
+                                    {% elif entry.event_type == 'rejection' %}
+                                    <i data-lucide="x-circle"></i>
+                                    {% elif entry.event_type == 'complete' %}
+                                    <i data-lucide="circle-check"></i>
+                                    {% else %}
+                                    <i data-lucide="refresh-ccw"></i>
+                                    {% endif %}
+                                </span>
+                                <div class="change-mgmt-timeline-item-content">
+                                    <span class="change-mgmt-timeline-item-title">
+                                        {% if entry.event_type == 'creation' %}
+                                            Change request created
+                                        {% elif entry.event_type == 'edit' %}
+                                            Edited
+                                        {% elif entry.event_type == 'approval1' %}
+                                            Approved (Step 1)
+                                        {% elif entry.event_type == 'approval2' %}
+                                            Approved (Step 2) — Ready to Execute
+                                        {% elif entry.event_type == 'rejection' %}
+                                            Rejected
+                                        {% elif entry.event_type == 'complete' %}
+                                            Marked complete
+                                        {% else %}
+                                            Status: {{ (entry.old_status or '—')|replace('_', ' ')|title }} → {{ (entry.new_status or '—')|replace('_', ' ')|title }}
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-timeline-item-meta" title="{{ entry.created_at.strftime('%b %d, %Y %H:%M') }}">
+                                        {{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}
+                                        {% if entry.extra %}
+                                        <div class="change-mgmt-timeline-item-extra">{{ entry.extra }}</div>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <p class="change-mgmt-timeline-empty text-muted">No history recorded yet.</p>
+                    {% endif %}
                 </div>
             </aside>
     </div>

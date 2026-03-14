@@ -9,7 +9,7 @@ from sqlalchemy import or_, text
 
 from app_db.base import db
 from app_db.engine import get_sql_engine
-from app_db.models import ChangeRequest
+from app_db.models import ChangeRequest, ChangeRequestActivity
 
 
 def get_project_root() -> Path:
@@ -288,6 +288,13 @@ def create_change_request(
     )
     from app_db.base import db
     db.session.add(cr)
+    db.session.flush()
+    log_change_request_activity(
+        cr_id=cr.id,
+        event_type="creation",
+        performed_by_id=created_by,
+        new_status="draft",
+    )
     db.session.commit()
     return cr
 
@@ -303,6 +310,7 @@ def update_change_request(
     execute_at=None,
     severity: str = "medium",
     attachment_filename: str | None = None,
+    performed_by_id: int | None = None,
 ) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr:
@@ -316,6 +324,12 @@ def update_change_request(
     cr.severity = severity
     if attachment_filename is not None:
         cr.attachment_filename = attachment_filename
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="edit",
+        performed_by_id=performed_by_id,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
@@ -386,15 +400,83 @@ def ensure_change_request_rejection_columns():
         )
 
 
+def ensure_change_request_activity_table():
+    """Create change_request_activity table if it does not exist."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS change_request_activity (
+                    id SERIAL PRIMARY KEY,
+                    change_request_id INTEGER NOT NULL REFERENCES change_requests(id) ON DELETE CASCADE,
+                    event_type VARCHAR(32) NOT NULL,
+                    performed_by_id INTEGER REFERENCES "user"(id),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                    old_status VARCHAR(32),
+                    new_status VARCHAR(32),
+                    extra TEXT
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_change_request_activity_cr_id_created_at
+                ON change_request_activity (change_request_id, created_at)
+                """
+            )
+        )
+
+
+def log_change_request_activity(
+    cr_id: int,
+    event_type: str,
+    performed_by_id: int | None = None,
+    old_status: str | None = None,
+    new_status: str | None = None,
+    extra: str | None = None,
+) -> None:
+    """Log an event for a change request lifecycle."""
+    activity = ChangeRequestActivity(
+        change_request_id=cr_id,
+        event_type=event_type,
+        performed_by_id=performed_by_id,
+        old_status=old_status,
+        new_status=new_status,
+        extra=extra,
+    )
+    db.session.add(activity)
+    # Note: caller is responsible for committing the session or letting it commit later
+
+
+def list_change_request_activity(request_id: int) -> List[ChangeRequestActivity]:
+    """Return activity logs for a change request, oldest first."""
+    return (
+        ChangeRequestActivity.query.filter_by(change_request_id=request_id)
+        .order_by(ChangeRequestActivity.created_at.asc())
+        .all()
+    )
+
+
 def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "draft":
         return None
+    old_status = cr.status
     cr.status = "approved_approval1"
     cr.approved_by_1 = user_id
     cr.rejection_reason = None
     cr.rejected_by = None
     cr.rejected_at = None
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="approval1",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=cr.status,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
@@ -404,11 +486,20 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "approved_approval1":
         return None
+    old_status = cr.status
     cr.status = "ready"
     cr.approved_by_2 = user_id
     cr.rejection_reason = None
     cr.rejected_by = None
     cr.rejected_at = None
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="approval2",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=cr.status,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
@@ -422,6 +513,15 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     cr.rejection_reason = reason
     cr.rejected_by = user_id
     cr.rejected_at = datetime.now(timezone.utc)
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="rejection",
+        performed_by_id=user_id,
+        old_status=cr.status,
+        new_status=cr.status,
+        extra=reason,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
@@ -432,12 +532,22 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "approved_approval1":
         return None
+    old_status = cr.status
     cr.status = "draft"
     cr.approved_by_1 = None
     cr.approved_by_2 = None
     cr.rejection_reason = reason
     cr.rejected_by = user_id
     cr.rejected_at = datetime.now(timezone.utc)
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="rejection",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=cr.status,
+        extra=reason,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
@@ -448,30 +558,50 @@ VALID_STATUSES = ("draft", "approved_approval1", "ready", "complete")
 
 def mark_change_request_complete(
     request_id: int,
+    user_id: int,
     completion_notes: str | None = None,
 ) -> ChangeRequest | None:
     """Mark a change request as complete. Caller must verify: status is ready and user is creator/admin/approval1/approval2."""
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "ready":
         return None
+    old_status = cr.status
     cr.status = "complete"
     cr.completion_notes = (completion_notes or "").strip() or None
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="complete",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=cr.status,
+        extra=completion_notes,
+    )
     from app_db.base import db
     db.session.commit()
     return cr
 
 
-def set_change_request_status(request_id: int, new_status: str) -> ChangeRequest | None:
+def set_change_request_status(request_id: int, new_status: str, user_id: int) -> ChangeRequest | None:
     """Admin-only: change status (e.g. revert approved_approval1 to draft)."""
     cr = get_change_request_by_id(request_id)
     if not cr or new_status not in VALID_STATUSES:
         return None
+    old_status = cr.status
     cr.status = new_status
     if new_status == "draft":
         cr.approved_by_1 = None
         cr.approved_by_2 = None
     elif new_status == "approved_approval1":
         cr.approved_by_2 = None
+    
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="status_change",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=new_status,
+    )
     from app_db.base import db
     db.session.commit()
     return cr

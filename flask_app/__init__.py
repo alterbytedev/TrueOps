@@ -27,6 +27,7 @@ from app_db import (
     can_approve_change_stage1,
     can_approve_change_stage2,
     can_manage_docs,
+    can_mark_change_complete,
     can_see_example_features,
     can_view_admin,
     db,
@@ -40,6 +41,7 @@ from app_db import (
 )
 from app_db.app_settings import ensure_app_settings_table
 from app_db.change_management import (
+    ensure_change_request_activity_table,
     ensure_change_request_completion_notes_column,
     ensure_change_request_pagination_index,
     ensure_change_request_rejection_columns,
@@ -131,6 +133,7 @@ def create_app() -> Flask:
             "current_user_is_requestor": is_requestor(role),
             "current_user_can_approve_change_stage1": can_approve_change_stage1(role),
             "current_user_can_approve_change_stage2": can_approve_change_stage2(role),
+            "current_user_can_mark_change_complete": can_mark_change_complete(role),
         }
 
     # ── Security headers ─────────────────────────────────────────────────────
@@ -214,6 +217,7 @@ def create_app() -> Flask:
         ensure_change_request_rejection_columns()
         ensure_change_request_completion_notes_column()
         ensure_change_request_pagination_index()
+        ensure_change_request_activity_table()
         ensure_service_desk_tables()
 
     return app
