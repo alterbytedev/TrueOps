@@ -38,110 +38,199 @@
             "closed": "Ticket has been archived"
         } %}
         {% set current_stage = service_desk_status_stages.get(ticket.status, 1) %}
-        <div class="service-desk-status-stepper" role="progressbar" aria-valuenow="{{ current_stage }}" aria-valuemin="1" aria-valuemax="5" aria-label="Ticket status progress" aria-valuetext="{{ ticket.status.replace('_',' ') | title }}">
-            <div class="service-desk-stepper-track">
-                <div class="service-desk-stepper-progress service-desk-stepper-progress-{{ ticket.status }}"></div>
-            </div>
-            <ol class="service-desk-stepper-steps">
-                {% for step in service_desk_status_steps %}
-                    {% set step_stage = service_desk_status_stages.get(step.value, loop.index0 + 1) %}
-                    {% set step_classes = "service-desk-stepper-step" %}
-                    {% if step_stage < current_stage %}
-                        {% set step_classes = step_classes + " is-complete" %}
-                    {% elif step_stage == current_stage %}
-                        {% set step_classes = step_classes + " is-current" %}
-                        {% if ticket.status == "closed" or ticket.status == "resolved" %}
-                            {% set step_classes = step_classes + " is-complete" %}
-                        {% endif %}
-                    {% endif %}
-                    <li class="{{ step_classes }}">
-                        <span class="service-desk-stepper-icon" aria-hidden="true">
-                            {% if step_stage < current_stage or (step_stage == current_stage and (ticket.status == 'closed' or ticket.status == 'resolved')) %}
-                            <i data-lucide="check"></i>
-                            {% else %}
-                            <i data-lucide="{{ step.icon }}"></i>
-                            {% endif %}
-                        </span>
-                        <div class="service-desk-stepper-content">
-                            <span class="service-desk-stepper-label">{{ step.label }}</span>
-                            {% if step.value == "in_progress" and ticket.assignee_id and ticket.status == "in_progress" %}
-                            <span class="service-desk-stepper-meta" title="Assigned to {{ user_map.get(ticket.assignee_id, 'Team') }}">
-                                {{ user_map.get(ticket.assignee_id, "Team") }}
-                            </span>
-                            {% endif %}
-                            {% if step.value == "pending" and ticket.status == "pending" and pending_logs %}
-                                {% set last_log = pending_logs[0] %}
-                                <span class="service-desk-stepper-meta" title="Reason: {{ last_log.reason }}">
-                                    {{ last_log.reason }}
-                                </span>
-                            {% endif %}
-                        </div>
-                    </li>
-                {% endfor %}
-            </ol>
-        </div>
-
-        <header class="service-desk-view-toolbar">
-            <div class="service-desk-view-badges">
-                <span class="service-desk-badge service-desk-badge--type">
-                    {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
-                </span>
-                <span class="service-desk-badge service-desk-badge--priority">{{ ticket.priority }}</span>
-                <span class="service-desk-badge service-desk-badge--status">{{ ticket.status }}</span>
-            </div>
-            <div class="service-desk-view-actions">
-                {% if can_edit %}
-                <a href="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" class="btn btn-secondary btn-small">
-                    <i data-lucide="pencil" aria-hidden="true"></i>
-                    Edit
-                </a>
-                {% endif %}
-                {% if can_delete %}
-                <form method="POST" action="{{ url_for('service_desk.delete', ticket_id=ticket.id) }}" class="service-desk-inline-form">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-danger btn-small">
-                        <i data-lucide="trash-2" aria-hidden="true"></i>
-                        Delete
-                    </button>
-                </form>
-                {% endif %}
-            </div>
-        </header>
 
         <div class="service-desk-view-layout">
             <div class="service-desk-view-main">
                 <div class="card service-desk-view-card">
+                    <header class="service-desk-view-toolbar">
+                        <div class="service-desk-view-badges">
+                            <span class="service-desk-badge service-desk-badge--type">
+                                {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
+                            </span>
+                            <span class="service-desk-badge service-desk-badge--priority">{{ ticket.priority }}</span>
+                        </div>
+                        <div class="service-desk-view-actions">
+                            {% if can_edit %}
+                            <a href="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" class="btn btn-primary btn-small service-desk-edit-btn">
+                                <i data-lucide="pencil" aria-hidden="true"></i>
+                                <span>Edit</span>
+                            </a>
+                            {% endif %}
+                            {% if can_delete %}
+                                <form method="POST" action="{{ url_for('service_desk.delete', ticket_id=ticket.id) }}" class="service-desk-inline-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger btn-small service-desk-action-btn">
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        <span>Delete</span>
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </header>
                     <header class="service-desk-view-hero">
-                        <div>
-                            <h1>{{ ticket.title }}</h1>
-                            <p class="service-desk-subtitle">{{ ticket.category or "General" }}</p>
+                        <div class="service-desk-hero-title-block">
+                            <h1 class="service-desk-hero-title">{{ ticket.title }}</h1>
+                            <span class="service-desk-hero-category">{{ ticket.category or "General" }}</span>
                         </div>
                         <div class="service-desk-meta-stack">
-                            <div>
+                            <div class="service-desk-meta-item">
                                 <span class="service-desk-meta-label">
                                     <i data-lucide="user" aria-hidden="true"></i>
                                     Requester
                                 </span>
-                                <p>{{ user_map.get(ticket.requester_id, "Unknown") }}</p>
+                                <span class="service-desk-meta-value">{{ user_map.get(ticket.requester_id, "Unknown") }}</span>
                             </div>
                             {% if not is_requestor_portal %}
-                            <div>
+                            <div class="service-desk-meta-item">
                                 <span class="service-desk-meta-label">
                                     <i data-lucide="user-check" aria-hidden="true"></i>
                                     Assignee
                                 </span>
-                                <p>{{ user_map.get(ticket.assignee_id, "Unassigned") if ticket.assignee_id else "Unassigned" }}</p>
+                                <span class="service-desk-meta-value">{{ user_map.get(ticket.assignee_id, "Unassigned") if ticket.assignee_id else "Unassigned" }}</span>
                             </div>
                             {% endif %}
-                            <div>
+                            <div class="service-desk-meta-item">
                                 <span class="service-desk-meta-label">
                                     <i data-lucide="calendar" aria-hidden="true"></i>
                                     Updated
                                 </span>
-                                <p>{{ ticket.updated_at.strftime('%b %d, %Y %H:%M') if ticket.updated_at else '—' }}</p>
+                                <span class="service-desk-meta-value">{{ ticket.updated_at.strftime('%b %d, %Y %H:%M') if ticket.updated_at else '—' }}</span>
                             </div>
                         </div>
                     </header>
+
+                    <section class="service-desk-status-stepper-section" aria-labelledby="stepper-heading">
+                        <div class="sd-status-sla-header">
+                            <h2 id="stepper-heading" class="sd-status-sla-title">
+                                <i data-lucide="git-branch" aria-hidden="true"></i>
+                                Status &amp; SLA
+                            </h2>
+                            <div class="sd-current-status-pill">
+                                {% for step in service_desk_status_steps %}
+                                    {% if step.value == ticket.status %}
+                                        <span class="sd-current-status-label">{{ step.label }}</span>
+                                        {% if ticket.status == "in_progress" and ticket.assignee_id %}
+                                        <span class="sd-current-status-meta">{{ user_map.get(ticket.assignee_id, "Team") }}</span>
+                                        {% elif ticket.status == "pending" and pending_logs %}
+                                        <span class="sd-current-status-meta" title="{{ pending_logs[0].reason }}">{{ pending_logs[0].reason }}</span>
+                                        {% endif %}
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="service-desk-status-and-sla">
+                            <div class="sd-stepper-block" role="progressbar" aria-valuenow="{{ current_stage }}" aria-valuemin="1" aria-valuemax="5" aria-label="Ticket status progress" aria-valuetext="{{ ticket.status.replace('_',' ') | title }}">
+                                <div class="service-desk-stepper-track">
+                                    <div class="service-desk-stepper-progress service-desk-stepper-progress-{{ ticket.status }}"></div>
+                                </div>
+                                <ol class="service-desk-stepper-steps">
+                                    {% for step in service_desk_status_steps %}
+                                        {% set step_stage = service_desk_status_stages.get(step.value, loop.index0 + 1) %}
+                                        {% set step_classes = "service-desk-stepper-step" %}
+                                        {% if step_stage < current_stage %}
+                                            {% set step_classes = step_classes + " is-complete" %}
+                                        {% elif step_stage == current_stage %}
+                                            {% set step_classes = step_classes + " is-current" %}
+                                            {% if ticket.status == "closed" or ticket.status == "resolved" %}
+                                                {% set step_classes = step_classes + " is-complete" %}
+                                            {% endif %}
+                                        {% endif %}
+                                        <li class="{{ step_classes }}">
+                                            <span class="service-desk-stepper-icon" aria-hidden="true">
+                                                {% if step_stage < current_stage or (step_stage == current_stage and (ticket.status == 'closed' or ticket.status == 'resolved')) %}
+                                                <i data-lucide="check"></i>
+                                                {% else %}
+                                                <i data-lucide="{{ step.icon }}"></i>
+                                                {% endif %}
+                                            </span>
+                                            <span class="service-desk-stepper-label">{{ step.label }}</span>
+                                        </li>
+                                    {% endfor %}
+                                </ol>
+                            </div>
+                            <div class="sd-sla-inline" id="slaTimerCard"
+                                 data-status="{{ ticket.status }}"
+                                 data-timer-started-at="{{ timer_started_at_iso or '' }}"
+                                 data-timer-paused-at="{{ timer_paused_at_iso or '' }}"
+                                 data-accumulated-active="{{ active_seconds }}"
+                                 data-accumulated-paused="{{ paused_seconds }}">
+                                <div class="sd-sla-inline-head">
+                                    <span class="sd-sla-inline-title">
+                                        <i data-lucide="timer" aria-hidden="true"></i>
+                                        SLA
+                                    </span>
+                                    {% set timer_state = 'stopped' if ticket.status in ['resolved', 'closed'] else ('paused' if ticket.status == 'pending' else 'running') %}
+                                    <span class="sd-timer-status-badge sd-timer-status-badge--{{ timer_state }}">{{ timer_state|title }}</span>
+                                </div>
+                                {% if sla_state %}
+                                <div class="sd-sla-inline-bar">
+                                    <div class="sd-sla-progress-bar" title="{{ (active_seconds / sla_state.target_seconds * 100)|round(1) }}% consumed">
+                                        {% set consumed_percent = (active_seconds / sla_state.target_seconds * 100)|round(0) %}
+                                        {% if consumed_percent > 100 %}{% set consumed_percent = 100 %}{% endif %}
+                                        <div class="sd-sla-progress-fill sd-sla-progress-fill--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}" style="--consumed-width: {{ consumed_percent }}%; width: var(--consumed-width);"></div>
+                                    </div>
+                                </div>
+                                <div class="sd-sla-inline-metrics">
+                                    <span class="sd-sla-inline-metric">
+                                        <em>Target</em>
+                                        <strong>{{ (sla_state.target_seconds / 3600)|round(1) }}h</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-metric {{ 'sd-sla-metric-value--breached' if sla_state.breached else ('sd-sla-metric-value--at_risk' if sla_state.at_risk else '') }}">
+                                        <em>Remaining</em>
+                                        <strong>
+                                            {% if sla_state.breached %}
+                                                Overdue
+                                            {% else %}
+                                                {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m
+                                            {% endif %}
+                                        </strong>
+                                    </span>
+                                </div>
+                                {% endif %}
+                                <div class="sd-sla-inline-timer">
+                                    <span class="sd-sla-inline-timer-item">
+                                        <em>Active</em>
+                                        <strong id="timerActiveLive">{{ active_seconds }}</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-timer-item">
+                                        <em>Paused</em>
+                                        <strong id="timerPausedLive">{{ paused_seconds }}</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-timer-item">
+                                        <em>Total</em>
+                                        <strong id="timerTotalDisplay" data-seconds="{{ active_seconds + paused_seconds }}">{{ active_seconds + paused_seconds }}</strong>
+                                    </span>
+                                </div>
+                                {% if pending_logs %}
+                                <div class="sd-pending-section sd-pending-section--inline">
+                                    <button class="sd-pending-toggle" type="button" onclick="this.parentElement.classList.toggle('is-open')">
+                                        <span>Pending History ({{ pending_logs|length }})</span>
+                                        <i data-lucide="chevron-down"></i>
+                                    </button>
+                                    <div class="sd-pending-content">
+                                        <ul class="sd-pending-history-list">
+                                            {% for log in pending_logs %}
+                                            <li class="sd-pending-history-item">
+                                                <div class="sd-pending-item-header">
+                                                    <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
+                                                    <span class="sd-pending-duration {% if not log.paused_duration_seconds %}is-ongoing{% else %}is-completed{% endif %}">
+                                                        {% if log.paused_duration_seconds %}
+                                                            {{ (log.paused_duration_seconds / 60)|int }}m
+                                                        {% else %}
+                                                            Ongoing
+                                                        {% endif %}
+                                                    </span>
+                                                </div>
+                                                <span class="sd-pending-meta">{{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%H:%M') }}{% endif %}</span>
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </section>
 
                     <div class="service-desk-view-body">
                         <section class="service-desk-section">
@@ -399,102 +488,6 @@
                     </div>
                     {% endif %}
                 {% endif %}
-
-                <div class="service-desk-sidebar-card sd-timer-card" id="slaTimerCard"
-                     data-status="{{ ticket.status }}"
-                     data-timer-started-at="{{ timer_started_at_iso or '' }}"
-                     data-timer-paused-at="{{ timer_paused_at_iso or '' }}"
-                     data-accumulated-active="{{ active_seconds }}"
-                     data-accumulated-paused="{{ paused_seconds }}">
-                    
-                    <div class="sd-sidebar-card-header">
-                        <h3 class="service-desk-sidebar-title">
-                            <i data-lucide="timer" aria-hidden="true"></i>
-                            SLA Progress
-                        </h3>
-                        {% set timer_state = 'stopped' if ticket.status in ['resolved', 'closed'] else ('paused' if ticket.status == 'pending' else 'running') %}
-                        <span class="sd-timer-status-badge sd-timer-status-badge--{{ timer_state }}">
-                            {{ timer_state|title }}
-                        </span>
-                    </div>
-
-                    {% if sla_state %}
-                    <div class="sd-sla-visual">
-                        <div class="sd-sla-progress-bar" title="{{ (active_seconds / sla_state.target_seconds * 100)|round(1) }}% consumed">
-                            {% set consumed_percent = (active_seconds / sla_state.target_seconds * 100)|round(0) %}
-                            {% if consumed_percent > 100 %}{% set consumed_percent = 100 %}{% endif %}
-                            <div class="sd-sla-progress-fill sd-sla-progress-fill--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}" style="--consumed-width: {{ consumed_percent }}%; width: var(--consumed-width);"></div>
-                        </div>
-                        <div class="sd-sla-metrics">
-                            <div class="sd-sla-metric">
-                                <span class="sd-sla-metric-label">Target</span>
-                                <span class="sd-sla-metric-value">{{ (sla_state.target_seconds / 3600)|round(1) }}h</span>
-                            </div>
-                            <div class="sd-sla-metric">
-                                <span class="sd-sla-metric-label">Remaining</span>
-                                <span class="sd-sla-metric-value {{ 'sd-sla-metric-value--breached' if sla_state.breached else ('sd-sla-metric-value--at_risk' if sla_state.at_risk else '') }}">
-                                    {% if sla_state.breached %}
-                                        Overdue
-                                    {% else %}
-                                        {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m
-                                    {% endif %}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    <div class="sd-timer-stats">
-                        <div class="sd-timer-stat-main">
-                            <span class="sd-timer-stat-label">Active Duration</span>
-                            <span class="sd-timer-stat-value" id="timerActiveLive">
-                                {{ active_seconds }}
-                            </span>
-                        </div>
-                        <div class="sd-timer-stat-grid">
-                            <div class="sd-timer-stat">
-                                <span class="sd-timer-stat-label">Paused</span>
-                                <span class="sd-timer-stat-value" id="timerPausedLive">
-                                    {{ paused_seconds }}
-                                </span>
-                            </div>
-                            <div class="sd-timer-stat">
-                                <span class="sd-timer-stat-label">Total Elapsed</span>
-                                <span class="sd-timer-stat-value" id="timerTotalDisplay" data-seconds="{{ active_seconds + paused_seconds }}">
-                                    {{ active_seconds + paused_seconds }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {% if pending_logs %}
-                    <div class="sd-pending-section">
-                        <button class="sd-pending-toggle" type="button" onclick="this.parentElement.classList.toggle('is-open')">
-                            <span>Pending History ({{ pending_logs|length }})</span>
-                            <i data-lucide="chevron-down"></i>
-                        </button>
-                        <div class="sd-pending-content">
-                            <ul class="sd-pending-history-list">
-                                {% for log in pending_logs %}
-                                <li class="sd-pending-history-item">
-                                    <div class="sd-pending-item-header">
-                                        <span class="sd-pending-reason" title="{{ log.reason }}">{{ log.reason }}</span>
-                                        <span class="sd-pending-duration {% if not log.paused_duration_seconds %}is-ongoing{% else %}is-completed{% endif %}">
-                                            {% if log.paused_duration_seconds %}
-                                                {{ (log.paused_duration_seconds / 60)|int }}m
-                                            {% else %}
-                                                Ongoing
-                                            {% endif %}
-                                        </span>
-                                    </div>
-                                    <span class="sd-pending-meta">{{ log.paused_at.strftime('%b %d, %H:%M') }}{% if log.resumed_at %} — {{ log.resumed_at.strftime('%H:%M') }}{% endif %}</span>
-                                </li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    </div>
-                    {% endif %}
-                </div>
 
                 <div class="service-desk-sidebar-card">
                     <div class="sd-sidebar-card-header">

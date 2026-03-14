@@ -73,24 +73,94 @@ body.service-desk-view-page .container > * {
     font-weight: 600;
 }
 
-/* ===== Status stepper — refined modern design ===== */
-.service-desk-status-stepper {
-    margin: 1.5rem 0 1rem;
-    padding: 2.25rem 1.75rem 1.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+/* ===== Status & SLA section — redesigned ===== */
+.service-desk-status-stepper-section {
+    padding: 2rem 2rem 2.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Header row: title + current status pill */
+.sd-status-sla-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+}
+
+.sd-status-sla-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+}
+
+.sd-status-sla-title .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.8;
+}
+
+.sd-current-status-pill {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 1rem;
     background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+}
+
+.sd-current-status-label {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--foreground);
+}
+
+.sd-current-status-meta {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--border);
+    max-width: 12rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Horizontal layout: stepper (left) + SLA inline (right), no cards */
+.service-desk-status-and-sla {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2rem 2.5rem;
+}
+
+/* —— Stepper block (no card) —— */
+.sd-stepper-block {
     position: relative;
-    overflow: hidden; /* To contain the progress track if it goes out */
+    overflow: hidden;
+    padding: 0.5rem 0.25rem 0.25rem;
+    margin: 0;
+    flex: 1 1 320px;
+    min-width: 0;
 }
 
 .service-desk-stepper-track {
     position: absolute;
-    top: calc(2.25rem + 18px); /* Padding-top + half icon height (36px/2) */
-    left: 4.5rem; /* Offset for first and last icon centering */
-    right: 4.5rem;
-    height: 3px;
+    top: calc(0.5rem + 20px);
+    left: 2.75rem;
+    right: 2.75rem;
+    height: 4px;
     background: var(--muted);
     border-radius: var(--radius-pill);
     z-index: 1;
@@ -139,14 +209,14 @@ body.service-desk-view-page .container > * {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.65rem;
     min-width: 0;
     position: relative;
 }
 
 .service-desk-stepper-icon {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -155,7 +225,7 @@ body.service-desk-view-page .container > * {
     border: 2px solid var(--muted);
     color: var(--muted-foreground);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 0 0 4px var(--background); /* Creates the gap between icon and track */
+    box-shadow: 0 0 0 4px var(--background);
 }
 
 .service-desk-stepper-icon .lucide {
@@ -174,11 +244,10 @@ body.service-desk-view-page .container > * {
     background: var(--background);
     border-color: var(--status-info);
     color: var(--status-info);
-    box-shadow: 0 0 0 4px var(--background), 0 0 12px color-mix(in srgb, var(--status-info) 25%, transparent);
-    transform: scale(1.1);
+    box-shadow: 0 0 0 4px var(--background), 0 0 14px color-mix(in srgb, var(--status-info) 30%, transparent);
+    transform: scale(1.08);
 }
 
-/* Pulsing effect for the current active step icon */
 .service-desk-stepper-step.is-current .service-desk-stepper-icon::after {
     content: '';
     position: absolute;
@@ -201,14 +270,14 @@ body.service-desk-view-page .container > * {
     background: var(--status-success);
     border-color: var(--status-success);
     color: white;
-    box-shadow: 0 0 0 4px var(--background), 0 0 12px color-mix(in srgb, var(--status-success) 25%, transparent);
+    box-shadow: 0 0 0 4px var(--background), 0 0 14px color-mix(in srgb, var(--status-success) 25%, transparent);
 }
 
 .service-desk-stepper-label {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     color: var(--muted-foreground);
     text-align: center;
     transition: color 0.3s;
@@ -222,41 +291,197 @@ body.service-desk-view-page .container > * {
     color: var(--status-success-dark, var(--foreground));
 }
 
-.service-desk-stepper-meta {
-    font-size: 0.675rem;
-    font-weight: 500;
+/* —— SLA inline (no card): horizontal components, no nested row —— */
+.sd-sla-inline {
+    flex: 1 1 340px;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+}
+
+.sd-sla-inline-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.sd-sla-inline-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     color: var(--muted-foreground);
-    text-align: center;
-    padding: 0.25rem 0.5rem;
-    background: var(--muted);
-    border-radius: var(--radius-sm);
-    margin-top: -0.25rem;
-    max-width: 90%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+}
+
+.sd-sla-inline-title .lucide {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    opacity: 0.85;
+}
+
+.sd-sla-inline-bar {
+    flex: 1 1 120px;
+    min-width: 80px;
+    max-width: 180px;
+}
+
+.sd-sla-inline-bar .sd-sla-progress-bar {
+    height: 6px;
+    margin: 0;
+    border-radius: var(--radius-pill);
+}
+
+.sd-sla-inline-metrics {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+}
+
+.sd-sla-inline-metric {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    font-size: 0.75rem;
+}
+
+.sd-sla-inline-metric em {
+    font-style: normal;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+}
+
+.sd-sla-inline-metric strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--foreground);
+}
+
+.sd-sla-inline-metric.sd-sla-metric-value--at_risk strong {
+    color: var(--status-warning-dark);
+}
+
+.sd-sla-inline-metric.sd-sla-metric-value--breached strong {
+    color: var(--status-danger, #ef4444);
+}
+
+.sd-sla-inline-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem 1.25rem;
+    flex-shrink: 0;
+}
+
+.sd-sla-inline-timer-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    font-size: 0.75rem;
+}
+
+.sd-sla-inline-timer-item em {
+    font-style: normal;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+}
+
+.sd-sla-inline-timer-item strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--foreground);
+}
+
+.sd-pending-section--inline {
+    flex-basis: 100%;
+    width: 100%;
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
 }
 
 @media (max-width: 960px) {
+    .service-desk-status-stepper-section {
+        padding: 1.5rem 1.25rem;
+    }
+
+    .service-desk-status-and-sla {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.5rem;
+    }
+
+    .sd-stepper-block {
+        flex: 1 1 auto;
+    }
+
+    .sd-sla-inline {
+        flex: 1 1 auto;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--border);
+    }
+
+    .sd-sla-inline-bar {
+        width: 100%;
+        max-width: 240px;
+    }
+
     .service-desk-stepper-track {
-        left: 2rem;
-        right: 2rem;
+        left: 2.25rem;
+        right: 2.25rem;
     }
 }
 
 @media (max-width: 640px) {
-    .service-desk-status-stepper {
-        padding: 1.5rem 1rem;
+    .service-desk-status-stepper-section {
+        padding: 1.25rem 1rem;
     }
-    
+
+    .sd-status-sla-header {
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 1.25rem;
+    }
+
+    .sd-current-status-pill {
+        width: 100%;
+    }
+
+    .sd-current-status-meta {
+        max-width: none;
+    }
+
+    .service-desk-status-and-sla {
+        gap: 1.25rem;
+    }
+
+    .sd-stepper-block {
+        padding: 0.5rem 0.5rem 0.25rem;
+    }
+
     .service-desk-stepper-track {
-        display: none; /* Hide horizontal track on mobile */
+        display: none;
     }
 
     .service-desk-stepper-steps {
         flex-direction: column;
         align-items: flex-start;
-        gap: 1.25rem;
+        gap: 1rem;
     }
 
     .service-desk-stepper-step {
@@ -264,15 +489,15 @@ body.service-desk-view-page .container > * {
         width: 100%;
         justify-content: flex-start;
         text-align: left;
-        gap: 1rem;
+        gap: 0.75rem;
     }
 
     .service-desk-stepper-step::before {
         content: '';
         position: absolute;
-        top: 36px;
-        left: 18px;
-        bottom: -1.25rem;
+        top: 40px;
+        left: 20px;
+        bottom: -1rem;
         width: 2px;
         background: var(--border);
         z-index: -1;
@@ -290,10 +515,9 @@ body.service-desk-view-page .container > * {
         font-size: 0.8125rem;
         text-align: left;
     }
-    
-    .service-desk-stepper-meta {
-        margin-top: 0;
-        margin-left: auto;
+
+    .sd-sla-inline-timer {
+        flex-wrap: wrap;
     }
 }
 
@@ -490,6 +714,12 @@ body.service-desk-view-page .container > * {
     text-transform: uppercase;
     letter-spacing: 0.05em;
     border: 1px solid transparent;
+}
+
+.service-desk-badge--type {
+    background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+    color: var(--muted-foreground);
+    border-color: var(--border);
 }
 
 .service-desk-badge--priority {
@@ -977,14 +1207,15 @@ body.service-desk-view-page .container > * {
 }
 
 /* ===== View page toolbar — refined ===== */
-.service-desk-view-toolbar {
+/* Toolbar is first section inside the ticket card — no gradient, matches card flow */
+.service-desk-view-card > .service-desk-view-toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 1rem;
-    padding: 0.5rem 0 1.25rem;
-    margin-bottom: 0.5rem;
+    padding: 1.25rem 2rem;
+    background: transparent;
     border-bottom: 1px solid var(--border);
 }
 
@@ -999,6 +1230,18 @@ body.service-desk-view-page .container > * {
     display: flex;
     gap: 0.5rem;
     align-items: center;
+    margin-left: auto; /* Keep actions at card’s right (outer) edge */
+}
+
+.service-desk-view-actions .btn {
+    gap: 0.5rem;
+    width: auto;
+}
+
+.service-desk-view-actions .btn .lucide {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
 }
 
 .service-desk-view-layout {
@@ -1047,57 +1290,62 @@ body.service-desk-view-page .container > * {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 1.5rem;
-    padding: 2.5rem 2rem;
-    background: linear-gradient(180deg, var(--sd-surface-alt) 0%, transparent 100%);
+    align-items: center;
+    gap: 1.5rem 2rem;
+    padding: 2rem 2rem;
     border-bottom: 1px solid var(--border);
-    position: relative;
 }
 
-.service-desk-view-hero h1 {
+.service-desk-hero-title-block {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.service-desk-hero-title {
     margin: 0 0 0.5rem 0;
-    font-size: 1.75rem;
+    font-size: 1.625rem;
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.025em;
+    line-height: 1.3;
+    letter-spacing: -0.03em;
     color: var(--foreground);
 }
 
-.service-desk-view-hero .service-desk-subtitle {
-    font-size: 0.9375rem;
-    font-weight: 500;
+.service-desk-hero-category {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     color: var(--muted-foreground);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.service-desk-view-hero .service-desk-subtitle::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--status-info);
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
+    border: 1px solid var(--border);
 }
 
 .service-desk-meta-stack {
     display: flex;
-    gap: 2.5rem;
-    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: stretch;
 }
 
-.service-desk-meta-stack > div {
+.service-desk-meta-item {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.25rem;
+    padding: 0.65rem 1rem;
+    min-width: 0;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--background);
 }
 
 .service-desk-meta-label {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.75rem;
+    gap: 0.35rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1105,16 +1353,16 @@ body.service-desk-view-page .container > * {
 }
 
 .service-desk-meta-label .lucide {
-    width: 0.875rem;
-    height: 0.875rem;
-    opacity: 0.7;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    opacity: 0.75;
 }
 
-.service-desk-meta-stack p {
-    margin: 0;
-    font-size: 0.9375rem;
+.service-desk-meta-value {
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--foreground);
+    line-height: 1.3;
 }
 
 .service-desk-view-body {
@@ -1347,6 +1595,10 @@ body.service-desk-view-page .container > * {
         width: 100%;
     }
 
+    .service-desk-view-card > .service-desk-view-toolbar {
+        padding: 1rem 1.25rem;
+    }
+
     .service-desk-view-toolbar {
         flex-direction: column;
         align-items: stretch;
@@ -1363,11 +1615,16 @@ body.service-desk-view-page .container > * {
 
     .service-desk-view-hero {
         flex-direction: column;
+        align-items: stretch;
         padding: 1.5rem 1.25rem;
     }
 
+    .service-desk-hero-title-block {
+        flex: none;
+    }
+
     .service-desk-meta-stack {
-        text-align: left;
+        display: grid;
         grid-template-columns: repeat(2, 1fr);
     }
 
@@ -1377,16 +1634,35 @@ body.service-desk-view-page .container > * {
 }
 
 @media (max-width: 640px) {
+    .service-desk-view-card > .service-desk-view-toolbar {
+        padding: 1rem;
+    }
+
     .service-desk-meta-stack {
         grid-template-columns: 1fr;
     }
+}
 
+/* Legacy: subtitle class may appear elsewhere */
+.service-desk-view-hero .service-desk-subtitle {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
 }
 
 /* ===== Improved SLA Timer Card UI/UX ===== */
 .sd-timer-card {
     margin-top: 0;
     padding: 1.5rem;
+}
+
+/* SLA timer when inline in Status & SLA section — unified with stepper */
+.sd-timer-card--inline {
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    min-width: 0;
 }
 
 .sd-timer-header {
