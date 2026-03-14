@@ -2,7 +2,7 @@ from sqlalchemy import text
 
 from app_db.engine import get_sql_engine
 
-ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin")
+ROLE_CHOICES = ("viewer", "editor", "approval1", "approval2", "admin", "customer")
 ALLOWED_ROLES = set(ROLE_CHOICES)
 DEFAULT_ROLE = "viewer"
 EDITOR_MENU_ROLES = {"editor", "approval1", "approval2", "admin"}

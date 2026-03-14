@@ -11,6 +11,7 @@ from typing import Dict, List
 
 from sqlalchemy import or_, text
 
+from app_db.app_settings import get_sla_target_hours
 from app_db.base import db
 from app_db.engine import get_sql_engine
 from app_db.models import ServiceDeskComment, ServiceDeskPendingLog, ServiceDeskTicket
@@ -145,6 +146,11 @@ def ensure_service_desk_tables():
                 CREATE INDEX IF NOT EXISTS ix_service_desk_pending_log_ticket_id
                 ON service_desk_pending_log (ticket_id)
                 """
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE service_desk_tickets ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMP WITH TIME ZONE"
             )
         )
 
@@ -351,6 +357,38 @@ def compute_current_paused_seconds(ticket: ServiceDeskTicket) -> int:
     return base
 
 
+def get_sla_target_seconds(priority: str) -> int:
+    """Return SLA target in seconds for the given priority."""
+    return int(get_sla_target_hours(priority) * 3600)
+
+
+def compute_sla_state(ticket: ServiceDeskTicket) -> Dict[str, object]:
+    """Return SLA state for a ticket: target_seconds, elapsed_seconds, remaining_seconds, at_risk, breached, escalated."""
+    elapsed = compute_current_active_seconds(ticket)
+    target = get_sla_target_seconds(ticket.priority or "medium")
+    remaining = target - elapsed
+    breached = elapsed >= target
+    at_risk = not breached and 0 <= remaining < 0.25 * target
+    return {
+        "target_seconds": target,
+        "elapsed_seconds": elapsed,
+        "remaining_seconds": remaining,
+        "at_risk": at_risk,
+        "breached": breached,
+        "escalated": ticket.escalated_at is not None,
+    }
+
+
+def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, object]) -> None:
+    """If ticket is at_risk or breached and not yet escalated, set escalated_at and commit."""
+    if not sla_state.get("at_risk") and not sla_state.get("breached"):
+        return
+    if ticket.escalated_at is not None:
+        return
+    ticket.escalated_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+
 def set_ticket_status(
     ticket_id: int,
     new_status: str,
@@ -391,6 +429,9 @@ def set_ticket_status(
             latest.paused_duration_seconds = max(
                 0, int((now - latest.paused_at).total_seconds())
             )
+    elif old_status == "resolved" and new_status in ("open", "in_progress"):
+        ticket.timer_started_at = now
+        ticket.resolved_at = None
     elif new_status in ("resolved", "closed"):
         if ticket.timer_started_at:
             _bank_active_seconds(ticket, now)

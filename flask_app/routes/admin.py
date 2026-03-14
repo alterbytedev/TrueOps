@@ -2,7 +2,12 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app_db import ROLE_CHOICES, User, db, normalize_role
-from app_db.app_settings import get_allow_signup, set_allow_signup
+from app_db.app_settings import (
+    get_allow_signup,
+    get_sla_target_hours,
+    set_allow_signup,
+    set_sla_target_hours,
+)
 from app_db.audit import get_recent_audit_logs, log_audit
 from flask_app.routes.permissions import role_required
 
@@ -25,6 +30,10 @@ def admin():
         roles=ROLE_CHOICES,
         allow_signup_setting=get_allow_signup(),
         audit_logs=audit_logs,
+        sla_critical_hours=get_sla_target_hours("critical"),
+        sla_high_hours=get_sla_target_hours("high"),
+        sla_medium_hours=get_sla_target_hours("medium"),
+        sla_low_hours=get_sla_target_hours("low"),
     )
 
 
@@ -41,6 +50,31 @@ def admin_settings():
         details=f"allow_signup set to {allowed}",
     )
     flash("Site settings updated.")
+    return redirect(url_for("admin.admin"))
+
+
+@bp.route("/admin/service-desk-sla", methods=["POST"])
+@login_required
+@role_required("admin", message="Access denied: Admins only.")
+def admin_service_desk_sla():
+    try:
+        critical = max(0.25, min(720, float(request.form.get("sla_critical_hours") or 4)))
+        high = max(0.25, min(720, float(request.form.get("sla_high_hours") or 8)))
+        medium = max(0.25, min(720, float(request.form.get("sla_medium_hours") or 24)))
+        low = max(0.25, min(720, float(request.form.get("sla_low_hours") or 72)))
+    except (TypeError, ValueError):
+        flash("Invalid SLA hours. Use numbers between 0.25 and 720.")
+        return redirect(url_for("admin.admin"))
+    set_sla_target_hours("critical", critical)
+    set_sla_target_hours("high", high)
+    set_sla_target_hours("medium", medium)
+    set_sla_target_hours("low", low)
+    log_audit(
+        action="settings.service_desk_sla",
+        resource_type="setting",
+        details=f"SLA targets: critical={critical}h, high={high}h, medium={medium}h, low={low}h",
+    )
+    flash("Service Desk SLA targets updated.")
     return redirect(url_for("admin.admin"))
 
 

@@ -103,10 +103,12 @@
                                 <span class="service-desk-meta-label">Requester</span>
                                 <p>{{ user_map.get(ticket.requester_id, "Unknown") }}</p>
                             </div>
+                            {% if not is_customer_portal %}
                             <div>
                                 <span class="service-desk-meta-label">Assignee</span>
                                 <p>{{ user_map.get(ticket.assignee_id, "Unassigned") if ticket.assignee_id else "Unassigned" }}</p>
                             </div>
+                            {% endif %}
                             <div>
                                 <span class="service-desk-meta-label">Updated</span>
                                 <p>{{ ticket.updated_at.strftime('%b %d, %Y %H:%M') if ticket.updated_at else '—' }}</p>
@@ -172,7 +174,7 @@
                                     <label class="form-label" for="comment_body">Comment</label>
                                     <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
                                 </div>
-                                {% if is_staff %}
+                                {% if is_staff and not is_customer_portal %}
                                 <div class="form-group service-desk-checkbox">
                                     <label>
                                         <input type="checkbox" name="is_internal" value="1">
@@ -190,6 +192,9 @@
                 </div>
             </div>
             <aside class="service-desk-view-sidebar">
+                {% if not is_customer_portal %}
+                {% if ticket.status != 'closed' %}
+                {% if can_assign %}
                 <div class="service-desk-sidebar-card">
                     <h3 class="service-desk-sidebar-title">
                         <i data-lucide="user-check" aria-hidden="true"></i>
@@ -209,6 +214,7 @@
                         <button type="submit" class="btn btn-secondary">Update Assignee</button>
                     </form>
                 </div>
+                {% endif %}
 
                 <div class="service-desk-sidebar-card">
                     <h3 class="service-desk-sidebar-title">
@@ -221,13 +227,26 @@
                             <label class="form-label" for="status">New status</label>
                             <select class="form-control form-select" name="status" id="status" required>
                                 {% for value in statuses %}
+                                {% if (value != 'resolved' or can_resolve) and (value != 'closed' or can_close) %}
                                 <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                                {% endif %}
                                 {% endfor %}
                             </select>
                         </div>
                         <button type="submit" class="btn btn-secondary" id="statusSubmitBtn">Change Status</button>
                     </form>
                 </div>
+                {% else %}
+                <div class="service-desk-sidebar-card">
+                    <h3 class="service-desk-sidebar-title">
+                        <i data-lucide="lock" aria-hidden="true"></i>
+                        Status
+                    </h3>
+                    <p class="sd-closed-message">This ticket is closed. To follow up, please raise a new ticket.</p>
+                    <a href="{{ url_for('service_desk.create') }}" class="btn btn-primary">Create new ticket</a>
+                </div>
+                {% endif %}
+                {% endif %}
 
                 <div class="service-desk-sidebar-card sd-timer-card" id="slaTimerCard"
                      data-status="{{ ticket.status }}"
@@ -239,6 +258,20 @@
                         <i data-lucide="timer" aria-hidden="true"></i>
                         SLA Timer
                     </h3>
+                    {% if sla_state %}
+                    <div class="sd-sla-callout sd-sla-callout--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}">
+                        <span class="sd-sla-target">Target: {{ (sla_state.target_seconds / 3600)|round(1) }}h</span>
+                        {% if sla_state.breached %}
+                        <span class="sd-sla-status sd-sla-status--breached">SLA breached</span>
+                        {% if sla_state.escalated %}<span class="sd-sla-badge">Escalated</span>{% endif %}
+                        {% elif sla_state.at_risk %}
+                        <span class="sd-sla-status sd-sla-status--at_risk">At risk – {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m left</span>
+                        {% if sla_state.escalated %}<span class="sd-sla-badge">Escalated</span>{% endif %}
+                        {% else %}
+                        <span class="sd-sla-status sd-sla-status--on_track">On track – {{ (sla_state.remaining_seconds / 3600)|int }}h {{ ((sla_state.remaining_seconds % 3600) / 60)|int }}m left</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                     {% if ticket.status in ['resolved', 'closed'] %}
                     <div class="sd-timer-summary">
                         <p class="sd-timer-status sd-timer-status--stopped">Stopped</p>

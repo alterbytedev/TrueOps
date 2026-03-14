@@ -1095,3 +1095,98 @@ body.service-desk-view-page .container > * {
     font-size: 0.75rem;
     color: var(--muted-foreground);
 }
+
+/* ===== SLA callout and pills ===== */
+.sd-sla-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: var(--radius);
+    font-size: 0.8125rem;
+}
+
+.sd-sla-callout--on_track {
+    background: color-mix(in srgb, var(--status-success) 12%, transparent);
+    border-left: 4px solid var(--status-success);
+}
+
+.sd-sla-callout--at_risk {
+    background: color-mix(in srgb, var(--status-warning) 12%, transparent);
+    border-left: 4px solid var(--status-warning);
+}
+
+.sd-sla-callout--breached {
+    background: color-mix(in srgb, var(--status-danger, #dc2626) 12%, transparent);
+    border-left: 4px solid var(--status-danger, #dc2626);
+}
+
+.sd-sla-target {
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+
+.sd-sla-status {
+    font-weight: 600;
+}
+
+.sd-sla-status--on_track {
+    color: var(--status-success-dark, #166534);
+}
+
+.sd-sla-status--at_risk {
+    color: var(--status-warning-dark, #a16207);
+}
+
+.sd-sla-status--breached {
+    color: var(--status-danger, #dc2626);
+}
+
+.sd-sla-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 0.15rem 0.4rem;
+    border-radius: var(--radius-pill);
+    background: var(--muted);
+    color: var(--muted-foreground);
+}
+
+.sd-sla-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.sd-sla-pill--on_track {
+    background: color-mix(in srgb, var(--status-success) 18%, transparent);
+    color: var(--status-success-dark, #166534);
+}
+
+.sd-sla-pill--at_risk {
+    background: color-mix(in srgb, var(--status-warning) 18%, transparent);
+    color: var(--status-warning-dark, #a16207);
+}
+
+.sd-sla-pill--breached {
+    background: color-mix(in srgb, var(--status-danger, #dc2626) 18%, transparent);
+    color: var(--status-danger, #dc2626);
+}
+
+.sd-sla-pill-esc {
+    font-size: 0.65rem;
+    opacity: 0.9;
+}
+
+.sd-closed-message {
+    margin: 0 0 1rem 0;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}

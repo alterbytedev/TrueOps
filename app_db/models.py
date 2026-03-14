@@ -134,6 +134,7 @@ class ServiceDeskTicket(db.Model):
     timer_paused_at = db.Column(db.DateTime(timezone=True), nullable=True)
     accumulated_active_seconds: int = db.Column(db.Integer, nullable=False, default=0)
     accumulated_paused_seconds: int = db.Column(db.Integer, nullable=False, default=0)
+    escalated_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
     )

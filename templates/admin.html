@@ -108,6 +108,35 @@
             </form>
         </div>
     </div>
+
+    <div class="admin-settings-section">
+        <div class="crud-panel admin-settings-form">
+            <h2 class="crud-panel-title">Service Desk SLA</h2>
+            <p class="text-muted small">Target response time in hours by priority (0.25–720). Used for countdown and breach indicators.</p>
+            <form action="{{ url_for('admin.admin_service_desk_sla') }}" method="POST" class="admin-settings-form-inner">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-row mb-3">
+                    <div class="form-group">
+                        <label class="form-label" for="sla_critical_hours">Critical (hours)</label>
+                        <input type="number" step="0.25" min="0.25" max="720" name="sla_critical_hours" id="sla_critical_hours" class="form-control" value="{{ sla_critical_hours }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sla_high_hours">High (hours)</label>
+                        <input type="number" step="0.25" min="0.25" max="720" name="sla_high_hours" id="sla_high_hours" class="form-control" value="{{ sla_high_hours }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sla_medium_hours">Medium (hours)</label>
+                        <input type="number" step="0.25" min="0.25" max="720" name="sla_medium_hours" id="sla_medium_hours" class="form-control" value="{{ sla_medium_hours }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sla_low_hours">Low (hours)</label>
+                        <input type="number" step="0.25" min="0.25" max="720" name="sla_low_hours" id="sla_low_hours" class="form-control" value="{{ sla_low_hours }}">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-settings-save">Save SLA targets</button>
+            </form>
+        </div>
+    </div>
 </div>
 
 <!-- Add User Modal -->

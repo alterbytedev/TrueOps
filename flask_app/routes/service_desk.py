@@ -37,6 +37,7 @@ from app_db.service_desk import (
     assign_ticket,
     compute_current_active_seconds,
     compute_current_paused_seconds,
+    compute_sla_state,
     create_ticket,
     delete_ticket,
     get_pending_logs,
@@ -44,21 +45,44 @@ from app_db.service_desk import (
     get_ticket_by_id,
     list_comments,
     list_tickets,
+    mark_escalated_if_needed,
     set_ticket_status,
     update_ticket,
 )
 
+
 bp = Blueprint("service_desk", __name__)
 
 STAFF_ROLES = ("editor", "approval1", "approval2", "admin")
+ROLES_CAN_ASSIGN = STAFF_ROLES
+ROLES_CAN_RESOLVE = STAFF_ROLES
+ROLES_CAN_CLOSE = ("admin",)
 
 
 def _is_staff(user):
     return user and getattr(user, "role", "viewer") in STAFF_ROLES
 
 
+def _can_assign(user):
+    return user and getattr(user, "role", "") in ROLES_CAN_ASSIGN
+
+
+def _can_resolve(user):
+    return user and getattr(user, "role", "") in ROLES_CAN_RESOLVE
+
+
+def _can_close(user):
+    return user and getattr(user, "role", "") in ROLES_CAN_CLOSE
+
+
+def _is_customer(user):
+    return user and getattr(user, "role", "") == "customer"
+
+
 def _can_edit(ticket, user):
     if not user or not user.is_authenticated:
+        return False
+    if _is_customer(user):
         return False
     if _is_staff(user):
         return True
@@ -75,6 +99,8 @@ def _can_edit(ticket, user):
 
 def _can_delete(ticket, user):
     if not user or not user.is_authenticated:
+        return False
+    if _is_customer(user):
         return False
     if user.role == "admin":
         return True
@@ -170,11 +196,13 @@ def index():
     page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=24)
 
+    requester_filter = current_user.id if _is_customer(current_user) else None
     result = list_tickets(
         search=search,
         ticket_type=ticket_type,
         priority=priority,
         status=status,
+        requester_id=requester_filter,
         per_page=per_page,
         page=page,
     )
@@ -191,6 +219,12 @@ def index():
         if user_ids
         else {}
     )
+    sla_states = {}
+    for ticket in result["items"]:
+        state = compute_sla_state(ticket)
+        mark_escalated_if_needed(ticket, state)
+        state["escalated"] = ticket.escalated_at is not None
+        sla_states[ticket.id] = state
 
     return render_template(
         "service_desk/index.html",
@@ -204,6 +238,8 @@ def index():
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
         per_page_options=(12, 24, 48, 96),
+        is_customer_portal=_is_customer(current_user),
+        sla_states=sla_states,
     )
 
 
@@ -249,7 +285,11 @@ def view(ticket_id: int):
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
         abort(404)
+    if _is_customer(current_user) and ticket.requester_id != current_user.id:
+        abort(404)
     comments = list_comments(ticket_id)
+    if _is_customer(current_user):
+        comments = [c for c in comments if not c.is_internal]
     attachment_url = None
     if ticket.attachment_filename:
         token = _generate_attachment_token(ticket.attachment_filename)
@@ -265,6 +305,9 @@ def view(ticket_id: int):
     paused_seconds = compute_current_paused_seconds(ticket)
     timer_started_at_iso = ticket.timer_started_at.isoformat() if ticket.timer_started_at else None
     timer_paused_at_iso = ticket.timer_paused_at.isoformat() if ticket.timer_paused_at else None
+    sla_state = compute_sla_state(ticket)
+    mark_escalated_if_needed(ticket, sla_state)
+    sla_state["escalated"] = ticket.escalated_at is not None
     return render_template(
         "service_desk/view.html",
         ticket=ticket,
@@ -276,6 +319,10 @@ def view(ticket_id: int):
         can_edit=_can_edit(ticket, current_user),
         can_delete=_can_delete(ticket, current_user),
         is_staff=_is_staff(current_user),
+        is_customer_portal=_is_customer(current_user),
+        can_assign=_can_assign(current_user),
+        can_resolve=_can_resolve(current_user),
+        can_close=_can_close(current_user),
         users=staff_users,
         user_map=user_map,
         pending_logs=pending_logs,
@@ -283,6 +330,7 @@ def view(ticket_id: int):
         paused_seconds=paused_seconds,
         timer_started_at_iso=timer_started_at_iso,
         timer_paused_at_iso=timer_paused_at_iso,
+        sla_state=sla_state,
     )
 
 
@@ -350,8 +398,8 @@ def assign(ticket_id: int):
     if not ticket:
         flash("Ticket not found.")
         return redirect(url_for("service_desk.index"))
-    if not _is_staff(current_user):
-        flash("Only staff can assign tickets.")
+    if not _can_assign(current_user):
+        flash("You do not have permission to assign tickets.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     assignee_id = request.form.get("assignee_id", type=int) or current_user.id
     assign_ticket(ticket_id, assignee_id)
@@ -386,12 +434,21 @@ def set_status(ticket_id: int):
     if not ticket:
         flash("Ticket not found.")
         return redirect(url_for("service_desk.index"))
+    if ticket.status == "closed":
+        flash("Closed tickets cannot be changed. Please raise a new ticket.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     if not _can_edit(ticket, current_user) and not _is_staff(current_user):
         flash("You do not have permission to change the status.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     new_status = (request.form.get("status") or "").strip().lower()
     if not new_status or new_status not in VALID_STATUSES:
         flash("Invalid status.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    if new_status == "resolved" and not _can_resolve(current_user):
+        flash("You do not have permission to resolve tickets.")
+        return redirect(url_for("service_desk.view", ticket_id=ticket_id))
+    if new_status == "closed" and not _can_close(current_user):
+        flash("Only admins can close tickets.")
         return redirect(url_for("service_desk.view", ticket_id=ticket_id))
     pending_reason = (request.form.get("pending_reason") or "").strip()
     if new_status == "pending" and not pending_reason:
