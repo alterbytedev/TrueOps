@@ -33,7 +33,7 @@
                         <section class="service-desk-section">
                             <h2 class="service-desk-section-title">
                                 <i data-lucide="clipboard-list" aria-hidden="true"></i>
-                                Issue details
+                                Issue Details
                             </h2>
                             <div class="form-group">
                                 <label class="form-label" for="title">Title</label>
@@ -41,14 +41,14 @@
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="description">Description</label>
-                                <textarea class="form-control service-desk-textarea" name="description" id="description" rows="5" placeholder="Describe the incident or request" required></textarea>
+                                <textarea class="form-control service-desk-textarea-auto" name="description" id="description" rows="5" placeholder="Describe the incident or request" data-min-h="120" required></textarea>
                                 <p class="form-hint">Markdown supported for lists, code blocks, and emphasis.</p>
                             </div>
                         </section>
                         <section class="service-desk-section">
                             <h2 class="service-desk-section-title">
                                 <i data-lucide="settings" aria-hidden="true"></i>
-                                Workflow and context
+                                Workflow and Context
                             </h2>
                             <div class="form-group">
                                 <label class="form-label" for="category-field">Category</label>
@@ -97,8 +97,10 @@
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="attachment">Attachment</label>
-                                <input class="form-control" type="file" name="attachments" id="attachments" multiple
-                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
+                                <div class="service-desk-file-input-wrap">
+                                    <input class="form-control service-desk-file-input" type="file" name="attachments" id="attachments" multiple
+                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
+                                </div>
                                 <p class="form-hint">Optional. Upload documents, images, or archives (zip/rar/7z) — max 20 MB per file.</p>
                             </div>
                         </div>
@@ -281,9 +283,17 @@
         function updateDueAtVisibility() {
             if (typeSelect.value === 'request') {
                 dueAtGroup.style.display = 'block';
+                // Trigger transition after a tiny delay for layout
+                setTimeout(() => dueAtGroup.classList.add('is-visible'), 20);
                 dueAtInput.setAttribute('required', 'required');
             } else {
-                dueAtGroup.style.display = 'none';
+                dueAtGroup.classList.remove('is-visible');
+                // Wait for the transition before hiding
+                setTimeout(() => {
+                    if (!dueAtGroup.classList.contains('is-visible')) {
+                        dueAtGroup.style.display = 'none';
+                    }
+                }, 300);
                 dueAtInput.removeAttribute('required');
                 dueAtInput.value = ''; // Clear it if it's an incident
             }
@@ -291,6 +301,25 @@
 
         typeSelect.addEventListener('change', updateDueAtVisibility);
         updateDueAtVisibility(); // Initialize on load
+
+        // --- Auto-resize Textarea ---
+        const MAX_H = 320;
+        function resizeTextarea(el) {
+            el.style.height = '0';
+            const minH = parseInt(el.dataset.minH, 10) || 88;
+            const h = Math.min(Math.max(el.scrollHeight, minH), MAX_H);
+            el.style.height = h + 'px';
+        }
+
+        const textareas = document.querySelectorAll('.service-desk-textarea-auto');
+        textareas.forEach(function (ta) {
+            ta.style.overflowY = 'hidden';
+            ta.style.resize = 'none';
+            // Use a small timeout to ensure initial height is set after layout
+            setTimeout(() => resizeTextarea(ta), 50);
+            ta.addEventListener('input', function () { resizeTextarea(ta); });
+            ta.addEventListener('focus', function () { resizeTextarea(ta); });
+        });
     })();
 </script>
 {% endblock %}

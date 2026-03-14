@@ -243,7 +243,7 @@ The change management feature only supported PDF attachments with inline preview
 ### Metadata
 - Owner:
 - Reviewers:
-- Status: Draft
+- Status: In Progress
 - Priority: P1
 - Target date:
 - Related files: `flask_app/routes/service_desk.py`, `app_db/service_desk.py`, `app_db/models.py`, `templates/service_desk/*.html`, `static/css/service_desk.css`, `docs/AGENTS.md`, `templates/base.html`
@@ -317,9 +317,10 @@ The portal lacks a commercial-grade Service Desk flow where authenticated users 
 
 ### Change Log
 - 2026-03-14: Drafted SPEC-004 for Service Desk feature to track requirements.
+- 2026-03-15: Enhanced create form UI/UX with auto-resize textarea, styled file inputs, design-token tag inputs, and smooth transitions.
 
 ### Verification Evidence
-- Command output summary:
-- Manual test summary:
-- Open follow-ups:
+- Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py` passed.
+- Manual test summary: Verified Service Desk create form layout, auto-resize behavior, and due-at field transition.
+- Open follow-ups: Apply similar UI/UX polish to the edit form.
 
