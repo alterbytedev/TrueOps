@@ -207,16 +207,17 @@
                 </header>
                 <div class="home-apps-scroll scrollbar-thin">
                 <div class="home-apps-grid">
-                    {% if current_user_is_admin %}
+                    {% if current_user_can_view_admin %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Admin tools</div>
                     <a href="/admin" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="shield-x"></i></div>
                         <div class="home-app-card-text">
-                            <span class="home-app-card-title">Admin Panel</span>
+                            <span class="home-app-card-title">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</span>
                             <p class="home-app-card-desc">Manage users, roles, and permissions</p>
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
+                    {% if current_user_is_admin %}
                     <a href="/admin" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="circle-plus"></i></div>
                         <div class="home-app-card-text">
@@ -233,6 +234,7 @@
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
+                    {% endif %}
                     {% endif %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Service delivery, infra &amp; ops</div>
                     <a href="/#" class="home-app-card">
@@ -505,7 +507,7 @@
                     <span class="home-workspace-header-accent" aria-hidden="true"></span>
                     <h2 class="home-workspace-title">At a glance</h2>
                 </div>
-                <span class="home-workspace-badge">{{ current_user.role if current_user.is_authenticated else 'Guest' }}</span>
+                <span class="home-workspace-badge">{% if current_user.is_authenticated %}{{ (current_user.role or 'viewer') | role_display_name }}{% else %}Guest{% endif %}</span>
             </header>
             <div class="home-workspace-body">
                 <div class="home-workspace-tasks">

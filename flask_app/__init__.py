@@ -28,9 +28,12 @@ from app_db import (
     can_approve_change_stage2,
     can_manage_docs,
     can_see_example_features,
+    can_view_admin,
     db,
     ensure_user_role_column,
+    get_role_display_name,
     is_admin,
+    is_auditor,
     is_requestor,
     is_service_desk_staff,
     migrate_legacy_role_values,
@@ -123,6 +126,8 @@ def create_app() -> Flask:
             "current_user_is_staff": is_service_desk_staff(role),
             "current_user_can_see_example_features": can_see_example_features(role),
             "current_user_is_admin": is_admin(role),
+            "current_user_can_view_admin": can_view_admin(role),
+            "current_user_is_auditor": is_auditor(role),
             "current_user_is_requestor": is_requestor(role),
             "current_user_can_approve_change_stage1": can_approve_change_stage1(role),
             "current_user_can_approve_change_stage2": can_approve_change_stage2(role),
@@ -198,6 +203,7 @@ def create_app() -> Flask:
 
     # ── Jinja filters ─────────────────────────────────────────────────────────
     app.jinja_env.filters["markdown"] = markdown_to_safe_html
+    app.jinja_env.filters["role_display_name"] = get_role_display_name
 
     # ── Database startup tasks ────────────────────────────────────────────────
     with app.app_context():

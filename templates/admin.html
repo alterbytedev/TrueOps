@@ -9,9 +9,11 @@
     <div class="admin-header">
         <div>
             <h1>Admin Settings</h1>
-            <p class="subtitle">Manage system access and roles</p>
+            <p class="subtitle">Manage system access and roles{% if current_user_is_auditor %} <span class="text-muted">(view only)</span>{% endif %}</p>
         </div>
+        {% if current_user_is_admin %}
         <button type="button" class="btn btn-primary w-auto" onclick="AppModal.open('addModal')">+ Add New User</button>
+        {% endif %}
     </div>
 
     <div class="crud-panel">
@@ -34,12 +36,13 @@
                         <td>{{ user.email }}</td>
                         <td>
                             {% if (user.role or 'viewer') == 'admin' %}
-                            <span class="badge badge-admin">admin</span>
+                            <span class="badge badge-admin">{{ (user.role or 'viewer') | role_display_name }}</span>
                             {% else %}
-                            <span class="badge badge-role">{{ user.role or 'viewer' }}</span>
+                            <span class="badge badge-role">{{ (user.role or 'viewer') | role_display_name }}</span>
                             {% endif %}
                         </td>
                         <td>
+                            {% if current_user_is_admin %}
                             <div class="actions">
                                 <button class="action-btn edit-user-btn" data-id="{{ user.id }}" data-username="{{ user.username }}"
                                     data-email="{{ user.email }}"
@@ -49,6 +52,9 @@
                                     data-username="{{ user.username }}">Delete</button>
                                 {% endif %}
                             </div>
+                            {% else %}
+                            <span class="text-muted small">—</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -94,6 +100,7 @@
     <div class="admin-settings-section">
         <div class="crud-panel admin-settings-form">
             <h2 class="crud-panel-title">Site settings</h2>
+            {% if current_user_is_admin %}
             <form action="{{ url_for('admin.admin_settings') }}" method="POST" class="admin-settings-form-inner">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="settings-toggle-row">
@@ -106,6 +113,9 @@
                 <input type="hidden" name="allow_signup" value="0">
                 <button type="submit" class="btn btn-primary btn-settings-save">Save settings</button>
             </form>
+            {% else %}
+            <p class="text-muted small">Allow new sign ups: <strong>{{ 'Yes' if allow_signup_setting else 'No' }}</strong></p>
+            {% endif %}
         </div>
     </div>
 
@@ -113,6 +123,7 @@
         <div class="crud-panel admin-settings-form">
             <h2 class="crud-panel-title">Service Desk SLA</h2>
             <p class="text-muted small">Target response time in hours by priority (0.25–720). Used for countdown and breach indicators.</p>
+            {% if current_user_is_admin %}
             <form action="{{ url_for('admin.admin_service_desk_sla') }}" method="POST" class="admin-settings-form-inner">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-row mb-3">
@@ -135,6 +146,9 @@
                 </div>
                 <button type="submit" class="btn btn-primary btn-settings-save">Save SLA targets</button>
             </form>
+            {% else %}
+            <p class="text-muted small mb-0">Critical: {{ sla_critical_hours }}h · High: {{ sla_high_hours }}h · Medium: {{ sla_medium_hours }}h · Low: {{ sla_low_hours }}h</p>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -160,7 +174,7 @@
                 <label class="form-label" for="add_role">Role</label>
                 <select class="form-control form-select" name="role" id="add_role" required>
                     {% for role in roles %}
-                    <option value="{{ role }}" {% if role == 'viewer' %}selected{% endif %}>{{ role }}</option>
+                    <option value="{{ role }}" {% if role == 'viewer' %}selected{% endif %}>{{ role | role_display_name }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -192,7 +206,7 @@
                 <label class="form-label" for="edit_role">Role</label>
                 <select class="form-control form-select" name="role" id="edit_role" required>
                     {% for role in roles %}
-                    <option value="{{ role }}">{{ role }}</option>
+                    <option value="{{ role }}">{{ role | role_display_name }}</option>
                     {% endfor %}
                 </select>
             </div>

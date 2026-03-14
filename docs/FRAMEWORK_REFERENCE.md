@@ -581,7 +581,7 @@ Defined in `app_db/user_roles.py`. Full permission matrix and naming convention:
 ROLE_CHOICES = (
     "viewer", "operator", "editor",
     "change_approver_1", "change_approver_2",
-    "admin", "requestor",
+    "admin", "auditor", "requestor",
 )
 ```
 
@@ -593,6 +593,7 @@ ROLE_CHOICES = (
 | `change_approver_1` | Change approval stage 1 (draft → approved_approval1)             |
 | `change_approver_2` | Change approval stage 2 (approved_approval1 → ready)             |
 | `admin`             | Full access; user management, housekeeping                        |
+| `auditor`           | View-only Admin panel (user list, settings, SLA, audit log)       |
 | `requestor`         | Ticket requestor; own tickets only; limited nav                   |
 
 

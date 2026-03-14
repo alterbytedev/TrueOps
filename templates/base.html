@@ -45,8 +45,8 @@
                 </div>
             </div>
             {% endif %}
-            {% if current_user_is_admin %}
-            <a href="{{ url_for('admin.admin') }}">Admin Panel</a>
+            {% if current_user_can_view_admin %}
+            <a href="{{ url_for('admin.admin') }}">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</a>
             {% endif %}
             {% else %}
             <a href="{{ url_for('auth.login') }}">Login</a>
@@ -94,7 +94,7 @@
             <a href="{{ url_for('docs.docs_index') }}">Docs</a>
             <a href="/#">Status</a>
             <a href="/#">Suggest an app</a>
-            {% if current_user.is_authenticated and current_user_is_admin %}
+            {% if current_user.is_authenticated and current_user_can_view_admin %}
             <a href="{{ url_for('admin.admin') }}">Admin</a>
             {% endif %}
             <span class="portal-footer-meta">Portal</span>

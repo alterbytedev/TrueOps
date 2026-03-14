@@ -20,7 +20,7 @@ MIN_PASSWORD_LENGTH = 8
 
 @bp.route("/admin")
 @login_required
-@role_required("admin", message="Access denied: Admins only.")
+@role_required("admin", "auditor", message="Access denied: Admin or Auditor only.")
 def admin():
     users = User.query.all()
     audit_logs = get_recent_audit_logs(limit=100)

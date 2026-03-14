@@ -11,7 +11,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User, can_change_full_crud
+from app_db import User, can_change_full_crud, is_admin
 from app_db.change_management import (
     VALID_STATUSES,
     approve1 as db_approve1,
@@ -202,7 +202,7 @@ def view(request_id: int):
         rejector_name=rejector.username if rejector else None,
         can_edit=_can_edit(cr, current_user),
         can_mark_complete=_can_mark_complete(cr, current_user),
-        is_admin=current_user.role == "admin",
+        is_admin=is_admin(getattr(current_user, "role", "viewer")),
         valid_statuses=VALID_STATUSES,
         attachment_url=attachment_url,
         is_pdf_attachment=is_pdf_attachment,

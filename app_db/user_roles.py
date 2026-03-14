@@ -20,10 +20,29 @@ ROLE_CHOICES = (
     "change_approver_1",
     "change_approver_2",
     "admin",
+    "auditor",
     "requestor",
 )
 ALLOWED_ROLES = set(ROLE_CHOICES)
 DEFAULT_ROLE = "viewer"
+
+# Display names for UI (admin panel, home badge). DB values stay canonical.
+ROLE_DISPLAY_NAMES = {
+    "viewer": "Viewer",
+    "operator": "Operator",
+    "editor": "Editor",
+    "change_approver_1": "Change Approver (L1)",
+    "change_approver_2": "Change Approver (L2)",
+    "admin": "Admin",
+    "auditor": "Auditor",
+    "requestor": "Requestor",
+}
+
+
+def get_role_display_name(role: str) -> str:
+    """Return human-readable label for a role. Unknown roles get a capitalized fallback."""
+    r = normalize_role(role)
+    return ROLE_DISPLAY_NAMES.get(r, r.replace("_", " ").title() if r else "Viewer")
 
 # --- Capability sets (named by capability, not by role) ---
 # Roles that see Example Features nav and act as service-desk staff (assign/resolve/close).
@@ -42,8 +61,12 @@ ROLES_CHANGE_FULL_CRUD = frozenset({"admin", "change_approver_1", "change_approv
 ROLES_CHANGE_APPROVER_1 = frozenset({"change_approver_1", "admin"})
 ROLES_CHANGE_APPROVER_2 = frozenset({"change_approver_2", "admin"})
 
-# Admin-only.
+# Admin-only (full mutate).
 ROLES_ADMIN = frozenset({"admin"})
+
+# Can view admin panel (user list, settings, SLA, audit log) — admin and auditor.
+ROLES_CAN_VIEW_ADMIN = frozenset({"admin", "auditor"})
+ROLES_AUDITOR = frozenset({"auditor"})
 
 # Requestor — limited to own tickets; limited nav (ITOM-style).
 ROLES_REQUESTOR = frozenset({"requestor"})
@@ -95,6 +118,16 @@ def is_admin(role: str) -> bool:
 def is_requestor(role: str) -> bool:
     """True if this role is requestor (limited to own tickets; limited nav)."""
     return normalize_role(role) in ROLES_REQUESTOR
+
+
+def can_view_admin(role: str) -> bool:
+    """True if this role can view the admin panel (read-only for auditor)."""
+    return normalize_role(role) in ROLES_CAN_VIEW_ADMIN
+
+
+def is_auditor(role: str) -> bool:
+    """True if this role is auditor (view-only admin access)."""
+    return normalize_role(role) in ROLES_AUDITOR
 
 
 def ensure_user_role_column():

@@ -8,7 +8,9 @@ from app_db.user_roles import (
     can_change_full_crud,
     can_manage_docs,
     can_see_example_features,
+    can_view_admin,
     is_admin,
+    is_auditor,
     is_requestor,
     is_service_desk_staff,
     normalize_role,
@@ -23,6 +25,7 @@ def test_normalize_role_valid_lowercase():
     assert normalize_role("change_approver_1") == "change_approver_1"
     assert normalize_role("change_approver_2") == "change_approver_2"
     assert normalize_role("requestor") == "requestor"
+    assert normalize_role("auditor") == "auditor"
 
 
 def test_normalize_role_valid_uppercase():
@@ -120,9 +123,25 @@ def test_is_requestor():
     assert is_requestor("operator") is False
 
 
+def test_can_view_admin():
+    assert can_view_admin("admin") is True
+    assert can_view_admin("auditor") is True
+    assert can_view_admin("viewer") is False
+    assert can_view_admin("operator") is False
+    assert can_view_admin("requestor") is False
+
+
+def test_is_auditor():
+    assert is_auditor("auditor") is True
+    assert is_auditor("admin") is False
+    assert is_auditor("viewer") is False
+
+
 def test_helpers_normalize_role():
     """Helpers accept any input and use normalize_role; unknown role falls back to viewer."""
     assert can_manage_docs("UNKNOWN") is False
     assert is_admin("UNKNOWN") is False
+    assert is_auditor("UNKNOWN") is False
     assert is_requestor("UNKNOWN") is False
+    assert can_view_admin("UNKNOWN") is False
     assert is_service_desk_staff("  operator  ") is True

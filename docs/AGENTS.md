@@ -511,7 +511,7 @@ For new code, import from `app_db`.
 - Missing CSRF token in templates will break form submissions.
 - `db.create_all()` runs in app factory; avoid relying on it for non-ORM raw SQL tables.
 - Docs uploads now write to `uploads/attachments/docs`; `/docs/attachments/<filename>` also falls back to legacy `uploads/attachments/changemanagement`.
-- User roles are `viewer`, `operator`, `editor`, `change_approver_1`, `change_approver_2`, `admin`, `requestor`; see [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md) for the permission matrix and naming convention.
+- User roles are `viewer`, `operator`, `editor`, `change_approver_1`, `change_approver_2`, `admin`, `auditor`, `requestor`; see [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md) for the permission matrix and naming convention.
 - Sign up can be disabled by admin via **Admin Panel → Site settings** (“Allow new sign ups” toggle); when disabled, `/signup` redirects to login and the Sign Up nav link is hidden.
 
 ---
