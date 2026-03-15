@@ -101,6 +101,13 @@ class ChangeRequest(db.Model):
     rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
     completion_notes: str | None = db.Column(db.Text, nullable=True)
 
+    attachments = db.relationship(
+        "ChangeRequestAttachment",
+        back_populates="change_request",
+        cascade="all, delete-orphan",
+        order_by="ChangeRequestAttachment.created_at",
+    )
+
     @property
     def display_id(self) -> str:
         """Human-readable ID, e.g. CR-001."""
@@ -135,6 +142,30 @@ class ChangeRequestActivity(db.Model):
 
     def __repr__(self) -> str:
         return f"<ChangeRequestActivity id={self.id} cr_id={self.change_request_id} type={self.event_type!r}>"
+
+
+class ChangeRequestAttachment(db.Model):
+    """Supporting documentation for a change request."""
+
+    __tablename__ = "change_request_attachments"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    change_request_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("change_requests.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    stored_filename: str = db.Column(db.String(255), nullable=False)
+    original_filename: str | None = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    change_request = db.relationship("ChangeRequest", back_populates="attachments")
+
+    def __repr__(self) -> str:
+        return f"<ChangeRequestAttachment id={self.id} cr_id={self.change_request_id} file={self.stored_filename!r}>"
 
 
 class ServiceDeskTicket(db.Model):

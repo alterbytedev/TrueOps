@@ -40,6 +40,12 @@ def collect_referenced_filenames() -> Set[str]:
     for (fn,) in rows:
         if fn:
             refs.add(fn)
+    # New: multiple attachments
+    from app_db.models import ChangeRequestAttachment
+    rows_multi = ChangeRequestAttachment.query.with_entities(ChangeRequestAttachment.stored_filename).all()
+    for (fn,) in rows_multi:
+        if fn:
+            refs.add(fn)
     return refs
 
 
@@ -348,6 +354,17 @@ def delete_change_request(request_id: int) -> bool:
     return True
 
 
+def delete_change_request_attachment(attachment_id: int) -> bool:
+    """Delete a specific attachment record."""
+    from app_db.models import ChangeRequestAttachment
+    att = ChangeRequestAttachment.query.get(attachment_id)
+    if not att:
+        return False
+    db.session.delete(att)
+    db.session.commit()
+    return True
+
+
 def ensure_change_request_completion_notes_column():
     """Add completion_notes column to change_requests if it does not exist."""
     with get_sql_engine().begin() as conn:
@@ -430,6 +447,45 @@ def ensure_change_request_activity_table():
                 """
             )
         )
+
+
+def ensure_change_request_attachments_table():
+    """Create change_request_attachments table if it does not exist."""
+    with get_sql_engine().begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS change_request_attachments (
+                    id SERIAL PRIMARY KEY,
+                    change_request_id INTEGER NOT NULL REFERENCES change_requests(id) ON DELETE CASCADE,
+                    stored_filename VARCHAR(255) NOT NULL,
+                    original_filename VARCHAR(255),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_change_request_attachments_cr_id
+                ON change_request_attachments (change_request_id)
+                """
+            )
+        )
+
+
+def add_change_request_attachments(cr_id: int, attachments: List[Dict[str, str]]):
+    """Add multiple attachments to a change request."""
+    from app_db.models import ChangeRequestAttachment
+    for att_data in attachments:
+        att = ChangeRequestAttachment(
+            change_request_id=cr_id,
+            stored_filename=att_data["stored_filename"],
+            original_filename=att_data.get("original_filename"),
+        )
+        db.session.add(att)
+    db.session.commit()
 
 
 def log_change_request_activity(

@@ -14,11 +14,13 @@ from werkzeug.utils import secure_filename
 from app_db import User, can_change_full_crud, can_mark_change_complete, is_admin
 from app_db.change_management import (
     VALID_STATUSES,
+    add_change_request_attachments,
     approve1 as db_approve1,
     approve2 as db_approve2,
     cleanup_orphaned_files,
     create_change_request,
     delete_change_request,
+    delete_change_request_attachment,
     find_orphaned_files,
     get_change_request_by_id,
     get_change_management_attachments_dir,
@@ -76,20 +78,26 @@ def _parse_execute_at(raw: str | None):
         return None
 
 
-def _handle_attachment_upload():
-    """Process uploaded attachment (PDF, Word, Excel, Markdown, TXT). Returns stored filename or None."""
-    f = request.files.get("attachment")
-    if not f or not f.filename:
-        return None
-    ext = Path(secure_filename(f.filename)).suffix.lower()
-    if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
-        return None
-    if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
-        return None
-    stored_name = f"{uuid.uuid4().hex}{ext}"
-    dest = get_change_management_attachments_dir() / stored_name
-    f.save(dest)
-    return stored_name
+def _handle_attachment_uploads():
+    """Process uploaded attachments (PDF, Word, Excel, Markdown, TXT). Returns list of dicts."""
+    files = request.files.getlist("attachment")
+    results = []
+    for f in files:
+        if not f or not f.filename:
+            continue
+        ext = Path(secure_filename(f.filename)).suffix.lower()
+        if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
+            continue
+        if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
+            continue
+        stored_name = f"{uuid.uuid4().hex}{ext}"
+        dest = get_change_management_attachments_dir() / stored_name
+        f.save(dest)
+        results.append({
+            "stored_filename": stored_name,
+            "original_filename": f.filename
+        })
+    return results
 
 
 @bp.route("/change-management")
@@ -158,9 +166,12 @@ def create():
         if severity not in SEVERITY_CHOICES:
             severity = "medium"
 
-        attachment_filename = _handle_attachment_upload()
+        new_attachments = _handle_attachment_uploads()
+        # For backward compatibility with single attachment_filename field,
+        # we store the first file's name there too if any.
+        first_filename = new_attachments[0]["stored_filename"] if new_attachments else None
 
-        create_change_request(
+        cr = create_change_request(
             title=title,
             background=(request.form.get("background") or "").strip() or None,
             current_state=(request.form.get("current_state") or "").strip() or None,
@@ -168,9 +179,11 @@ def create():
             rollback_plan=(request.form.get("rollback_plan") or "").strip() or None,
             execute_at=_parse_execute_at(request.form.get("execute_at")),
             severity=severity,
-            attachment_filename=attachment_filename,
+            attachment_filename=first_filename,
             created_by=current_user.id,
         )
+        if new_attachments:
+            add_change_request_attachments(cr.id, new_attachments)
         flash("Change request created.")
         return redirect(url_for("change_management.index"))
 
@@ -187,16 +200,35 @@ def view(request_id: int):
     approver1 = User.query.get(cr.approved_by_1) if cr.approved_by_1 else None
     approver2 = User.query.get(cr.approved_by_2) if cr.approved_by_2 else None
     rejector = User.query.get(cr.rejected_by) if cr.rejected_by else None
-    attachment_url = None
-    is_pdf_attachment = False
-    if cr.attachment_filename:
+    
+    attachments_data = []
+    # Multifile attachments
+    for att in cr.attachments:
+        token = _generate_attachment_token(att.stored_filename)
+        attachments_data.append({
+            "id": att.id,
+            "filename": att.stored_filename,
+            "label": att.original_filename or att.stored_filename,
+            "url": url_for("change_management.attachment", filename=att.stored_filename, token=token),
+            "is_pdf": att.stored_filename.lower().endswith(".pdf")
+        })
+    
+    # Backward compatibility: check cr.attachment_filename if not in attachments list
+    seen_stored = {a["filename"] for a in attachments_data}
+    if cr.attachment_filename and cr.attachment_filename not in seen_stored:
         token = _generate_attachment_token(cr.attachment_filename)
-        attachment_url = url_for(
-            "change_management.attachment",
-            filename=cr.attachment_filename,
-            token=token,
-        )
-        is_pdf_attachment = Path(cr.attachment_filename).suffix.lower() == ".pdf"
+        attachments_data.append({
+            "id": None,
+            "filename": cr.attachment_filename,
+            "label": cr.attachment_filename,
+            "url": url_for("change_management.attachment", filename=cr.attachment_filename, token=token),
+            "is_pdf": cr.attachment_filename.lower().endswith(".pdf")
+        })
+
+    # For inline preview, we pick the first PDF if any
+    preview_attachment = next((a for a in attachments_data if a["is_pdf"]), None)
+    if not preview_attachment and attachments_data:
+        preview_attachment = attachments_data[0]
 
     activity_log = list_change_request_activity(request_id)
     if not activity_log:
@@ -240,8 +272,8 @@ def view(request_id: int):
         can_mark_complete=_can_mark_complete(cr, current_user),
         is_admin=is_admin(getattr(current_user, "role", "viewer")),
         valid_statuses=VALID_STATUSES,
-        attachment_url=attachment_url,
-        is_pdf_attachment=is_pdf_attachment,
+        attachments=attachments_data,
+        preview_attachment=preview_attachment,
         timeline_events=timeline_events,
         user_map=user_map,
     )
@@ -267,9 +299,12 @@ def edit(request_id: int):
         if severity not in SEVERITY_CHOICES:
             severity = "medium"
 
-        attachment_filename = _handle_attachment_upload()
-        if attachment_filename is None and cr.attachment_filename:
-            attachment_filename = cr.attachment_filename
+        new_attachments = _handle_attachment_uploads()
+        
+        # Determine current attachment_filename for backward compatibility
+        attachment_filename = cr.attachment_filename
+        if new_attachments:
+            attachment_filename = new_attachments[0]["stored_filename"]
 
         update_change_request(
             request_id,
@@ -283,6 +318,10 @@ def edit(request_id: int):
             attachment_filename=attachment_filename,
             performed_by_id=current_user.id,
         )
+        
+        if new_attachments:
+            add_change_request_attachments(cr.id, new_attachments)
+
         flash("Change request updated.")
         return redirect(url_for("change_management.view", request_id=request_id))
 
@@ -302,6 +341,26 @@ def delete(request_id: int):
     delete_change_request(request_id)
     flash("Change request deleted.")
     return redirect(url_for("change_management.index"))
+
+
+@bp.route("/change-management/delete-attachment/<int:attachment_id>", methods=["POST"])
+@login_required
+def delete_attachment(attachment_id: int):
+    from app_db.models import ChangeRequestAttachment
+    att = ChangeRequestAttachment.query.get(attachment_id)
+    if not att:
+        flash("Attachment not found.")
+        return redirect(request.referrer or url_for("change_management.index"))
+    
+    cr = get_change_request_by_id(att.change_request_id)
+    if not cr or not _can_edit(cr, current_user):
+        flash("Access denied.")
+        return redirect(url_for("change_management.index"))
+    
+    request_id = cr.id
+    delete_change_request_attachment(attachment_id)
+    flash("Attachment removed.")
+    return redirect(url_for("change_management.edit", request_id=request_id))
 
 
 @bp.route("/change-management/approve1/<int:request_id>", methods=["POST"])
