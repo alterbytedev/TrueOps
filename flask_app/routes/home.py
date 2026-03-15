@@ -1,4 +1,4 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app_db import (
@@ -22,6 +22,10 @@ from app_db import (
 bp = Blueprint("home", __name__)
 
 
+def _is_ajax() -> bool:
+    return request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+
 @bp.route("/")
 @login_required
 def index():
@@ -40,6 +44,9 @@ def index():
 
     # Personal Notes & Todos
     todo_items = get_todo_items(current_user.id)
+    todo_active = [item for item in todo_items if not item.completed]
+    todo_completed = [item for item in todo_items if item.completed]
+
     notepads = list_notepads(current_user.id)
 
     active_notepad_id = request.args.get("note", type=int)
@@ -68,7 +75,8 @@ def index():
         my_change_requests_count=my_change_requests_count,
         my_requested_tickets=my_requested_tickets,
         unassigned_open_tickets=unassigned_open_tickets,
-        todo_items=todo_items,
+        todo_active=todo_active,
+        todo_completed=todo_completed,
         notepads=notepads,
         active_notepad=active_notepad,
     )
@@ -79,14 +87,22 @@ def index():
 def todo_add():
     text_content = (request.form.get("text") or "").strip()
     if text_content:
-        add_todo_item(current_user.id, text_content)
+        item = add_todo_item(current_user.id, text_content)
+        if _is_ajax():
+            return jsonify({"ok": True, "id": item.id, "text": item.text})
+    elif _is_ajax():
+        return jsonify({"ok": False}), 400
     return redirect(url_for("home.index"))
 
 
 @bp.route("/todo/toggle/<int:item_id>", methods=["POST"])
 @login_required
 def todo_toggle(item_id):
-    toggle_todo_item(current_user.id, item_id)
+    item = toggle_todo_item(current_user.id, item_id)
+    if _is_ajax():
+        if item:
+            return jsonify({"ok": True, "completed": item.completed})
+        return jsonify({"ok": False}), 404
     return redirect(url_for("home.index"))
 
 
@@ -94,6 +110,8 @@ def todo_toggle(item_id):
 @login_required
 def todo_delete(item_id):
     delete_todo_item(current_user.id, item_id)
+    if _is_ajax():
+        return jsonify({"ok": True})
     return redirect(url_for("home.index"))
 
 
@@ -102,6 +120,8 @@ def todo_delete(item_id):
 def notepad_create():
     title = (request.form.get("title") or "New Note").strip()
     new_note = create_notepad(current_user.id, title=title)
+    if _is_ajax():
+        return jsonify({"ok": True, "id": new_note.id, "title": new_note.title})
     return redirect(url_for("home.index", note=new_note.id))
 
 
@@ -110,12 +130,29 @@ def notepad_create():
 def notepad_update(notepad_id):
     title = (request.form.get("title") or "Untitled").strip()
     content = request.form.get("content") or ""
-    update_notepad(current_user.id, notepad_id, title, content)
+    notepad = update_notepad(current_user.id, notepad_id, title, content)
+    if _is_ajax():
+        if notepad:
+            return jsonify({"ok": True})
+        return jsonify({"ok": False}), 404
     return redirect(url_for("home.index", note=notepad_id))
+
+
+@bp.route("/notepad/<int:notepad_id>/fetch", methods=["GET"])
+@login_required
+def notepad_fetch(notepad_id):
+    notepad = get_notepad(current_user.id, notepad_id)
+    if not notepad:
+        return jsonify({"ok": False}), 404
+    return jsonify(
+        {"ok": True, "id": notepad.id, "title": notepad.title, "content": notepad.content}
+    )
 
 
 @bp.route("/notepad/<int:notepad_id>/delete", methods=["POST"])
 @login_required
 def notepad_delete(notepad_id):
     delete_notepad(current_user.id, notepad_id)
+    if _is_ajax():
+        return jsonify({"ok": True})
     return redirect(url_for("home.index"))

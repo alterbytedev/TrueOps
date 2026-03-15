@@ -283,7 +283,7 @@ The portal lacks a commercial-grade Service Desk flow where authenticated users 
 
 #### UI / Template changes
 - Create templates `templates/service_desk/index.html`, `create.html`, `view.html`, `edit.html` that extend `base.html`, include `{% block body_class %}content-top service-desk-page{% endblock %}`, wrap content in `<div class="container page-content-full">`, and follow the canonical skeleton (breadcrumb, header with icon/title/subtitle, two-column grid, footer actions).
-- Build `static/css/service_desk.css` for grid, sidebar, tables, badges, and responsive behaviour; import it in `static/css/base.css`.
+- Build `static/css/service_desk.css` for grid, sidebar, templates, badges, and responsive behaviour; import it in `static/css/base.css`.
 - Use Lucide icons, consistent spacing tokens, form-control classes, and ensure all form fields (including attachments) contain CSRF tokens.
 
 #### Streamlit changes (if any)
@@ -391,3 +391,140 @@ Users need a central, private place for quick tasks and notes on the home page. 
 - Command output summary: `python3 -m compileall` passed for all modules.
 - Manual test summary: Verified todo add/toggle/delete and notepad create/switch/edit/delete.
 
+---
+
+## SPEC-006: Home Hero Tools Enterprise UI/UX Upgrade
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: In Progress
+- Priority: P2
+- Target date: 2026-03-15
+- Related files: `flask_app/routes/home.py`, `templates/home.html`, `static/css/home.css`
+
+### Problem Statement
+The current personal tools (My Tasks and Notepad) on the home hero section are functional but lack professional "enterprise-grade" UI/UX. The todo list gets cluttered with completed items, the add-task flow is clunky, and the notepad navigation is limited by horizontal tabs.
+
+### Goals
+- Implement a professional todo list with a separate, collapsible "Archived" section for completed items.
+- Streamline the task creation process with a compact input and "Enter to add" support.
+- Upgrade the notepad UI with a vertical sidebar for note navigation and a polished editor.
+- Improve overall visual hierarchy, spacing, and typography to match enterprise standards.
+
+### Non-Goals
+- Real-time synchronization.
+- Drag-and-drop reordering.
+- Rich text editing (staying with plain text for now).
+
+### Constraints
+- Follow AGENTS.md §8.5 layout and UI/UX standards.
+- Use existing design tokens from `variables.css`.
+- Maintain mobile responsiveness (at 768px).
+
+### Proposed Design
+#### API / Route changes
+- `home.index` route will now split `todo_items` into `todo_active` and `todo_completed`.
+
+#### UI / Template changes
+- `templates/home.html`:
+    - My Tasks: Replace add form with compact input; add collapsible "Archived" section.
+    - Notepad: Restructure to a sidebar + main content layout.
+    - Add inline JS for "Enter to add" and archived section toggle.
+
+#### CSS changes
+- `static/css/home.css`:
+    - Add styles for the compact todo input.
+    - Add styles for the archived section (collapsible, smaller text).
+    - Add grid layout for notepad sidebar and main editor.
+    - Polish editor typography and spacing.
+
+### Implementation Plan
+1. **Todo List Upgrades**:
+    - Update `flask_app/routes/home.py` to split active and completed tasks.
+    - Update `templates/home.html` with compact input and archived section.
+    - Add CSS for todo upgrades in `static/css/home.css`.
+2. **Notepad Editor Polish**:
+    - Update `static/css/home.css` with improved editor styles (hierarchy, borders).
+3. **Notepad Sidebar**:
+    - Restructure `templates/home.html` for sidebar layout.
+    - Update `static/css/home.css` with vertical sidebar grid and scrollable list.
+
+### Acceptance Criteria
+- [ ] Completed tasks appear in a collapsible "Archived" section, collapsed by default.
+- [ ] Add-task input is compact; pressing Enter creates a new task.
+- [ ] Notepad editor has professional styling (borders, typography, spacing).
+- [ ] Notepad note list is in a vertical sidebar with scroll.
+- [ ] Layout remains responsive at 768px.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
+- Manual: Create tasks, complete them, verify they move to the archived section.
+- Manual: Toggle archived section.
+- Manual: Create notes, switch between them using the sidebar, verify scroll.
+- Manual: Check responsiveness on mobile width.
+
+### Change Log
+- 2026-03-15: Initial SPEC-006 draft.
+
+---
+
+## SPEC-007: Home Hero Tools — Enterprise-Grade UX (AJAX Interactions)
+
+### Metadata
+- Owner: agent
+- Status: Done
+- Priority: P0
+- Target date: 2026-03-15
+- Related files:
+  - `flask_app/routes/home.py`
+  - `templates/home.html`
+  - `static/css/home.css`
+
+### Problem Statement
+All todo and notepad mutations on the home page used full-page POST form submissions with redirects. Every checkbox toggle, task add, or note save caused a full page reload — resetting scroll position, flickering the page, and breaking the "live app" feel expected of enterprise productivity tools. The notepad had no auto-save, requiring manual button clicks that risked data loss on navigation. Native `window.confirm()` was used for notepad deletion (archaic, unstylable). Note tab switching also triggered full page reloads.
+
+### Goals
+- Convert all todo CRUD (add, toggle, delete) to `fetch()` AJAX with no page reload.
+- Add optimistic DOM manipulation: tasks animate in/out, move between active and archived lists client-side.
+- Add undo toast (5s timer) before a delete is committed to the backend.
+- Add notepad auto-save with 1.2s debounce and a save status indicator (Saving… / Saved / Save failed).
+- Convert note tab switching to client-side `fetch()` — swap content without reload.
+- Replace `window.confirm()` on notepad delete with a 2-click "Delete?" confirmation on the button itself, auto-resetting after 3s.
+- Add task count badge to the "My Tasks" header.
+- Add `Cmd/Ctrl+S` keyboard shortcut to save the current note.
+- Add `GET /notepad/<id>/fetch` JSON endpoint for client-side note loading.
+
+### Non-Goals
+- Task prioritization, due dates, or drag-to-reorder (future SPEC-008).
+- Markdown rendering in notes.
+- Real-time multi-user sync.
+
+### Implementation Plan
+1. **`flask_app/routes/home.py`**: import `jsonify`, add `_is_ajax()` helper, make all todo/notepad mutation routes return JSON when called via AJAX, add `notepad_fetch` GET route.
+2. **`templates/home.html`**: add `data-item-id` on all todo items, `data-toggle-url-base`/`data-delete-url-base` on the todo body, task count badge, `id="notepad-form"` + `data-notepad-id` on notepad form, save status `<span>`, `data-note-id` on tabs, undo toast `<div>`, remove inline `onclick`. Rewrite `<script>` block with full AJAX logic.
+3. **`static/css/home.css`**: add `.todo-count-badge`, `.notepad-save-status` (+ `.saving`/`.saved`/`.error`), `.btn-notepad-delete[data-confirming]`, `.home-undo-toast` (+ `.is-visible`), `.hidden-form`.
+
+### Acceptance Criteria
+- [x] Adding a task does not reload the page; task appears in the list instantly.
+- [x] Toggling a task moves it between active and archived lists client-side, no reload.
+- [x] Deleting a task visually collapses it immediately; backend delete fires after 5s; Undo cancels the delete.
+- [x] Notepad auto-saves 1.2s after last keystroke; status shows "Saving…" then "Saved".
+- [x] Switching note tabs via click updates content without page reload.
+- [x] Notepad delete button requires 2 clicks (first shows "Delete?", second confirms); auto-resets after 3s.
+- [x] Task count badge reflects live count.
+- [x] Cmd/Ctrl+S saves the current note.
+- [x] All fallback POST forms still work if JavaScript is disabled.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
+- Manual: Add task → verify no reload, badge increments.
+- Manual: Toggle task → verify item moves between active/archived without reload.
+- Manual: Delete task → verify 5s undo toast; click Undo to restore.
+- Manual: Type in notepad → verify "Saving…" then "Saved" status after 1.2s.
+- Manual: Switch note tabs → verify content swaps, no reload.
+- Manual: Click delete on notepad once → "Delete?" state; click again → note deleted.
+- Manual: Cmd+S while typing → immediate save.
+
+### Change Log
+- 2026-03-15: Implemented. All acceptance criteria satisfied.

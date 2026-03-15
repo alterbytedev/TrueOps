@@ -15,27 +15,23 @@
                     <h2 class="home-hero-tool-title">
                         <i data-lucide="list-todo" aria-hidden="true"></i>
                         My Tasks
+                        <span class="todo-count-badge" id="todo-count-badge"{% if not todo_active %} hidden{% endif %}>{{ todo_active|length }}</span>
                     </h2>
                 </header>
-                <div class="home-hero-todo-body">
-                    <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add">
+                <div class="home-hero-todo-body"
+                    data-toggle-url-base="{{ url_for('home.todo_toggle', item_id=0)|replace('/0', '/') }}"
+                    data-delete-url-base="{{ url_for('home.todo_delete', item_id=0)|replace('/0', '/') }}">
+                    <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add" id="todo-add-form">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="text" name="text" placeholder="Add a task..." required class="form-control" autocomplete="off">
-                        <button type="submit" class="btn btn-primary btn-icon" title="Add task">
-                            <i data-lucide="plus" aria-hidden="true"></i>
-                        </button>
+                        <input type="text" name="text" placeholder="Add a task..." required class="form-control" autocomplete="off" id="todo-input">
                     </form>
                     <div class="home-hero-todo-list scrollbar-thin">
-                        {% for item in todo_items %}
-                        <div class="home-hero-todo-item {% if item.completed %}completed{% endif %}">
+                        {% for item in todo_active %}
+                        <div class="home-hero-todo-item" data-item-id="{{ item.id }}">
                             <form action="{{ url_for('home.todo_toggle', item_id=item.id) }}" method="POST" class="home-hero-todo-toggle">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
-                                    {% if item.completed %}
-                                    <i data-lucide="check-circle-2" aria-hidden="true"></i>
-                                    {% else %}
                                     <i data-lucide="circle" aria-hidden="true"></i>
-                                    {% endif %}
                                 </button>
                             </form>
                             <span class="todo-text">{{ item.text }}</span>
@@ -49,56 +45,98 @@
                         {% else %}
                         <div class="home-hero-todo-empty">
                             <i data-lucide="clipboard-check" aria-hidden="true"></i>
-                            <p>All caught up!</p>
+                            <p>All active tasks complete!</p>
                         </div>
                         {% endfor %}
+
+                        {% if todo_completed %}
+                        <div class="home-hero-todo-archived-container">
+                            <button type="button" class="home-hero-todo-archived-header" id="archived-toggle" aria-expanded="false">
+                                <i data-lucide="chevron-right" class="archived-chevron" aria-hidden="true"></i>
+                                <span>Archived ({{ todo_completed|length }})</span>
+                            </button>
+                            <div class="home-hero-todo-archived-list" id="archived-list" style="display: none;">
+                                {% for item in todo_completed %}
+                                <div class="home-hero-todo-item completed" data-item-id="{{ item.id }}">
+                                    <form action="{{ url_for('home.todo_toggle', item_id=item.id) }}" method="POST" class="home-hero-todo-toggle">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
+                                            <i data-lucide="check-circle-2" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                    <span class="todo-text">{{ item.text }}</span>
+                                    <form action="{{ url_for('home.todo_delete', item_id=item.id) }}" method="POST" class="home-hero-todo-delete">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn-todo-delete" title="Delete task">
+                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
 
             <!-- Right: Notepad -->
             <div class="home-hero-notepad">
-                <header class="home-hero-tool-header">
-                    <div class="home-hero-notepad-tabs scrollbar-thin">
-                        {% for notepad in notepads %}
-                        <a href="{{ url_for('home.index', note=notepad.id) }}" class="notepad-tab {% if active_notepad and active_notepad.id == notepad.id %}active{% endif %}" title="{{ notepad.title }}">
-                            <span class="notepad-tab-title">{{ notepad.title }}</span>
-                        </a>
-                        {% endfor %}
-                        <form action="{{ url_for('home.notepad_create') }}" method="POST" class="notepad-new-form">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn-notepad-new" title="New note">
-                                <i data-lucide="plus" aria-hidden="true"></i>
-                            </button>
-                        </form>
-                    </div>
-                </header>
-                <div class="home-hero-notepad-body">
-                    {% if active_notepad %}
-                    <form action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="notepad-title-row">
-                            <input type="text" name="title" value="{{ active_notepad.title }}" class="notepad-title-input" placeholder="Note title..." required>
-                            <div class="notepad-actions">
-                                <button type="submit" class="btn btn-primary btn-sm btn-notepad-save">
-                                    <i data-lucide="save" aria-hidden="true"></i>
-                                    Save
+                <div class="home-hero-notepad-layout">
+                    <!-- Notepad Sidebar -->
+                    <aside class="home-hero-notepad-sidebar">
+                        <header class="home-hero-tool-header">
+                            <h2 class="home-hero-tool-title">
+                                <i data-lucide="sticky-note" aria-hidden="true"></i>
+                                Notes
+                            </h2>
+                        </header>
+                        <div class="home-hero-notepad-tabs scrollbar-thin">
+                            {% for notepad in notepads %}
+                            <a href="{{ url_for('home.index', note=notepad.id) }}" class="notepad-tab {% if active_notepad and active_notepad.id == notepad.id %}active{% endif %}" title="{{ notepad.title }}" data-note-id="{{ notepad.id }}">
+                                <span class="notepad-tab-title">{{ notepad.title }}</span>
+                            </a>
+                            {% endfor %}
+                            <form action="{{ url_for('home.notepad_create') }}" method="POST" class="notepad-new-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn-notepad-new">
+                                    <i data-lucide="plus" aria-hidden="true"></i>
+                                    <span>New note</span>
                                 </button>
-                                <button type="button" class="btn btn-danger btn-sm btn-icon" onclick="if(confirm('Delete this note?')) document.getElementById('delete-note-form').submit();">
-                                    <i data-lucide="trash-2" aria-hidden="true"></i>
-                                </button>
-                            </div>
+                            </form>
                         </div>
-                        <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
-                    </form>
-                    <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" style="display:none;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    </form>
-                    {% else %}
-                    <div class="home-hero-notepad-empty">
-                        <p>Select or create a note</p>
-                    </div>
-                    {% endif %}
+                    </aside>
+
+                    <!-- Notepad Main Content -->
+                    <main class="home-hero-notepad-main">
+                        <div class="home-hero-notepad-body">
+                            {% if active_notepad %}
+                            <form id="notepad-form" action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form" data-notepad-id="{{ active_notepad.id }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="notepad-title-row">
+                                    <input type="text" name="title" value="{{ active_notepad.title }}" class="notepad-title-input" placeholder="Note title..." required>
+                                    <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
+                                    <div class="notepad-actions">
+                                        <button type="submit" class="btn-notepad-save" title="Save note">
+                                            <i data-lucide="save" aria-hidden="true"></i>
+                                        </button>
+                                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note">
+                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
+                            </form>
+                            <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            </form>
+                            {% else %}
+                            <div class="home-hero-notepad-empty">
+                                <p>Select or create a note</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </main>
                 </div>
             </div>
         </div>
@@ -680,19 +718,542 @@
 
 </div>
 
+<div class="home-undo-toast" id="home-undo-toast" role="status" aria-live="polite">
+    <span class="home-undo-toast-message"></span>
+    <button type="button" class="home-undo-toast-undo">Undo</button>
+</div>
+
 <script>
 (function () {
+    'use strict';
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    var csrfToken = '';
+    var csrfEl = document.querySelector('input[name="csrf_token"]');
+    if (csrfEl) csrfToken = csrfEl.value;
+
+    function postAjax(url, extraData, done, fail) {
+        var fd = new FormData();
+        fd.append('csrf_token', csrfToken);
+        if (extraData) {
+            Object.keys(extraData).forEach(function (k) { fd.append(k, extraData[k]); });
+        }
+        fetch(url, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd,
+        })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (done) done(d); })
+            .catch(function (e) { console.error('AJAX POST failed', url, e); if (fail) fail(e); });
+    }
+
+    function getAjax(url, done) {
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (done) done(d); })
+            .catch(function (e) { console.error('AJAX GET failed', url, e); });
+    }
+
+    function escapeHtml(str) {
+        var d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+    }
+
+    // ── On-call scroll ───────────────────────────────────────────────────────
+
     var scrollEl = document.getElementById('oncall-scroll');
     var leftBtn = document.getElementById('oncall-scroll-left');
     var rightBtn = document.getElementById('oncall-scroll-right');
-    if (!scrollEl || !leftBtn || !rightBtn) return;
-    var step = 220;
-    leftBtn.addEventListener('click', function () {
-        scrollEl.scrollBy({ left: -step, behavior: 'smooth' });
-    });
-    rightBtn.addEventListener('click', function () {
-        scrollEl.scrollBy({ left: step, behavior: 'smooth' });
-    });
+    if (scrollEl && leftBtn && rightBtn) {
+        var step = 220;
+        leftBtn.addEventListener('click', function () { scrollEl.scrollBy({ left: -step, behavior: 'smooth' }); });
+        rightBtn.addEventListener('click', function () { scrollEl.scrollBy({ left: step, behavior: 'smooth' }); });
+    }
+
+    // ── Undo toast ───────────────────────────────────────────────────────────
+
+    var toastEl = document.getElementById('home-undo-toast');
+    var toastMsgEl = toastEl ? toastEl.querySelector('.home-undo-toast-message') : null;
+    var toastUndoBtn = toastEl ? toastEl.querySelector('.home-undo-toast-undo') : null;
+    var toastTimer = null;
+    var toastOnUndo = null;
+
+    function showUndoToast(message, onUndo) {
+        if (!toastEl) return;
+        if (toastTimer) clearTimeout(toastTimer);
+        if (toastMsgEl) toastMsgEl.textContent = message;
+        toastOnUndo = onUndo;
+        toastEl.classList.add('is-visible');
+        toastTimer = setTimeout(function () {
+            toastEl.classList.remove('is-visible');
+            toastOnUndo = null;
+        }, 5000);
+    }
+
+    if (toastUndoBtn) {
+        toastUndoBtn.addEventListener('click', function () {
+            if (!toastOnUndo) return;
+            if (toastTimer) clearTimeout(toastTimer);
+            toastEl.classList.remove('is-visible');
+            var fn = toastOnUndo;
+            toastOnUndo = null;
+            fn();
+        });
+    }
+
+    // ── Todo section ─────────────────────────────────────────────────────────
+
+    var todoBody = document.querySelector('.home-hero-todo-body');
+    if (!todoBody) return;
+
+    var todoList = document.querySelector('.home-hero-todo-list');
+    var todoAddForm = document.getElementById('todo-add-form');
+    var todoInput = document.getElementById('todo-input');
+    var todoBadge = document.getElementById('todo-count-badge');
+    var toggleUrlBase = todoBody.dataset.toggleUrlBase || '/todo/toggle/';
+    var deleteUrlBase = todoBody.dataset.deleteUrlBase || '/todo/delete/';
+
+    function getTodoCount() {
+        return todoBadge ? (parseInt(todoBadge.textContent, 10) || 0) : 0;
+    }
+
+    function setTodoCount(n) {
+        if (!todoBadge) return;
+        if (n <= 0) {
+            todoBadge.hidden = true;
+        } else {
+            todoBadge.hidden = false;
+            todoBadge.textContent = String(n);
+        }
+    }
+
+    function updateTodoCount(delta) { setTodoCount(getTodoCount() + delta); }
+
+    function getActiveItems() {
+        return Array.from(todoList.querySelectorAll('.home-hero-todo-item:not(.completed)'))
+            .filter(function (el) { return !el.classList.contains('todo-collapsing'); });
+    }
+
+    function refreshActiveEmpty() {
+        var active = getActiveItems();
+        var emptyEl = todoList.querySelector('.home-hero-todo-empty');
+        var archivedContainer = todoList.querySelector('.home-hero-todo-archived-container');
+        if (active.length === 0) {
+            if (!emptyEl) {
+                var d = document.createElement('div');
+                d.className = 'home-hero-todo-empty';
+                d.innerHTML = '<i data-lucide="clipboard-check" aria-hidden="true"></i><p>All active tasks complete!</p>';
+                todoList.insertBefore(d, archivedContainer || null);
+                if (window.lucide) lucide.createIcons({ nodes: [d] });
+            }
+        } else {
+            if (emptyEl) emptyEl.remove();
+        }
+    }
+
+    function refreshArchivedSection() {
+        var list = document.getElementById('archived-list');
+        if (!list) return;
+        if (list.children.length === 0) {
+            var container = todoList.querySelector('.home-hero-todo-archived-container');
+            if (container) container.remove();
+        }
+    }
+
+    function updateArchivedCount(delta) {
+        var btn = document.getElementById('archived-toggle');
+        if (!btn) return;
+        var span = btn.querySelector('span');
+        if (!span) return;
+        var m = span.textContent.match(/\d+/);
+        var n = (m ? parseInt(m[0], 10) : 0) + delta;
+        span.textContent = 'Archived (' + n + ')';
+    }
+
+    function wireArchivedToggle(btn, list) {
+        btn.addEventListener('click', function () {
+            var expanded = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', String(!expanded));
+            list.style.display = expanded ? 'none' : 'block';
+            btn.classList.toggle('is-expanded', !expanded);
+        });
+    }
+
+    // Wire initial archived toggle if present
+    var initArchivedBtn = document.getElementById('archived-toggle');
+    var initArchivedList = document.getElementById('archived-list');
+    if (initArchivedBtn && initArchivedList) {
+        wireArchivedToggle(initArchivedBtn, initArchivedList);
+    }
+
+    function ensureArchivedSection() {
+        if (document.getElementById('archived-list')) return;
+        var container = document.createElement('div');
+        container.className = 'home-hero-todo-archived-container';
+        container.innerHTML =
+            '<button type="button" class="home-hero-todo-archived-header is-expanded" id="archived-toggle" aria-expanded="true">' +
+            '<i data-lucide="chevron-right" class="archived-chevron" aria-hidden="true"></i>' +
+            '<span>Archived (0)</span></button>' +
+            '<div class="home-hero-todo-archived-list" id="archived-list" style="display:block;"></div>';
+        todoList.appendChild(container);
+        if (window.lucide) lucide.createIcons({ nodes: [container] });
+        wireArchivedToggle(container.querySelector('#archived-toggle'), container.querySelector('#archived-list'));
+    }
+
+    // ── Build todo item DOM nodes ─────────────────────────────────────────────
+
+    function buildTodoItem(id, text, completed) {
+        var toggleUrl = toggleUrlBase + id;
+        var deleteUrl = deleteUrlBase + id;
+        var icon = completed ? 'check-circle-2' : 'circle';
+        var div = document.createElement('div');
+        div.className = 'home-hero-todo-item' + (completed ? ' completed' : '');
+        div.dataset.itemId = String(id);
+        div.innerHTML =
+            '<form action="' + toggleUrl + '" method="POST" class="home-hero-todo-toggle">' +
+            '<input type="hidden" name="csrf_token" value="' + escapeHtml(csrfToken) + '">' +
+            '<button type="submit" class="todo-checkbox" aria-label="Toggle completed">' +
+            '<i data-lucide="' + icon + '" aria-hidden="true"></i></button></form>' +
+            '<span class="todo-text">' + escapeHtml(text) + '</span>' +
+            '<form action="' + deleteUrl + '" method="POST" class="home-hero-todo-delete">' +
+            '<input type="hidden" name="csrf_token" value="' + escapeHtml(csrfToken) + '">' +
+            '<button type="submit" class="btn-todo-delete" title="Delete task">' +
+            '<i data-lucide="trash-2" aria-hidden="true"></i></button></form>';
+        return div;
+    }
+
+    // ── Collapse/restore animation ────────────────────────────────────────────
+
+    var pendingDeletes = new Map();
+
+    function collapseItem(el) {
+        var h = el.getBoundingClientRect().height;
+        el.classList.add('todo-collapsing');
+        el.style.overflow = 'hidden';
+        el.style.maxHeight = h + 'px';
+        requestAnimationFrame(function () {
+            el.style.transition = 'max-height 0.28s ease, opacity 0.2s, padding 0.28s, margin 0.28s, gap 0.28s';
+            el.style.maxHeight = '0';
+            el.style.opacity = '0';
+            el.style.paddingTop = '0';
+            el.style.paddingBottom = '0';
+            el.style.marginBottom = '0';
+        });
+    }
+
+    function restoreItem(el) {
+        el.classList.remove('todo-collapsing');
+        el.style.transition = 'max-height 0.28s ease, opacity 0.2s';
+        el.style.maxHeight = '80px';
+        el.style.opacity = '1';
+        el.style.paddingTop = '';
+        el.style.paddingBottom = '';
+        el.style.marginBottom = '';
+        setTimeout(function () {
+            el.style.transition = '';
+            el.style.maxHeight = '';
+            el.style.overflow = '';
+        }, 320);
+    }
+
+    // ── Wire all handlers for a todo item ─────────────────────────────────────
+
+    function wireItemHandlers(itemEl) {
+        var toggleForm = itemEl.querySelector('.home-hero-todo-toggle');
+        var deleteForm = itemEl.querySelector('.home-hero-todo-delete');
+
+        if (toggleForm) {
+            toggleForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var id = parseInt(itemEl.dataset.itemId, 10);
+                var text = itemEl.querySelector('.todo-text').textContent;
+                var wasCompleted = itemEl.classList.contains('completed');
+                postAjax(toggleForm.action, {}, function (data) {
+                    if (!data.ok) return;
+                    itemEl.remove();
+                    if (data.completed) {
+                        ensureArchivedSection();
+                        var arList = document.getElementById('archived-list');
+                        var newEl = buildTodoItem(id, text, true);
+                        arList.insertBefore(newEl, arList.firstChild);
+                        if (window.lucide) lucide.createIcons({ nodes: [newEl] });
+                        wireItemHandlers(newEl);
+                        updateTodoCount(-1);
+                        updateArchivedCount(1);
+                        refreshActiveEmpty();
+                        // Expand archived section
+                        var arBtn = document.getElementById('archived-toggle');
+                        var arListEl = document.getElementById('archived-list');
+                        if (arBtn && arListEl && arBtn.getAttribute('aria-expanded') === 'false') {
+                            arBtn.setAttribute('aria-expanded', 'true');
+                            arListEl.style.display = 'block';
+                            arBtn.classList.add('is-expanded');
+                        }
+                    } else {
+                        var archivedContainer = todoList.querySelector('.home-hero-todo-archived-container');
+                        var newEl = buildTodoItem(id, text, false);
+                        todoList.insertBefore(newEl, archivedContainer || null);
+                        if (window.lucide) lucide.createIcons({ nodes: [newEl] });
+                        wireItemHandlers(newEl);
+                        updateTodoCount(1);
+                        updateArchivedCount(-1);
+                        var emptyEl = todoList.querySelector('.home-hero-todo-empty');
+                        if (emptyEl) emptyEl.remove();
+                        refreshArchivedSection();
+                    }
+                });
+            });
+        }
+
+        if (deleteForm) {
+            deleteForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var id = parseInt(itemEl.dataset.itemId, 10);
+                var text = itemEl.querySelector('.todo-text').textContent;
+                var isCompleted = itemEl.classList.contains('completed');
+                if (pendingDeletes.has(id)) return;
+
+                collapseItem(itemEl);
+                if (!isCompleted) { updateTodoCount(-1); refreshActiveEmpty(); }
+                else { updateArchivedCount(-1); }
+
+                var timer = setTimeout(function () {
+                    pendingDeletes.delete(id);
+                    postAjax(deleteForm.action, {}, function () { itemEl.remove(); refreshArchivedSection(); });
+                }, 5000);
+                pendingDeletes.set(id, { el: itemEl, timer: timer, isCompleted: isCompleted });
+
+                showUndoToast('Task deleted', function () {
+                    var pending = pendingDeletes.get(id);
+                    if (!pending) return;
+                    clearTimeout(pending.timer);
+                    pendingDeletes.delete(id);
+                    restoreItem(pending.el);
+                    if (!isCompleted) {
+                        updateTodoCount(1);
+                        var emptyEl = todoList.querySelector('.home-hero-todo-empty');
+                        if (emptyEl) emptyEl.remove();
+                    } else {
+                        updateArchivedCount(1);
+                        ensureArchivedSection();
+                    }
+                });
+            });
+        }
+    }
+
+    // Wire all todo items that exist on initial page load
+    document.querySelectorAll('.home-hero-todo-item').forEach(wireItemHandlers);
+
+    // ── Todo add ─────────────────────────────────────────────────────────────
+
+    if (todoAddForm && todoInput) {
+        todoAddForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var text = todoInput.value.trim();
+            if (!text) return;
+            todoInput.value = '';
+            todoInput.focus();
+            postAjax(todoAddForm.action, { text: text }, function (data) {
+                if (!data.ok) return;
+                var emptyEl = todoList.querySelector('.home-hero-todo-empty');
+                if (emptyEl) emptyEl.remove();
+                var archivedContainer = todoList.querySelector('.home-hero-todo-archived-container');
+                var newEl = buildTodoItem(data.id, data.text, false);
+                todoList.insertBefore(newEl, archivedContainer || null);
+                if (window.lucide) lucide.createIcons({ nodes: [newEl] });
+                wireItemHandlers(newEl);
+                updateTodoCount(1);
+                newEl.style.opacity = '0';
+                requestAnimationFrame(function () {
+                    newEl.style.transition = 'opacity 0.2s';
+                    newEl.style.opacity = '1';
+                    setTimeout(function () { newEl.style.transition = ''; }, 250);
+                });
+            });
+        });
+    }
+
+    // ── Notepad section ───────────────────────────────────────────────────────
+
+    var notepadForm = document.getElementById('notepad-form');
+    var notepadTitleInput = notepadForm ? notepadForm.querySelector('[name="title"]') : null;
+    var notepadContentInput = notepadForm ? notepadForm.querySelector('[name="content"]') : null;
+    var notepadSaveStatus = document.getElementById('notepad-save-status');
+    var autoSaveTimer = null;
+    var notepadDirty = false;
+
+    function setNotepadStatus(cls, message) {
+        if (!notepadSaveStatus) return;
+        notepadSaveStatus.textContent = message;
+        notepadSaveStatus.className = 'notepad-save-status' + (cls ? ' ' + cls : '');
+    }
+
+    function saveNotepad(onDone) {
+        if (!notepadForm || !notepadTitleInput || !notepadContentInput) return;
+        var title = notepadTitleInput.value.trim() || 'Untitled';
+        var content = notepadContentInput.value;
+        setNotepadStatus('saving', 'Saving\u2026');
+        postAjax(notepadForm.action, { title: title, content: content }, function (data) {
+            notepadDirty = false;
+            if (data.ok) {
+                setNotepadStatus('saved', 'Saved');
+                setTimeout(function () {
+                    if (!notepadDirty) setNotepadStatus('', '');
+                }, 2000);
+            } else {
+                setNotepadStatus('error', 'Save failed');
+            }
+            if (onDone) onDone(data);
+        }, function () {
+            setNotepadStatus('error', 'Save failed');
+            if (onDone) onDone({ ok: false });
+        });
+    }
+
+    function scheduleAutoSave() {
+        notepadDirty = true;
+        if (autoSaveTimer) clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(saveNotepad, 1200);
+    }
+
+    if (notepadTitleInput) notepadTitleInput.addEventListener('input', scheduleAutoSave);
+    if (notepadContentInput) notepadContentInput.addEventListener('input', scheduleAutoSave);
+
+    if (notepadForm) {
+        notepadForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            saveNotepad();
+        });
+    }
+
+    // ── Note tab switching ────────────────────────────────────────────────────
+
+    function switchToNote(newId, newTab) {
+        if (!notepadForm) return;
+        var currentId = parseInt(notepadForm.dataset.notepadId || '0', 10);
+        if (newId === currentId) return;
+
+        if (notepadDirty) {
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            saveNotepad();
+        }
+
+        document.querySelectorAll('.notepad-tab').forEach(function (t) { t.classList.remove('active'); });
+        if (newTab) newTab.classList.add('active');
+
+        var oldAction = notepadForm.action;
+        var newAction = oldAction.replace('/notepad/' + currentId + '/update', '/notepad/' + newId + '/update');
+        var fetchUrl = oldAction.replace('/notepad/' + currentId + '/update', '/notepad/' + newId + '/fetch');
+
+        getAjax(fetchUrl, function (data) {
+            if (!data.ok) return;
+            if (notepadTitleInput) notepadTitleInput.value = data.title;
+            if (notepadContentInput) notepadContentInput.value = data.content;
+            notepadForm.action = newAction;
+            notepadForm.dataset.notepadId = String(newId);
+            var deleteForm = document.getElementById('delete-note-form');
+            if (deleteForm) {
+                deleteForm.action = deleteForm.action.replace(
+                    '/notepad/' + currentId + '/delete',
+                    '/notepad/' + newId + '/delete'
+                );
+            }
+            notepadDirty = false;
+            setNotepadStatus('', '');
+        });
+    }
+
+    function wireNoteTab(tab) {
+        tab.addEventListener('click', function (e) {
+            e.preventDefault();
+            switchToNote(parseInt(tab.dataset.noteId, 10), tab);
+        });
+    }
+
+    document.querySelectorAll('.notepad-tab[data-note-id]').forEach(wireNoteTab);
+
+    // ── Notepad delete confirmation ───────────────────────────────────────────
+
+    var notepadDeleteBtn = document.getElementById('btn-notepad-delete');
+    var notepadDeleteForm = document.getElementById('delete-note-form');
+    var deleteConfirmTimer = null;
+
+    function restoreNotepadDeleteBtn() {
+        if (!notepadDeleteBtn) return;
+        notepadDeleteBtn.removeAttribute('data-confirming');
+        notepadDeleteBtn.innerHTML = '<i data-lucide="trash-2" aria-hidden="true"></i>';
+        if (window.lucide) lucide.createIcons({ nodes: [notepadDeleteBtn] });
+    }
+
+    if (notepadDeleteBtn && notepadDeleteForm) {
+        notepadDeleteBtn.addEventListener('click', function () {
+            if (notepadDeleteBtn.dataset.confirming) {
+                clearTimeout(deleteConfirmTimer);
+                restoreNotepadDeleteBtn();
+                postAjax(notepadDeleteForm.action, {}, function (data) {
+                    if (!data.ok) return;
+                    var currentId = parseInt((notepadForm ? notepadForm.dataset.notepadId : '') || '0', 10);
+                    var activeTab = document.querySelector('.notepad-tab.active');
+                    if (activeTab) activeTab.remove();
+                    var nextTab = document.querySelector('.notepad-tab[data-note-id]');
+                    if (nextTab) {
+                        switchToNote(parseInt(nextTab.dataset.noteId, 10), nextTab);
+                    } else {
+                        if (notepadTitleInput) notepadTitleInput.value = '';
+                        if (notepadContentInput) notepadContentInput.value = '';
+                        if (notepadForm) notepadForm.classList.add('notepad-form-hidden');
+                    }
+                });
+            } else {
+                notepadDeleteBtn.setAttribute('data-confirming', '1');
+                notepadDeleteBtn.innerHTML = '<span>Delete?</span>';
+                deleteConfirmTimer = setTimeout(restoreNotepadDeleteBtn, 3000);
+            }
+        });
+    }
+
+    // ── New notepad via AJAX ──────────────────────────────────────────────────
+
+    var notepadNewForm = document.querySelector('.notepad-new-form');
+    if (notepadNewForm) {
+        notepadNewForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            postAjax(notepadNewForm.action, { title: 'New Note' }, function (data) {
+                if (!data.ok) return;
+                var tabsContainer = document.querySelector('.home-hero-notepad-tabs');
+                var newTab = document.createElement('a');
+                newTab.href = '#';
+                newTab.className = 'notepad-tab';
+                newTab.dataset.noteId = String(data.id);
+                newTab.title = data.title;
+                newTab.innerHTML = '<span class="notepad-tab-title">' + escapeHtml(data.title) + '</span>';
+                tabsContainer.insertBefore(newTab, notepadNewForm);
+                wireNoteTab(newTab);
+                newTab.click();
+            });
+        });
+    }
+
+    // ── Keyboard shortcut: Cmd/Ctrl+S to save note ───────────────────────────
+
+    if (notepadContentInput || notepadTitleInput) {
+        document.addEventListener('keydown', function (e) {
+            if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+                var focused = document.activeElement;
+                if (focused === notepadTitleInput || focused === notepadContentInput) {
+                    e.preventDefault();
+                    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+                    saveNotepad();
+                }
+            }
+        });
+    }
+
 })();
 </script>
 {% endblock %}
