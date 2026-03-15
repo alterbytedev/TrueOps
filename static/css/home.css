@@ -87,6 +87,8 @@
     gap: 0;
     min-height: 260px;
     align-items: stretch;
+    flex: 1;
+    min-height: 0;
 }
 
 .home-hero-image {
@@ -128,9 +130,64 @@
     margin: 0;
 }
 
-/* Hero Tools — Todo & Notepad */
+/* Hero Tools — Personal Toolkit (Todo & Notepad) */
 .home-hero-tools {
     min-height: 320px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Section header: "Personal Toolkit" */
+.home-hero-tools-section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem 1.75rem;
+    background: var(--muted);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.home-hero-tools-section-header-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.home-hero-tools-section-header-icon .lucide {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.home-hero-tools-section-header-text {
+    min-width: 0;
+}
+
+.home-hero-tools-section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+    margin: 0 0 0.125rem 0;
+    line-height: 1.3;
+}
+
+.home-hero-tools-section-subtitle {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.home-hero-tools .home-hero-inner {
+    flex: 1;
+    min-height: 0;
 }
 
 .home-hero-todo,
@@ -380,6 +437,19 @@
     margin-bottom: 0;
 }
 
+.home-hero-notepad-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: stretch;
+}
+
+.btn-notepad-add-sidebar {
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.5rem 0.75rem;
+    justify-content: center;
+}
+
 .home-hero-notepad-main {
     display: flex;
     flex-direction: column;
@@ -400,6 +470,7 @@
 .notepad-tab {
     display: flex;
     align-items: center;
+    min-width: 0;
     padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 500;
@@ -506,8 +577,59 @@
     flex-shrink: 0;
 }
 
-.btn-notepad-add,
 .btn-notepad-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    background: none;
+    color: var(--muted-foreground);
+    transition: all var(--transition);
+    flex-shrink: 0;
+}
+
+.btn-notepad-delete:hover {
+    background: var(--destructive);
+    color: #fff;
+}
+
+.btn-notepad-delete .lucide {
+    width: 0.8125rem;
+    height: 0.8125rem;
+}
+
+.btn-notepad-expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    background: none;
+    color: var(--muted-foreground);
+    transition: all var(--transition);
+    flex-shrink: 0;
+}
+
+.btn-notepad-expand:hover {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+.btn-notepad-expand .lucide {
+    width: 0.8125rem;
+    height: 0.8125rem;
+}
+
+.btn-notepad-add {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -520,9 +642,6 @@
     cursor: pointer;
     transition: all var(--transition);
     flex-shrink: 0;
-}
-
-.btn-notepad-add {
     background: var(--primary);
     color: var(--primary-foreground);
 }
@@ -533,55 +652,15 @@
     transform: scale(1.08);
 }
 
-.btn-notepad-delete {
-    background: none;
-    color: var(--muted-foreground);
-}
-
-.btn-notepad-delete:hover {
-    background: var(--destructive);
-    color: #fff;
-    transform: scale(1.08);
-}
-
-.btn-notepad-add .lucide,
-.btn-notepad-delete .lucide {
+.btn-notepad-add .lucide {
     width: 0.8125rem;
     height: 0.8125rem;
 }
 
-.btn-notepad-add span,
-.btn-notepad-add-empty span {
+.btn-notepad-add span {
     font-size: 0.6875rem;
     font-weight: 600;
     white-space: nowrap;
-}
-
-.btn-notepad-add-empty {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    margin-top: 1rem;
-    padding: 0.5rem 1rem;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border: none;
-    border-radius: var(--radius);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--transition);
-}
-
-.btn-notepad-add-empty:hover {
-    background: var(--foreground);
-    box-shadow: var(--shadow-sm);
-}
-
-.btn-notepad-add-empty .lucide {
-    width: 1rem;
-    height: 1rem;
 }
 
 .notepad-content-input {
@@ -591,12 +670,12 @@
     border-radius: 0;
     box-shadow: none;
     resize: none;
-    font-size: 1rem;
-    line-height: 1.7;
+    font-size: 0.9375rem;
+    line-height: 1.6;
     color: var(--foreground);
     padding: 0;
     min-height: 180px;
-    font-family: inherit;
+    font-family: Consolas, "Liberation Mono", Monaco, "Courier New", monospace;
     scrollbar-gutter: stable;
     transition: none;
 }
@@ -608,6 +687,112 @@
 }
 
 .notepad-content-input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 0.6;
+}
+
+/* Notepad larger-view modal */
+.app-modal-content.modal-notepad-large {
+    max-width: min(90vw, 56rem);
+    width: 100%;
+    min-height: 70vh;
+    max-height: calc(100vh - 3rem);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.notepad-modal-inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+}
+
+.notepad-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.notepad-modal-title-input {
+    flex: 1;
+    background: none;
+    border: none;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    padding: 0.25rem 0;
+}
+
+.notepad-modal-title-input:focus {
+    outline: none;
+}
+
+.notepad-modal-title-input::placeholder {
+    color: var(--muted-foreground);
+}
+
+.btn-notepad-modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.btn-notepad-modal-close:hover {
+    background: var(--muted);
+    color: var(--foreground);
+}
+
+.btn-notepad-modal-close .lucide {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.notepad-modal-body {
+    flex: 1;
+    min-height: 0;
+    padding: 1rem 1.25rem;
+}
+
+.notepad-modal-content-input {
+    width: 100%;
+    height: 100%;
+    min-height: 50vh;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    resize: none;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--foreground);
+    padding: 0;
+    font-family: Consolas, "Liberation Mono", Monaco, "Courier New", monospace;
+    scrollbar-gutter: stable;
+    transition: none;
+}
+
+.notepad-modal-content-input:focus {
+    outline: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.notepad-modal-content-input::placeholder {
     color: var(--muted-foreground);
     opacity: 0.6;
 }
@@ -1641,15 +1826,17 @@ body.page-home .container {
 }
 
 /* ==========================================================================
-   Notepad save-status indicator
+   Notepad save-status indicator (bottom right corner)
    ========================================================================== */
 .notepad-save-status {
+    position: absolute;
+    bottom: 1rem;
+    right: 1.5rem;
     font-size: 0.6875rem;
     font-weight: 500;
     color: var(--muted-foreground);
     transition: color var(--transition), opacity var(--transition);
     white-space: nowrap;
-    flex-shrink: 0;
     opacity: 0;
     pointer-events: none;
 }
@@ -1689,21 +1876,6 @@ body.page-home .container {
 /* ==========================================================================
    Notepad delete confirm state
    ========================================================================== */
-.btn-notepad-delete[data-confirming] {
-    background: var(--destructive);
-    color: var(--destructive-foreground);
-    width: auto;
-    padding: 0 0.625rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    border-radius: var(--radius);
-    transform: none;
-}
-
-.btn-notepad-delete[data-confirming]:hover {
-    background: var(--destructive-hover);
-    transform: none;
-}
 
 /* Hidden form utility */
 .hidden-form {
@@ -1778,6 +1950,17 @@ body.page-home .container {
 }
 
 @media (max-width: 768px) {
+    .home-hero-tools-section-header {
+        padding: 1rem 1.25rem;
+        gap: 0.75rem;
+    }
+    .home-hero-tools-section-header-icon {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+    .home-hero-tools-section-title {
+        font-size: 1rem;
+    }
     .home-hero-inner {
         grid-template-columns: 1fr;
         min-height: auto;
@@ -1799,6 +1982,10 @@ body.page-home .container {
     .home-hero-notepad-sidebar .home-hero-tool-header {
         padding: 0;
         margin-right: 1rem;
+    }
+    .btn-notepad-add-sidebar {
+        width: auto;
+        flex-shrink: 0;
     }
     .home-hero-notepad-tabs {
         flex-direction: row;

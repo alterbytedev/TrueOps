@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 def get_todo_items(user_id: int) -> List[UserTodoItem]:
-    """Get all todo items for a user, ordered by sort_order and creation date."""
+    """Get all todo items for a user, ordered by latest added first."""
     return (
         UserTodoItem.query.filter_by(user_id=user_id)
-        .order_by(UserTodoItem.sort_order.asc(), UserTodoItem.created_at.desc())
+        .order_by(UserTodoItem.created_at.desc())
         .all()
     )
 

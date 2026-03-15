@@ -57,15 +57,6 @@ def index():
     if not active_notepad and notepads:
         active_notepad = notepads[0]
 
-    # If no notepads, create a default one for first-time use
-    if not notepads:
-        active_notepad = create_notepad(
-            current_user.id,
-            title="Scratchpad",
-            content="Welcome to your personal notepad! You can create multiple notes here.",
-        )
-        notepads = [active_notepad]
-
     return render_template(
         "home.html",
         upcoming_events=upcoming_events,

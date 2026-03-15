@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/modal.html" import modal %}
 
 {% block title %}Home{% endblock %}
 {% block body_class %}content-top page-home{% endblock %}
@@ -6,8 +7,17 @@
 {% block content %}
 <div class="home-page">
 
-    <!-- Hero — Personal Todo and Notepad -->
+    <!-- Personal Toolkit — Todo and Notepad -->
     <section class="home-hero home-hero-tools" aria-label="Personal productivity tools">
+        <header class="home-hero-tools-section-header">
+            <div class="home-hero-tools-section-header-icon" aria-hidden="true">
+                <i data-lucide="layout-grid" aria-hidden="true"></i>
+            </div>
+            <div class="home-hero-tools-section-header-text">
+                <h2 class="home-hero-tools-section-title">Personal Toolkit</h2>
+                <p class="home-hero-tools-section-subtitle">Tasks and notes at a glance</p>
+            </div>
+        </header>
         <div class="home-hero-inner">
             <!-- Left: Todo List -->
             <div class="home-hero-todo">
@@ -23,7 +33,7 @@
                     data-delete-url-base="{{ url_for('home.todo_delete', item_id=0)|replace('/0', '/') }}">
                     <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add" id="todo-add-form">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="text" name="text" placeholder="Add a task..." required class="form-control" autocomplete="off" id="todo-input">
+                        <input type="text" name="text" placeholder="Add a task... Type and press Enter" required class="form-control" autocomplete="off" id="todo-input">
                     </form>
                     <div class="home-hero-todo-list scrollbar-thin">
                         {% for item in todo_active %}
@@ -85,11 +95,11 @@
                 <div class="home-hero-notepad-layout">
                     <!-- Notepad Sidebar -->
                     <aside class="home-hero-notepad-sidebar">
-                        <header class="home-hero-tool-header">
-                            <h2 class="home-hero-tool-title">
-                                <i data-lucide="sticky-note" aria-hidden="true"></i>
-                                Notes
-                            </h2>
+                        <header class="home-hero-tool-header home-hero-notepad-sidebar-header">
+                            <button type="button" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}">
+                                <i data-lucide="plus" aria-hidden="true"></i>
+                                <span>New Note</span>
+                            </button>
                         </header>
                         <div class="home-hero-notepad-tabs scrollbar-thin">
                             {% for notepad in notepads %}
@@ -107,14 +117,12 @@
                             <form id="notepad-form" action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form" data-notepad-id="{{ active_notepad.id }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="notepad-title-row">
-                                    <input type="text" name="title" value="{{ active_notepad.title }}" class="notepad-title-input" placeholder="Note title..." required>
-                                    <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
+                                    <input type="text" name="title" value="{{ active_notepad.title if active_notepad.title and active_notepad.title != 'New Note' else '' }}" class="notepad-title-input" placeholder="Note title...">
                                     <div class="notepad-actions">
-                                        <button type="button" id="btn-notepad-add" class="btn-notepad-add" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}">
-                                            <i data-lucide="plus" aria-hidden="true"></i>
-                                            <span>New Note</span>
+                                        <button type="button" id="btn-notepad-expand" class="btn-notepad-expand" title="Open in larger view" aria-label="Open in larger view">
+                                            <i data-lucide="maximize-2" aria-hidden="true"></i>
                                         </button>
-                                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note">
+                                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note" aria-label="Delete note">
                                             <i data-lucide="trash-2" aria-hidden="true"></i>
                                         </button>
                                     </div>
@@ -124,13 +132,10 @@
                             <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             </form>
+                            <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
                             {% else %}
                             <div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
                                 <p>Select or create a note</p>
-                                <button type="button" id="btn-notepad-add-empty" class="btn-notepad-add-empty" title="Create new note">
-                                    <i data-lucide="plus" aria-hidden="true"></i>
-                                    <span>New Note</span>
-                                </button>
                             </div>
                             {% endif %}
                         </div>
@@ -721,6 +726,20 @@
     <button type="button" class="home-undo-toast-undo">Undo</button>
 </div>
 
+{% call modal('notepadLargeModal', 'modal-notepad-large') %}
+<div class="notepad-modal-inner">
+    <header class="notepad-modal-header">
+        <input type="text" id="notepad-modal-title" class="notepad-modal-title-input" placeholder="Note title..." aria-label="Note title">
+        <button type="button" class="btn-notepad-modal-close" title="Close" aria-label="Close" onclick="AppModal.close('notepadLargeModal')">
+            <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+    </header>
+    <div class="notepad-modal-body">
+        <textarea id="notepad-modal-content" class="notepad-modal-content-input scrollbar-thin" placeholder="Start typing..." aria-label="Note content"></textarea>
+    </div>
+</div>
+{% endcall %}
+
 <script>
 (function () {
     'use strict';
@@ -1061,7 +1080,7 @@
                 if (emptyEl) emptyEl.remove();
                 var archivedContainer = todoList.querySelector('.home-hero-todo-archived-container');
                 var newEl = buildTodoItem(data.id, data.text, false);
-                todoList.insertBefore(newEl, archivedContainer || null);
+                todoList.insertBefore(newEl, todoList.firstChild);
                 if (window.lucide) lucide.createIcons({ nodes: [newEl] });
                 wireItemHandlers(newEl);
                 updateTodoCount(1);
@@ -1092,13 +1111,20 @@
 
     function saveNotepad(onDone) {
         if (!notepadForm || !notepadTitleInput || !notepadContentInput) return;
-        var title = notepadTitleInput.value.trim() || 'Untitled';
+        var title = notepadTitleInput.value.trim() || 'New Note';
         var content = notepadContentInput.value;
         setNotepadStatus('saving', 'Saving\u2026');
         postAjax(notepadForm.action, { title: title, content: content }, function (data) {
             notepadDirty = false;
             if (data.ok) {
-                setNotepadStatus('saved', 'Saved');
+                setNotepadStatus('saved', 'Your note has been saved');
+                var noteId = notepadForm.dataset.notepadId;
+                var tab = document.querySelector('.notepad-tab[data-note-id="' + noteId + '"]');
+                if (tab) {
+                    var titleEl = tab.querySelector('.notepad-tab-title');
+                    if (titleEl) titleEl.textContent = title;
+                    tab.title = title;
+                }
                 setTimeout(function () {
                     if (!notepadDirty) setNotepadStatus('', '');
                 }, 2000);
@@ -1129,11 +1155,58 @@
         });
     }
 
+    var notepadModalTitle = document.getElementById('notepad-modal-title');
+    var notepadModalContent = document.getElementById('notepad-modal-content');
+    var btnNotepadExpand = document.getElementById('btn-notepad-expand');
+    if (btnNotepadExpand && notepadModalTitle && notepadModalContent) {
+        btnNotepadExpand.addEventListener('click', function () {
+            if (!notepadTitleInput || !notepadContentInput) return;
+            notepadModalTitle.value = notepadTitleInput.value.trim();
+            notepadModalContent.value = notepadContentInput.value;
+            if (window.AppModal && AppModal.open) AppModal.open('notepadLargeModal');
+            if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('notepadLargeModal')] });
+            notepadModalContent.focus();
+        });
+    }
+    if (notepadModalTitle && notepadModalContent && notepadTitleInput && notepadContentInput) {
+        function syncModalToFormAndSave() {
+            notepadTitleInput.value = notepadModalTitle.value;
+            notepadContentInput.value = notepadModalContent.value;
+            scheduleAutoSave();
+        }
+        notepadModalTitle.addEventListener('input', syncModalToFormAndSave);
+        notepadModalContent.addEventListener('input', syncModalToFormAndSave);
+    }
+    window.notepadLargeModalOnClose = function () {
+        if (!notepadTitleInput || !notepadContentInput || !notepadModalTitle || !notepadModalContent) return;
+        notepadTitleInput.value = notepadModalTitle.value;
+        notepadContentInput.value = notepadModalContent.value;
+        notepadDirty = true;
+        if (autoSaveTimer) clearTimeout(autoSaveTimer);
+        saveNotepad();
+    };
+    var notepadLargeModalEl = document.getElementById('notepadLargeModal');
+    var notepadModalWasOpen = false;
+    if (notepadLargeModalEl) {
+        notepadLargeModalEl.addEventListener('click', function (e) {
+            if (e.target === notepadLargeModalEl) notepadModalWasOpen = true;
+        });
+        var notepadModalObs = new MutationObserver(function () {
+            var isOpen = notepadLargeModalEl.classList.contains('is-open');
+            if (notepadModalWasOpen && !isOpen) {
+                notepadModalWasOpen = false;
+                if (window.notepadLargeModalOnClose) notepadLargeModalOnClose();
+            }
+            if (isOpen) notepadModalWasOpen = true;
+        });
+        notepadModalObs.observe(notepadLargeModalEl, { attributes: true, attributeFilter: ['class'] });
+    }
+
     function createNotepad(done) {
         var createUrl = (document.getElementById('btn-notepad-add') && document.getElementById('btn-notepad-add').dataset.createUrl) ||
             (document.querySelector('.home-hero-notepad-empty') && document.querySelector('.home-hero-notepad-empty').dataset.createUrl);
         if (!createUrl) return;
-        postAjax(createUrl, { title: 'Untitled' }, function (data) {
+        postAjax(createUrl, { title: 'New Note' }, function (data) {
             if (!data.ok) return;
             if (!notepadForm) {
                 window.location = window.location.pathname + '?note=' + data.id;
@@ -1141,6 +1214,7 @@
             }
             var tabsContainer = document.querySelector('.home-hero-notepad-tabs');
             if (!tabsContainer) return;
+            var newTab = document.createElement('a');
             var newTab = document.createElement('a');
             newTab.href = '#';
             newTab.className = 'notepad-tab';
@@ -1157,10 +1231,6 @@
     var btnNotepadAdd = document.getElementById('btn-notepad-add');
     if (btnNotepadAdd) {
         btnNotepadAdd.addEventListener('click', function () { createNotepad(); });
-    }
-    var btnNotepadAddEmpty = document.getElementById('btn-notepad-add-empty');
-    if (btnNotepadAddEmpty) {
-        btnNotepadAddEmpty.addEventListener('click', function () { createNotepad(); });
     }
 
     // ── Note tab switching ────────────────────────────────────────────────────
@@ -1184,17 +1254,12 @@
 
         getAjax(fetchUrl, function (data) {
             if (!data.ok) return;
-            if (notepadTitleInput) notepadTitleInput.value = data.title;
+            if (notepadTitleInput) notepadTitleInput.value = (data.title && data.title !== 'New Note') ? data.title : '';
             if (notepadContentInput) notepadContentInput.value = data.content;
             notepadForm.action = newAction;
             notepadForm.dataset.notepadId = String(newId);
             var deleteForm = document.getElementById('delete-note-form');
-            if (deleteForm) {
-                deleteForm.action = deleteForm.action.replace(
-                    '/notepad/' + currentId + '/delete',
-                    '/notepad/' + newId + '/delete'
-                );
-            }
+            if (deleteForm) deleteForm.action = deleteForm.action.replace('/notepad/' + currentId + '/delete', '/notepad/' + newId + '/delete');
             notepadDirty = false;
             setNotepadStatus('', '');
         });
@@ -1209,43 +1274,25 @@
 
     document.querySelectorAll('.notepad-tab[data-note-id]').forEach(wireNoteTab);
 
-    // ── Notepad delete confirmation ───────────────────────────────────────────
+    // ── Notepad delete (title row, with confirmation) ──────────────────────────
 
     var notepadDeleteBtn = document.getElementById('btn-notepad-delete');
     var notepadDeleteForm = document.getElementById('delete-note-form');
-    var deleteConfirmTimer = null;
-
-    function restoreNotepadDeleteBtn() {
-        if (!notepadDeleteBtn) return;
-        notepadDeleteBtn.removeAttribute('data-confirming');
-        notepadDeleteBtn.innerHTML = '<i data-lucide="trash-2" aria-hidden="true"></i>';
-        if (window.lucide) lucide.createIcons({ nodes: [notepadDeleteBtn] });
-    }
-
     if (notepadDeleteBtn && notepadDeleteForm) {
         notepadDeleteBtn.addEventListener('click', function () {
-            if (notepadDeleteBtn.dataset.confirming) {
-                clearTimeout(deleteConfirmTimer);
-                restoreNotepadDeleteBtn();
-                postAjax(notepadDeleteForm.action, {}, function (data) {
-                    if (!data.ok) return;
-                    var currentId = parseInt((notepadForm ? notepadForm.dataset.notepadId : '') || '0', 10);
-                    var activeTab = document.querySelector('.notepad-tab.active');
-                    if (activeTab) activeTab.remove();
-                    var nextTab = document.querySelector('.notepad-tab[data-note-id]');
-                    if (nextTab) {
-                        switchToNote(parseInt(nextTab.dataset.noteId, 10), nextTab);
-                    } else {
-                        if (notepadTitleInput) notepadTitleInput.value = '';
-                        if (notepadContentInput) notepadContentInput.value = '';
-                        if (notepadForm) notepadForm.classList.add('notepad-form-hidden');
-                    }
-                });
-            } else {
-                notepadDeleteBtn.setAttribute('data-confirming', '1');
-                notepadDeleteBtn.innerHTML = '<span>Delete?</span>';
-                deleteConfirmTimer = setTimeout(restoreNotepadDeleteBtn, 3000);
-            }
+            if (!confirm('Delete this note?')) return;
+            postAjax(notepadDeleteForm.action, {}, function (data) {
+                if (!data.ok) return;
+                var currentId = parseInt((notepadForm ? notepadForm.dataset.notepadId : '') || '0', 10);
+                var activeTab = document.querySelector('.notepad-tab.active');
+                if (activeTab) activeTab.remove();
+                var nextTab = document.querySelector('.notepad-tab[data-note-id]');
+                if (nextTab) {
+                    switchToNote(parseInt(nextTab.dataset.noteId, 10), nextTab);
+                } else {
+                    window.location = window.location.pathname || '/';
+                }
+            });
         });
     }
 
