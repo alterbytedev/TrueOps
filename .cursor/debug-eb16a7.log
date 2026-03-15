@@ -1,9 +1,0 @@
-{"id": "log_1773529447644", "timestamp": 1773529447644, "location": "service_desk.create:POST", "message": "create POST entry", "data": {"content_length": 62517}, "runId": "", "hypothesisId": "A"}
-{"id": "log_1773529447645", "timestamp": 1773529447645, "location": "service_desk.create:POST", "message": "after form get title/description", "data": {}, "runId": "", "hypothesisId": "B"}
-{"id": "log_1773529447645", "timestamp": 1773529447645, "location": "service_desk.create:POST", "message": "before _handle_attachment_upload", "data": {}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447645", "timestamp": 1773529447645, "location": "service_desk._handle_attachment_upload", "message": "attachment_upload start", "data": {"field_name": "attachments"}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447646", "timestamp": 1773529447646, "location": "service_desk._handle_attachment_upload", "message": "attachment_upload getlist done", "data": {"num_files": 1}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447647", "timestamp": 1773529447647, "location": "service_desk._handle_attachment_upload", "message": "before file.save", "data": {"dest": "/Users/ramadlana/Developer/JagoanSoft/TrueOps/uploads/service_desk/d4ca14954d7c4f829146c02abf7b1e45.jpg", "size": 61511}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447648", "timestamp": 1773529447648, "location": "service_desk._handle_attachment_upload", "message": "after file.save", "data": {"stored_name": "d4ca14954d7c4f829146c02abf7b1e45.jpg"}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447648", "timestamp": 1773529447648, "location": "service_desk.create:POST", "message": "after _handle_attachment_upload", "data": {"count": 1}, "runId": "", "hypothesisId": "C"}
-{"id": "log_1773529447675", "timestamp": 1773529447675, "location": "service_desk.create:POST", "message": "create success before redirect", "data": {"ticket_id": 18}, "runId": "", "hypothesisId": "D"}

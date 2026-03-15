@@ -135,6 +135,8 @@
     min-height: 320px;
     display: flex;
     flex-direction: column;
+    font-size: 0.9375rem;
+    line-height: 1.6;
 }
 
 /* Section header: "Personal Toolkit" */
@@ -670,7 +672,7 @@
     border-radius: 0;
     box-shadow: none;
     resize: none;
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     line-height: 1.6;
     color: var(--foreground);
     padding: 0;
