@@ -28,6 +28,11 @@
 
             <form action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-small change-mgmt-form-submit">
+                    <i data-lucide="save" aria-hidden="true"></i>
+                    Update Change Request
+                </button>
+                <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary btn-small change-mgmt-form-cancel">Cancel</a>
                 <div class="change-mgmt-form-grid">
                     <div class="change-mgmt-form-main">
                         <section class="change-mgmt-form-section" role="group" aria-labelledby="section-overview">
@@ -36,11 +41,17 @@
                                 Overview
                             </h2>
                             <div class="form-group">
-                                <label class="form-label" for="title">Title</label>
+                                <label class="form-label" for="title">
+                                    <i data-lucide="tag" class="label-icon"></i>
+                                    Title
+                                </label>
                                 <input class="form-control" type="text" name="title" id="title" value="{{ cr.title }}" placeholder="e.g. Upgrade database to v14" maxlength="200" required>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="background">Background</label>
+                                <label class="form-label" for="background">
+                                    <i data-lucide="info" class="label-icon"></i>
+                                    Background
+                                </label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="background" id="background" rows="3" placeholder="Context and motivation for this change">{{ cr.background or '' }}</textarea>
                                 <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ```code blocks```, links).</p>
                             </div>
@@ -52,17 +63,26 @@
                                 Change Details
                             </h2>
                             <div class="form-group">
-                                <label class="form-label" for="current_state">Current state of system</label>
+                                <label class="form-label" for="current_state">
+                                    <i data-lucide="monitor" class="label-icon"></i>
+                                    Current Configuration & State
+                                </label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="current_state" id="current_state" rows="3" placeholder="Describe the current configuration or state">{{ cr.current_state or '' }}</textarea>
                                 <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ```code blocks```, links).</p>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="planned_changes">Planned config or changes</label>
+                                <label class="form-label" for="planned_changes">
+                                    <i data-lucide="file-code" class="label-icon"></i>
+                                    Proposed Implementation
+                                </label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="planned_changes" id="planned_changes" rows="4" placeholder="What changes will be made">{{ cr.planned_changes or '' }}</textarea>
                                 <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ``` code blocks```, links).</p>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="rollback_plan">Rollback plan</label>
+                                <label class="form-label" for="rollback_plan">
+                                    <i data-lucide="rotate-ccw" class="label-icon"></i>
+                                    Rollback & Recovery Plan
+                                </label>
                                 <textarea class="form-control change-mgmt-textarea-auto" name="rollback_plan" id="rollback_plan" rows="3" placeholder="How to revert if something goes wrong">{{ cr.rollback_plan or '' }}</textarea>
                                 <p class="form-hint">Markdown supported (e.g. **bold**, *italic*, lists, `inline code`, ``` code blocks```, links).</p>
                             </div>
@@ -76,12 +96,18 @@
                                 Details
                             </h3>
                             <div class="form-group">
-                                <label class="form-label" for="execute_at">When to execute</label>
+                                <label class="form-label" for="execute_at">
+                                    <i data-lucide="calendar-clock" class="label-icon"></i>
+                                    Execution Schedule
+                                </label>
                                 <input class="form-control" type="datetime-local" name="execute_at" id="execute_at"
                                     value="{{ cr.execute_at.strftime('%Y-%m-%dT%H:%M') if cr.execute_at else '' }}">
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="severity">Severity of risk</label>
+                                <label class="form-label" for="severity">
+                                    <i data-lucide="alert-triangle" class="label-icon"></i>
+                                    Risk Severity
+                                </label>
                                 <select class="form-control form-select" name="severity" id="severity" required>
                                     <option value="low" {% if cr.severity == 'low' %}selected{% endif %}>Low</option>
                                     <option value="medium" {% if cr.severity == 'medium' %}selected{% endif %}>Medium</option>
@@ -89,7 +115,10 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label" for="attachment">Attachments</label>
+                                <label class="form-label" for="attachment">
+                                    <i data-lucide="paperclip" class="label-icon"></i>
+                                    Supporting Evidence
+                                </label>
                                 {% if cr.attachments or cr.attachment_filename %}
                                 <div class="change-mgmt-edit-attachments">
                                     <p class="form-hint">Current attachments:</p>
@@ -111,12 +140,9 @@
                                         <li class="change-mgmt-edit-attachment-item">
                                             <i data-lucide="file" class="text-muted"></i>
                                             <a href="{{ url_for('change_management.attachment', filename=att.stored_filename) }}" target="_blank">{{ att.original_filename or att.stored_filename }}</a>
-                                            <form action="{{ url_for('change_management.delete_attachment', attachment_id=att.id) }}" method="POST" style="display: inline;">
-                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                <button type="submit" class="btn-icon-link text-danger" title="Remove attachment" onclick="return confirm('Are you sure you want to remove this attachment?')">
-                                                    <i data-lucide="x"></i>
-                                                </button>
-                                            </form>
+                                            <button type="submit" form="delete-attachment-form-{{ att.id }}" class="btn-icon-link text-danger" title="Remove attachment" onclick="return confirm('Are you sure you want to remove this attachment?')">
+                                                <i data-lucide="x"></i>
+                                            </button>
                                         </li>
                                         {% endfor %}
                                     </ul>
@@ -131,19 +157,15 @@
                         </div>
                     </aside>
                 </div>
-                <footer class="change-mgmt-form-footer">
-                    <div class="change-mgmt-form-actions">
-                        <button type="submit" class="btn btn-primary change-mgmt-form-submit">
-                            <i data-lucide="save" aria-hidden="true"></i>
-                            Update Change Request
-                        </button>
-                        <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary">Cancel</a>
-                    </div>
-                </footer>
             </form>
         </div>
     </div>
 </div>
+{% for att in cr.attachments %}
+<form id="delete-attachment-form-{{ att.id }}" action="{{ url_for('change_management.delete_attachment', attachment_id=att.id) }}" method="POST" style="display: none;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endfor %}
 {% endblock %}
 
 {% block extra_js %}

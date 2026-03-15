@@ -5,389 +5,370 @@
 {% block body_class %}content-top change-mgmt-view-page{% endblock %}
 
 {% block content %}
-<div class="change-mgmt-view">
-    <header class="change-mgmt-view-toolbar">
-        <div class="change-mgmt-toolbar-group">
-            <a href="{{ url_for('change_management.index') }}" class="change-mgmt-back-link">
+<div class="container page-content-full">
+    <div class="change-mgmt-wrapper">
+        <nav class="change-mgmt-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('change_management.index') }}" class="change-mgmt-back">
                 <i data-lucide="arrow-left" aria-hidden="true"></i>
                 Back to Change Requests
             </a>
-        </div>
+            <span class="change-mgmt-breadcrumb-sep">/</span>
+            <span class="change-mgmt-breadcrumb-current">#{{ cr.display_id }}</span>
+        </nav>
 
-        {% if (can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1) or 
-              (can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2) or 
-              is_admin %}
-        <span class="change-mgmt-toolbar-divider" aria-hidden="true"></span>
-        {% endif %}
-
-        {% if can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
-        <div class="change-mgmt-toolbar-group">
-            <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-primary btn-small">Approve (Step 1)</button>
-            </form>
-            <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject1Modal')">Reject</button>
-        </div>
-        {% endif %}
-
-        {% if can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2 %}
-        <div class="change-mgmt-toolbar-group">
-            <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-primary btn-small">Approve (Step 2)</button>
-            </form>
-            <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject2Modal')">Reject</button>
-        </div>
-        {% endif %}
-
-        {% if is_admin %}
-        <div class="change-mgmt-toolbar-group">
-            <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-toolbar-form change-mgmt-toolbar-status-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <select class="form-control form-select form-select-small" name="status" required>
-                    {% for s in valid_statuses %}
-                    <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ s }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-secondary btn-small">Update Status</button>
-            </form>
-        </div>
-        {% endif %}
-
-        <span class="change-mgmt-toolbar-divider" aria-hidden="true"></span>
-
-        <div class="change-mgmt-toolbar-group change-mgmt-toolbar-actions">
-            {% if can_mark_complete and cr.status == 'ready' %}
-            <button type="button" class="btn btn-success btn-small gap-2" onclick="AppModal.open('markCompleteModal')">
-                <i data-lucide="circle-check" aria-hidden="true"></i>
-                Mark as Complete
-            </button>
-            {% endif %}
-            {% if can_edit %}
-            <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small gap-2">
-                <i data-lucide="pencil" aria-hidden="true"></i>
-                Edit
-            </a>
-            <button type="button" class="btn btn-danger btn-small gap-2" onclick="AppModal.open('deleteModal')">
-                <i data-lucide="trash-2" aria-hidden="true"></i>
-                Delete
-            </button>
-            {% endif %}
-        </div>
-    </header>
-
-    <div class="change-mgmt-view-layout">
-        <div class="change-mgmt-view-main">
-            <div class="card change-mgmt-view-card">
-                <header class="change-mgmt-view-hero">
-                    <div class="change-mgmt-view-title-row">
-                        <h1>{{ cr.title }}</h1>
-                        <div class="change-mgmt-badges">
-                            <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
-                            <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ cr.status }}</span>
-                        </div>
-                    </div>
-
-                    <div class="change-mgmt-approval-stepper" role="progressbar" aria-valuenow="{% if cr.status == 'draft' %}1{% elif cr.status == 'approved_approval1' %}2{% elif cr.status == 'ready' %}3{% else %}4{% endif %}" aria-valuemin="1" aria-valuemax="4" aria-label="Approval progress">
-                        <div class="change-mgmt-stepper-track">
-                            <div class="change-mgmt-stepper-progress change-mgmt-stepper-progress-{{ cr.status }}"></div>
-                        </div>
-                        <ol class="change-mgmt-stepper-steps">
-                            <li class="change-mgmt-stepper-step {% if cr.status == 'draft' %}is-current{% elif cr.status in ['approved_approval1', 'ready', 'complete'] %}is-complete{% endif %}">
-                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
-                                    {% if cr.status in ['approved_approval1', 'ready', 'complete'] %}
-                                    <i data-lucide="check"></i>
-                                    {% else %}
-                                    <i data-lucide="file-edit"></i>
-                                    {% endif %}
-                                </span>
-                                <span class="change-mgmt-stepper-label">Draft</span>
-                            </li>
-                            <li class="change-mgmt-stepper-step {% if cr.status == 'approved_approval1' %}is-current{% elif cr.status in ['ready', 'complete'] %}is-complete{% endif %}">
-                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
-                                    {% if cr.status in ['ready', 'complete'] %}
-                                    <i data-lucide="check"></i>
-                                    {% else %}
-                                    <i data-lucide="user-check"></i>
-                                    {% endif %}
-                                </span>
-                                <span class="change-mgmt-stepper-label">Approval Step 1</span>
-                                {% if approver1_name and cr.status in ['approved_approval1', 'ready', 'complete'] %}
-                                <span class="change-mgmt-stepper-meta">{{ approver1_name }}</span>
-                                {% endif %}
-                            </li>
-                            <li class="change-mgmt-stepper-step {% if cr.status == 'ready' %}is-current{% elif cr.status == 'complete' %}is-complete{% endif %}">
-                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
-                                    {% if cr.status == 'complete' %}
-                                    <i data-lucide="check"></i>
-                                    {% elif cr.status == 'ready' %}
-                                    <i data-lucide="rocket"></i>
-                                    {% else %}
-                                    <i data-lucide="play-circle"></i>
-                                    {% endif %}
-                                </span>
-                                <span class="change-mgmt-stepper-label">Approval Step 2 - Ready to Proceed</span>
-                                {% if approver2_name and cr.status in ['ready', 'complete'] %}
-                                <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
-                                {% endif %}
-                            </li>
-                            <li class="change-mgmt-stepper-step {% if cr.status == 'complete' %}is-current is-complete{% endif %}">
-                                <span class="change-mgmt-stepper-icon" aria-hidden="true">
-                                    {% if cr.status == 'complete' %}
-                                    <i data-lucide="circle-check"></i>
-                                    {% else %}
-                                    <i data-lucide="circle"></i>
-                                    {% endif %}
-                                </span>
-                                <span class="change-mgmt-stepper-label">Complete</span>
-                            </li>
-                        </ol>
-                    </div>
-
-                    <dl class="change-mgmt-view-meta">
-                        <div class="change-mgmt-meta-item">
-                            <dt>ID</dt>
-                            <dd>#{{ cr.display_id }}</dd>
-                        </div>
-                        <div class="change-mgmt-meta-item">
-                            <dt>Created by</dt>
-                            <dd>{{ creator_name }}</dd>
-                        </div>
-                        <div class="change-mgmt-meta-item">
-                            <dt>Updated</dt>
-                            <dd>{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</dd>
-                        </div>
-                        {% if approver1_name %}
-                        <div class="change-mgmt-meta-item">
-                            <dt>Approved by 1</dt>
-                            <dd>{{ approver1_name }}</dd>
-                        </div>
-                        {% endif %}
-                        {% if approver2_name %}
-                        <div class="change-mgmt-meta-item">
-                            <dt>Approved by 2</dt>
-                            <dd>{{ approver2_name }}</dd>
-                        </div>
-                        {% endif %}
-                    </dl>
-                    {% if cr.status == 'complete' and cr.completion_notes %}
-                    <div class="change-mgmt-completion-callout">
-                        <div class="change-mgmt-completion-callout-header">
-                            <i data-lucide="circle-check" aria-hidden="true"></i>
-                            <span class="change-mgmt-completion-callout-label">Completion notes</span>
-                        </div>
-                        <div class="change-mgmt-markdown">{{ cr.completion_notes | markdown | safe }}</div>
-                    </div>
-                    {% endif %}
-                    {% if cr.rejection_reason %}
-                    <div class="change-mgmt-rejection-callout">
-                        <div class="change-mgmt-rejection-callout-header">
-                            <i data-lucide="alert-circle" aria-hidden="true"></i>
-                            <span class="change-mgmt-rejection-callout-label">Rejected</span>
-                        </div>
-                        <p class="change-mgmt-rejection-callout-meta">Rejected by: {{ rejector_name or '—' }}{% if cr.rejected_at %} · {{ cr.rejected_at.strftime('%b %d, %Y %H:%M') }}{% endif %}</p>
-                        <p class="change-mgmt-rejection-callout-reason">Reason: {{ cr.rejection_reason }}</p>
-                    </div>
-                    {% endif %}
-                </header>
-
-                <div class="change-mgmt-view-body">
-                    <section class="change-mgmt-view-section">
-                        <h2 class="change-mgmt-view-section-header">
-                            <i data-lucide="file-text" aria-hidden="true"></i>
-                            Background
-                        </h2>
-                        <div class="change-mgmt-view-section-content">
-                            <div class="change-mgmt-markdown">{{ cr.background | markdown | safe }}</div>
-                        </div>
-                    </section>
-
-                    <section class="change-mgmt-view-section">
-                        <h2 class="change-mgmt-view-section-header">
-                            <i data-lucide="layers" aria-hidden="true"></i>
-                            Current state of system
-                        </h2>
-                        <div class="change-mgmt-view-section-content">
-                            <div class="change-mgmt-markdown">{{ cr.current_state | markdown | safe }}</div>
-                        </div>
-                    </section>
-
-                    <section class="change-mgmt-view-section">
-                        <h2 class="change-mgmt-view-section-header">
-                            <i data-lucide="git-compare" aria-hidden="true"></i>
-                            Planned config or changes
-                        </h2>
-                        <div class="change-mgmt-view-section-content">
-                            <div class="change-mgmt-markdown">{{ cr.planned_changes | markdown | safe }}</div>
-                        </div>
-                    </section>
-
-                    <section class="change-mgmt-view-section">
-                        <h2 class="change-mgmt-view-section-header">
-                            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
-                            Rollback plan
-                        </h2>
-                        <div class="change-mgmt-view-section-content">
-                            <div class="change-mgmt-markdown">{{ cr.rollback_plan | markdown | safe }}</div>
-                        </div>
-                    </section>
-
-                    <section class="change-mgmt-view-section change-mgmt-view-section--meta">
-                        <h2 class="change-mgmt-view-section-header">
-                            <i data-lucide="calendar-clock" aria-hidden="true"></i>
-                            Execution Schedule
-                        </h2>
-                        <div class="change-mgmt-view-section-content">
-                            <div class="change-mgmt-view-execution-badge">
-                                {% if cr.execute_at %}
-                                <span class="change-mgmt-execute-date">
-                                    <i data-lucide="calendar" aria-hidden="true"></i>
-                                    {{ cr.execute_at.strftime('%b %d, %Y') }}
-                                </span>
-                                <span class="change-mgmt-execute-time">
-                                    <i data-lucide="clock" aria-hidden="true"></i>
-                                    {{ cr.execute_at.strftime('%H:%M') }}
-                                </span>
-                                {% else %}
-                                <span class="text-muted">Not scheduled</span>
+        <div class="change-mgmt-view-layout">
+            <div class="change-mgmt-view-main">
+                <div class="card change-mgmt-view-card">
+                    <header class="change-mgmt-view-toolbar">
+                        {% if can_edit %}
+                            <div class="change-mgmt-toolbar-actions-group">
+                                {% if cr.status == 'draft' and current_user_can_approve_change_stage1 %}
+                                    <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-primary btn-small">
+                                            <i data-lucide="check-circle" aria-hidden="true"></i>
+                                            Approve (First Approval)
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject1Modal')">
+                                        <i data-lucide="x-circle" aria-hidden="true"></i>
+                                        Reject
+                                    </button>
+                                {% elif cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2 %}
+                                    <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-primary btn-small">
+                                            <i data-lucide="check-circle" aria-hidden="true"></i>
+                                            Approve (Second Approval)
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject2Modal')">
+                                        <i data-lucide="x-circle" aria-hidden="true"></i>
+                                        Reject
+                                    </button>
+                                {% elif cr.status == 'approved_second_approval' and can_mark_complete %}
+                                    <button type="button" class="btn btn-success btn-small" onclick="AppModal.open('markCompleteModal')">
+                                        <i data-lucide="circle-check" aria-hidden="true"></i>
+                                        Mark as Complete
+                                    </button>
                                 {% endif %}
                             </div>
+                        {% endif %}
+
+                        {% if is_admin %}
+                            <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-toolbar-form change-mgmt-toolbar-status-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select class="form-control form-select form-select-small" name="status" required>
+                                    {% for s in valid_statuses %}
+                                    <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-secondary btn-small">Update Status</button>
+                            </form>
+                        {% endif %}
+
+                        {% if can_edit %}
+                            <div class="change-mgmt-toolbar-actions-group">
+                                <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small" title="Edit">
+                                    <i data-lucide="pencil" aria-hidden="true"></i>
+                                </a>
+                                <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('deleteModal')" title="Delete">
+                                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        {% endif %}
+                    </header>
+
+                    <header class="change-mgmt-view-hero">
+                        <h1 class="change-mgmt-hero-title">{{ cr.title }}</h1>
+                        
+                        <div class="change-mgmt-hero-meta-bar">
+                            <div class="change-mgmt-hero-badges">
+                                <span class="change-mgmt-hero-category">Change Request</span>
+                                <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
+                                <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ status_labels.get(cr.status, cr.status) }}</span>
+                            </div>
+
+                            <div class="change-mgmt-meta-stack">
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label">
+                                        <i data-lucide="hash" aria-hidden="true"></i>
+                                        ID
+                                    </span>
+                                    <span class="change-mgmt-meta-value">#{{ cr.display_id }}</span>
+                                </div>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label">
+                                        <i data-lucide="user" aria-hidden="true"></i>
+                                        Created by
+                                    </span>
+                                    <span class="change-mgmt-meta-value">{{ creator_name }}</span>
+                                </div>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label">
+                                        <i data-lucide="calendar" aria-hidden="true"></i>
+                                        Updated
+                                    </span>
+                                    <span class="change-mgmt-meta-value">{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</span>
+                                </div>
+                            </div>
                         </div>
-                    </section>
+
+                        
+
+                        <h2 id="change-mgmt-stepper-heading" class="change-mgmt-approval-stepper-title">
+                            <i data-lucide="git-branch" aria-hidden="true"></i>
+                            Approval Progress
+                        </h2>
+                        <div class="change-mgmt-approval-stepper" role="progressbar" aria-valuenow="{% if cr.status == 'draft' %}1{% elif cr.status == 'approved_first_approval' %}2{% elif cr.status == 'approved_second_approval' %}3{% else %}4{% endif %}" aria-valuemin="1" aria-valuemax="4" aria-label="Approval progress">
+                            <div class="change-mgmt-stepper-track">
+                                <div class="change-mgmt-stepper-progress change-mgmt-stepper-progress-{{ cr.status }}"></div>
+                            </div>
+                            <ol class="change-mgmt-stepper-steps">
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'draft' %}is-current{% elif cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}is-complete{% endif %}">
+                                    <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                        {% if cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}
+                                        <i data-lucide="check"></i>
+                                        {% else %}
+                                        <i data-lucide="file-edit"></i>
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-stepper-label">Draft</span>
+                                </li>
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_first_approval' %}is-current{% elif cr.status in ['approved_second_approval', 'complete'] %}is-complete{% endif %}">
+                                    <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                        {% if cr.status in ['approved_second_approval', 'complete'] %}
+                                        <i data-lucide="check"></i>
+                                        {% else %}
+                                        <i data-lucide="user-check"></i>
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-stepper-label">Approved - First Approval</span>
+                                    {% if approver1_name and cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}
+                                    <span class="change-mgmt-stepper-meta">{{ approver1_name }}</span>
+                                    {% endif %}
+                                </li>
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_second_approval' %}is-current{% elif cr.status == 'complete' %}is-complete{% endif %}">
+                                    <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                        {% if cr.status == 'complete' %}
+                                        <i data-lucide="check"></i>
+                                        {% elif cr.status == 'approved_second_approval' %}
+                                        <i data-lucide="rocket"></i>
+                                        {% else %}
+                                        <i data-lucide="play-circle"></i>
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-stepper-label">Approved - Second Approval</span>
+                                    {% if approver2_name and cr.status in ['approved_second_approval', 'complete'] %}
+                                    <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
+                                    {% endif %}
+                                </li>
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'complete' %}is-current is-complete{% endif %}">
+                                    <span class="change-mgmt-stepper-icon" aria-hidden="true">
+                                        {% if cr.status == 'complete' %}
+                                        <i data-lucide="circle-check"></i>
+                                        {% else %}
+                                        <i data-lucide="circle"></i>
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-stepper-label">Complete</span>
+                                </li>
+                            </ol>
+                        </div>
+
+                        {% if cr.status == 'complete' and cr.completion_notes %}
+                        <div class="change-mgmt-completion-callout">
+                            <div class="change-mgmt-completion-callout-header">
+                                <i data-lucide="circle-check" aria-hidden="true"></i>
+                                <span class="change-mgmt-completion-callout-label">Completion notes</span>
+                            </div>
+                            <div class="change-mgmt-markdown">{{ cr.completion_notes | markdown | safe }}</div>
+                        </div>
+                        {% endif %}
+
+                        {% if cr.rejection_reason %}
+                        <div class="change-mgmt-rejection-callout">
+                            <div class="change-mgmt-rejection-callout-header">
+                                <i data-lucide="alert-circle" aria-hidden="true"></i>
+                                <span class="change-mgmt-rejection-callout-label">Rejected</span>
+                            </div>
+                            <p class="change-mgmt-rejection-callout-meta">Rejected by: {{ rejector_name or '—' }}{% if cr.rejected_at %} · {{ cr.rejected_at.strftime('%b %d, %Y %H:%M') }}{% endif %}</p>
+                            <p class="change-mgmt-rejection-callout-reason">Reason: {{ cr.rejection_reason }}</p>
+                        </div>
+                        {% endif %}
+                    </header>
+
+                    <div class="change-mgmt-view-body">
+                        <section class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="file-text" aria-hidden="true"></i>
+                                Background
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                <div class="change-mgmt-markdown">{{ cr.background | markdown | safe }}</div>
+                            </div>
+                        </section>
+
+                        <section class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="layers" aria-hidden="true"></i>
+                                Current state of system
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                <div class="change-mgmt-markdown">{{ cr.current_state | markdown | safe }}</div>
+                            </div>
+                        </section>
+
+                        <section class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="git-compare" aria-hidden="true"></i>
+                                Planned config or changes
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                <div class="change-mgmt-markdown">{{ cr.planned_changes | markdown | safe }}</div>
+                            </div>
+                        </section>
+
+                        <section class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                                Rollback plan
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                <div class="change-mgmt-markdown">{{ cr.rollback_plan | markdown | safe }}</div>
+                            </div>
+                        </section>
+
+                        <section class="change-mgmt-section change-mgmt-section--meta">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="calendar-clock" aria-hidden="true"></i>
+                                Execution Schedule
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                <div class="change-mgmt-view-execution-badge">
+                                    {% if cr.execute_at %}
+                                    <span class="change-mgmt-execute-date">
+                                        <i data-lucide="calendar" aria-hidden="true"></i>
+                                        {{ cr.execute_at.strftime('%b %d, %Y') }}
+                                    </span>
+                                    <span class="change-mgmt-execute-time">
+                                        <i data-lucide="clock" aria-hidden="true"></i>
+                                        {{ cr.execute_at.strftime('%H:%M') }}
+                                    </span>
+                                    {% else %}
+                                    <span class="text-muted">Not scheduled</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
                 </div>
             </div>
-        </div>
+
             <aside class="change-mgmt-view-sidebar">
-                <div class="card change-mgmt-pdf-card">
-                    <div class="change-mgmt-pdf-header">
-                        <h3>Attachments ({{ attachments|length }})</h3>
-                        {% if preview_attachment %}
-                        <a href="{{ preview_attachment.url }}" target="_blank" rel="noopener" class="change-mgmt-pdf-link">
-                            <i data-lucide="{% if preview_attachment.is_pdf %}maximize-2{% else %}download{% endif %}" aria-hidden="true"></i>
-                            {% if preview_attachment.is_pdf %}Open in new tab{% else %}Download{% endif %}
-                        </a>
-                        {% endif %}
+                <div class="change-mgmt-sidebar-card">
+                    <div class="change-mgmt-sidebar-card-header">
+                        <h3 class="change-mgmt-sidebar-title">
+                            <i data-lucide="paperclip" aria-hidden="true"></i>
+                            Attachments
+                            <span class="change-mgmt-sidebar-count">{{ attachments|length }}</span>
+                        </h3>
                     </div>
                     
-                    {% if preview_attachment %}
-                        {% if preview_attachment.is_pdf %}
-                        <div class="change-mgmt-pdf-viewer">
-                            <iframe
-                                src="{{ preview_attachment.url }}"
-                                title="PDF attachment"
-                                class="change-mgmt-pdf-iframe"
-                            ></iframe>
-                        </div>
-                        {% else %}
-                        <div class="change-mgmt-attachment-info">
-                            <div class="change-mgmt-attachment-icon-wrapper">
-                                <i data-lucide="file-check" aria-hidden="true"></i>
-                            </div>
-                            <div class="change-mgmt-attachment-details">
-                                <span class="change-mgmt-attachment-name">{{ preview_attachment.label }}</span>
-                                <span class="change-mgmt-attachment-type">{{ preview_attachment.filename.rsplit('.', 1)[-1].upper() }} Document</span>
-                            </div>
-                            <a href="{{ preview_attachment.url }}" class="btn btn-primary btn-small">
-                                <i data-lucide="download" aria-hidden="true"></i>
-                                Download File
-                            </a>
-                        </div>
-                        {% endif %}
-                    {% else %}
-                    <div class="change-mgmt-no-attachment">
-                        <i data-lucide="file-x" aria-hidden="true"></i>
-                        <p>The requestor didn't provide any attachment for this change request</p>
-                    </div>
-                    {% endif %}
-
-                    {% if attachments|length > 1 %}
-                    <div class="change-mgmt-attachment-list-wrapper">
-                        <h4 class="change-mgmt-attachment-list-title">All Files</h4>
-                        <ul class="change-mgmt-attachment-sidebar-list">
+                    <div class="change-mgmt-sidebar-card-body">
+                        {% if attachments %}
+                        <ul class="change-mgmt-attachment-simple-list">
                             {% for att in attachments %}
-                            <li class="change-mgmt-attachment-sidebar-item {% if att.filename == preview_attachment.filename %}is-active{% endif %}">
-                                <div class="change-mgmt-attachment-sidebar-icon">
+                            <li class="change-mgmt-attachment-simple-item">
+                                <div class="change-mgmt-attachment-simple-icon">
                                     <i data-lucide="{% if att.is_pdf %}file-text{% else %}file{% endif %}"></i>
                                 </div>
-                                <div class="change-mgmt-attachment-sidebar-info">
-                                    <a href="{{ att.url }}" target="_blank" class="change-mgmt-attachment-sidebar-link" title="{{ att.label }}">
-                                        {{ att.label }}
-                                    </a>
-                                </div>
-                                <a href="{{ att.url }}" download class="change-mgmt-attachment-sidebar-download" title="Download">
+                                <a href="{{ att.url }}" target="_blank" class="change-mgmt-attachment-simple-link" title="{{ att.label }}">
+                                    {{ att.label }}
+                                </a>
+                                <a href="{{ att.url }}" download class="change-mgmt-attachment-simple-download" title="Download">
                                     <i data-lucide="download"></i>
                                 </a>
                             </li>
                             {% endfor %}
                         </ul>
+                        {% else %}
+                        <div class="change-mgmt-no-attachment">
+                            <div class="change-mgmt-no-attachment-icon">
+                                <i data-lucide="file-x" aria-hidden="true"></i>
+                            </div>
+                            <p class="change-mgmt-no-attachment-text">No attachments provided</p>
+                            <p class="change-mgmt-no-attachment-hint">Supporting documents help approvers understand the impact of this change.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="change-mgmt-sidebar-card">
+                    <div class="change-mgmt-sidebar-card-header">
+                        <h3 class="change-mgmt-sidebar-title">
+                            <i data-lucide="history" aria-hidden="true"></i>
+                            Timeline
+                            <span class="change-mgmt-sidebar-count">{{ timeline_events|length }}</span>
+                        </h3>
+                    </div>
+                    {% if timeline_events %}
+                    <div class="change-mgmt-timeline" aria-label="Change request lifecycle history">
+                        <ul class="change-mgmt-timeline-list">
+                            {% for entry in timeline_events %}
+                            {% set is_milestone = entry.event_type in ['complete', 'rejection', 'creation'] %}
+                            <li class="change-mgmt-timeline-item change-mgmt-timeline-item--{{ entry.event_type }} {% if is_milestone %}is-milestone{% endif %}">
+                                <span class="change-mgmt-timeline-item-marker" aria-hidden="true">
+                                    {% if entry.event_type == 'creation' %}
+                                    <i data-lucide="file-plus"></i>
+                                    {% elif entry.event_type == 'edit' %}
+                                    <i data-lucide="pencil"></i>
+                                    {% elif entry.event_type == 'approval1' %}
+                                    <i data-lucide="user-check"></i>
+                                    {% elif entry.event_type == 'approval2' %}
+                                    <i data-lucide="rocket"></i>
+                                    {% elif entry.event_type == 'rejection' %}
+                                    <i data-lucide="x-circle"></i>
+                                    {% elif entry.event_type == 'complete' %}
+                                    <i data-lucide="circle-check"></i>
+                                    {% else %}
+                                    <i data-lucide="refresh-ccw"></i>
+                                    {% endif %}
+                                </span>
+                                <div class="change-mgmt-timeline-item-content">
+                                    <span class="change-mgmt-timeline-item-title">
+                                        {% if entry.event_type == 'creation' %}
+                                            Change request created
+                                        {% elif entry.event_type == 'edit' %}
+                                            Edited
+                                        {% elif entry.event_type == 'approval1' %}
+                                            Approved (Step 1)
+                                        {% elif entry.event_type == 'approval2' %}
+                                            Approved (Step 2) — Ready to Execute
+                                        {% elif entry.event_type == 'rejection' %}
+                                            Rejected
+                                        {% elif entry.event_type == 'complete' %}
+                                            Marked complete
+                                        {% else %}
+                                            Status: {{ status_labels.get(entry.old_status, '—') }} → {{ status_labels.get(entry.new_status, '—') }}
+                                        {% endif %}
+                                    </span>
+                                    <span class="change-mgmt-timeline-item-meta" title="{{ entry.created_at.strftime('%b %d, %Y %H:%M') }}">
+                                        {{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}
+                                    </span>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% else %}
+                    <div class="change-mgmt-sidebar-card-body">
+                        <p class="change-mgmt-timeline-empty text-muted">No history recorded yet.</p>
                     </div>
                     {% endif %}
                 </div>
-
-            <div class="card change-mgmt-sidebar-card change-mgmt-timeline-card">
-                <div class="change-mgmt-timeline-header">
-                    <h3 class="change-mgmt-sidebar-title">
-                        <i data-lucide="history" aria-hidden="true"></i>
-                        Timeline
-                    </h3>
-                </div>
-                {% if timeline_events %}
-                <div class="change-mgmt-timeline" aria-label="Change request lifecycle history">
-                    <ul class="change-mgmt-timeline-list">
-                        {% for entry in timeline_events %}
-                        {% set is_milestone = entry.event_type in ['complete', 'rejection', 'creation'] %}
-                        <li class="change-mgmt-timeline-item change-mgmt-timeline-item--{{ entry.event_type }} {% if is_milestone %}is-milestone{% endif %}">
-                            <span class="change-mgmt-timeline-item-marker" aria-hidden="true">
-                                {% if entry.event_type == 'creation' %}
-                                <i data-lucide="file-plus"></i>
-                                {% elif entry.event_type == 'edit' %}
-                                <i data-lucide="pencil"></i>
-                                {% elif entry.event_type == 'approval1' %}
-                                <i data-lucide="user-check"></i>
-                                {% elif entry.event_type == 'approval2' %}
-                                <i data-lucide="rocket"></i>
-                                {% elif entry.event_type == 'rejection' %}
-                                <i data-lucide="x-circle"></i>
-                                {% elif entry.event_type == 'complete' %}
-                                <i data-lucide="circle-check"></i>
-                                {% else %}
-                                <i data-lucide="refresh-ccw"></i>
-                                {% endif %}
-                            </span>
-                            <div class="change-mgmt-timeline-item-content">
-                                <span class="change-mgmt-timeline-item-title">
-                                    {% if entry.event_type == 'creation' %}
-                                        Change request created
-                                    {% elif entry.event_type == 'edit' %}
-                                        Edited
-                                    {% elif entry.event_type == 'approval1' %}
-                                        Approved (Step 1)
-                                    {% elif entry.event_type == 'approval2' %}
-                                        Approved (Step 2) — Ready to Execute
-                                    {% elif entry.event_type == 'rejection' %}
-                                        Rejected
-                                    {% elif entry.event_type == 'complete' %}
-                                        Marked complete
-                                    {% else %}
-                                        Status: {{ (entry.old_status or '—')|replace('_', ' ')|title }} → {{ (entry.new_status or '—')|replace('_', ' ')|title }}
-                                    {% endif %}
-                                </span>
-                                <span class="change-mgmt-timeline-item-meta" title="{{ entry.created_at.strftime('%b %d, %Y %H:%M') }}">
-                                    {{ entry.created_at.strftime('%b %d, %H:%M') }} · {{ user_map.get(entry.performed_by_id, 'System') }}
-                                    {% if entry.extra %}
-                                    <div class="change-mgmt-timeline-item-extra">{{ entry.extra }}</div>
-                                    {% endif %}
-                                </span>
-                            </div>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-                {% else %}
-                <p class="change-mgmt-timeline-empty text-muted">No history recorded yet.</p>
-                {% endif %}
-            </div>
-        </aside>
+            </aside>
+        </div>
     </div>
 </div>
 
@@ -415,7 +396,7 @@
 {% endcall %}
 {% endif %}
 
-{% if can_edit and cr.status == 'approved_approval1' and current_user_can_approve_change_stage2 %}
+{% if can_edit and cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2 %}
 <!-- Reject (Step 2) Modal -->
 {% call modal('reject2Modal', 'modal-compact') %}
     <div class="text-center">
@@ -439,7 +420,7 @@
 {% endcall %}
 {% endif %}
 
-{% if can_mark_complete and cr.status == 'ready' %}
+{% if can_mark_complete and cr.status == 'approved_second_approval' %}
 <!-- Mark as Complete Modal -->
 {% call modal('markCompleteModal', 'modal-compact') %}
     <div class="text-center">

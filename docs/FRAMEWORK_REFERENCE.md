@@ -590,8 +590,8 @@ ROLE_CHOICES = (
 | `viewer`            | Read-only access; default for new sign-ups                       |
 | `operator`          | Staff: Service Desk (assign/resolve/close), Example Features; no docs edit |
 | `editor`            | Same as operator + create/edit docs                               |
-| `change_approver_1` | Change approval stage 1 (draft → approved_approval1)             |
-| `change_approver_2` | Change approval stage 2 (approved_approval1 → ready)             |
+| `change_approver_1` | Change approval stage 1 (draft → approved_first_approval)             |
+| `change_approver_2` | Change approval stage 2 (approved_first_approval → approved_second_approval)             |
 | `admin`             | Full access; user management, housekeeping                        |
 | `auditor`           | View-only Admin panel (user list, settings, SLA, audit log)       |
 | `requestor`         | Ticket requestor; own tickets only; limited nav                   |

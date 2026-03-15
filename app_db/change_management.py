@@ -378,6 +378,43 @@ def ensure_change_request_completion_notes_column():
         )
 
 
+def ensure_change_request_status_migration():
+    """Migrate legacy status values to new ones."""
+    with get_sql_engine().begin() as conn:
+        # Update change_requests table
+        conn.execute(
+            text(
+                "UPDATE change_requests SET status = 'approved_first_approval' WHERE status = 'approved_approval1'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_requests SET status = 'approved_second_approval' WHERE status = 'ready'"
+            )
+        )
+        # Update change_request_activity table
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET old_status = 'approved_first_approval' WHERE old_status = 'approved_approval1'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET old_status = 'approved_second_approval' WHERE old_status = 'ready'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET new_status = 'approved_first_approval' WHERE new_status = 'approved_approval1'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET new_status = 'approved_second_approval' WHERE new_status = 'ready'"
+            )
+        )
+
+
 def ensure_change_request_pagination_index():
     """Create composite index on (updated_at, id) for efficient cursor pagination."""
     with get_sql_engine().begin() as conn:
@@ -523,7 +560,7 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     if not cr or cr.status != "draft":
         return None
     old_status = cr.status
-    cr.status = "approved_approval1"
+    cr.status = "approved_first_approval"
     cr.approved_by_1 = user_id
     cr.rejection_reason = None
     cr.rejected_by = None
@@ -543,10 +580,10 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
 
 def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
-    if not cr or cr.status != "approved_approval1":
+    if not cr or cr.status != "approved_first_approval":
         return None
     old_status = cr.status
-    cr.status = "ready"
+    cr.status = "approved_second_approval"
     cr.approved_by_2 = user_id
     cr.rejection_reason = None
     cr.rejected_by = None
@@ -587,9 +624,9 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
 
 
 def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
-    """Reject at approved_approval1 (Approval2). Revert to draft, clear approvers."""
+    """Reject at approved_first_approval (Approval2). Revert to draft, clear approvers."""
     cr = get_change_request_by_id(request_id)
-    if not cr or cr.status != "approved_approval1":
+    if not cr or cr.status != "approved_first_approval":
         return None
     old_status = cr.status
     cr.status = "draft"
@@ -612,7 +649,14 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     return cr
 
 
-VALID_STATUSES = ("draft", "approved_approval1", "ready", "complete")
+VALID_STATUSES = ("draft", "approved_first_approval", "approved_second_approval", "complete")
+
+STATUS_DISPLAY_LABELS = {
+    "draft": "Draft",
+    "approved_first_approval": "Approved - First Approval",
+    "approved_second_approval": "Approved - Second Approval",
+    "complete": "Complete",
+}
 
 
 def mark_change_request_complete(
@@ -620,9 +664,9 @@ def mark_change_request_complete(
     user_id: int,
     completion_notes: str | None = None,
 ) -> ChangeRequest | None:
-    """Mark a change request as complete. Caller must verify: status is ready and user is creator/admin/approval1/approval2."""
+    """Mark a change request as complete. Caller must verify: status is approved_second_approval and user is creator/admin/approval1/approval2."""
     cr = get_change_request_by_id(request_id)
-    if not cr or cr.status != "ready":
+    if not cr or cr.status != "approved_second_approval":
         return None
     old_status = cr.status
     cr.status = "complete"
@@ -642,7 +686,7 @@ def mark_change_request_complete(
 
 
 def set_change_request_status(request_id: int, new_status: str, user_id: int) -> ChangeRequest | None:
-    """Admin-only: change status (e.g. revert approved_approval1 to draft)."""
+    """Admin-only: change status (e.g. revert approved_first_approval to draft)."""
     cr = get_change_request_by_id(request_id)
     if not cr or new_status not in VALID_STATUSES:
         return None
@@ -651,7 +695,7 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
     if new_status == "draft":
         cr.approved_by_1 = None
         cr.approved_by_2 = None
-    elif new_status == "approved_approval1":
+    elif new_status == "approved_first_approval":
         cr.approved_by_2 = None
     
     log_change_request_activity(

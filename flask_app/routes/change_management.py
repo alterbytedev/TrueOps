@@ -13,6 +13,7 @@ from werkzeug.utils import secure_filename
 
 from app_db import User, can_change_full_crud, can_mark_change_complete, is_admin
 from app_db.change_management import (
+    STATUS_DISPLAY_LABELS,
     VALID_STATUSES,
     add_change_request_attachments,
     approve1 as db_approve1,
@@ -61,8 +62,8 @@ def _can_edit(cr, user) -> bool:
 
 
 def _can_mark_complete(cr, user) -> bool:
-    """Creator, admin, operator, editor, approval1, or approval2 can mark ready change requests as complete."""
-    if not user or not user.is_authenticated or cr.status != "ready":
+    """Creator, admin, operator, editor, approval1, or approval2 can mark approved change requests as complete."""
+    if not user or not user.is_authenticated or cr.status != "approved_second_approval":
         return False
     if cr.created_by == user.id:
         return True
@@ -145,6 +146,8 @@ def index():
         search=search or "",
         severity=severity or "",
         status=status or "",
+        valid_statuses=VALID_STATUSES,
+        status_labels=STATUS_DISPLAY_LABELS,
         created_by=created_by,
         per_page_options=(12, 24, 48, 96),
         current_user=current_user,
@@ -272,6 +275,7 @@ def view(request_id: int):
         can_mark_complete=_can_mark_complete(cr, current_user),
         is_admin=is_admin(getattr(current_user, "role", "viewer")),
         valid_statuses=VALID_STATUSES,
+        status_labels=STATUS_DISPLAY_LABELS,
         attachments=attachments_data,
         preview_attachment=preview_attachment,
         timeline_events=timeline_events,
@@ -383,7 +387,7 @@ def approve2(request_id: int):
     if not cr:
         flash("Cannot approve: invalid request or wrong status.")
     else:
-        flash("Second approval recorded. Change request is ready to execute.")
+        flash("Second approval recorded. Change request is Approved - Second Approval.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
 
@@ -427,7 +431,7 @@ def mark_complete(request_id: int):
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
     if not _can_mark_complete(cr, current_user):
-        flash("Access denied: only creator, admin, approval1, or approval2 can mark ready requests as complete.")
+        flash("Access denied: only creator, admin, approval1, or approval2 can mark approved requests as complete.")
         return redirect(url_for("change_management.view", request_id=request_id))
     completion_notes = (request.form.get("completion_notes") or "").strip()
     if not completion_notes:
@@ -435,7 +439,7 @@ def mark_complete(request_id: int):
         return redirect(url_for("change_management.view", request_id=request_id))
     result = mark_change_request_complete(request_id, user_id=current_user.id, completion_notes=completion_notes)
     if not result:
-        flash("Cannot mark complete: invalid request or status is not ready.")
+        flash("Cannot mark complete: invalid request or status is not Approved - Second Approval.")
     else:
         flash("Change request marked as complete.")
     return redirect(url_for("change_management.view", request_id=request_id))

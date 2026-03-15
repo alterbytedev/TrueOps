@@ -13,8 +13,8 @@ Defined in `app_db/user_roles.py` as `ROLE_CHOICES`:
 | `viewer`              | Read-only access; default for new sign-ups. |
 | `operator`            | Staff operator: Service Desk (assign/resolve/close), Example Features nav; cannot manage docs. |
 | `editor`              | Content editor: same as operator plus create/edit documentation. |
-| `change_approver_1`   | Change approval stage 1 (L1 / CAB stage 1): same as editor plus approve/reject at stage 1 (draft → approved_approval1). |
-| `change_approver_2`   | Change approval stage 2 (L2 / CAB stage 2): same as editor plus approve/reject at stage 2 (approved_approval1 → ready). |
+| `change_approver_1`   | Change approval stage 1 (L1 / CAB stage 1): same as editor plus approve/reject at stage 1 (draft → approved_first_approval). |
+| `change_approver_2`   | Change approval stage 2 (L2 / CAB stage 2): same as editor plus approve/reject at stage 2 (approved_first_approval → approved_second_approval). |
 | `admin`               | Full access: user management, site settings, SLA, housekeeping, all approvals. |
 | `auditor`             | View-only admin: can view Admin panel (user list, settings, SLA, audit log); cannot add/edit/delete users or change settings. |
 | `requestor`           | Ticket requestor: create and view own tickets; limited nav (no Analytics, Docs, Change Management). |
@@ -40,7 +40,7 @@ All capability sets live in `app_db/user_roles.py`. Use these constants or the h
 | `ROLES_SEE_EXAMPLE_FEATURES` | operator, editor, change_approver_1, change_approver_2, admin | Example Features nav visibility. |
 | `ROLES_SERVICE_DESK_STAFF`   | operator, editor, change_approver_1, change_approver_2, admin | Assign/resolve/close tickets; staff vs requestor. |
 | `ROLES_CAN_MANAGE_DOCS`      | editor, change_approver_1, change_approver_2, admin | Create and edit documentation (excludes operator). |
-| `ROLES_CAN_MARK_CHANGE_COMPLETE` | operator, editor, change_approver_1, change_approver_2, admin | Mark ready change requests as complete. |
+| `ROLES_CAN_MARK_CHANGE_COMPLETE` | operator, editor, change_approver_1, change_approver_2, admin | Mark approved change requests as complete. |
 | `ROLES_CHANGE_FULL_CRUD`     | admin, change_approver_1, change_approver_2 | Edit any change request; mark complete; approve/reject. |
 | `ROLES_CHANGE_APPROVER_1`    | change_approver_1, admin | Approve or reject at change approval stage 1. |
 | `ROLES_CHANGE_APPROVER_2`    | change_approver_2, admin | Approve or reject at change approval stage 2. |
@@ -58,7 +58,7 @@ Import from `app_db` and call with a role string (e.g. `current_user.role` or `g
 | `can_manage_docs(role)` | Role can create/edit docs. |
 | `is_service_desk_staff(role)` | Role can assign/resolve/close tickets. |
 | `can_see_example_features(role)` | Role sees Example Features nav. |
-| `can_mark_change_complete(role)` | Role can mark ready change requests as complete. |
+| `can_mark_change_complete(role)` | Role can mark approved change requests as complete. |
 | `can_change_full_crud(role)` | Role can edit any change request and perform approvals. |
 | `can_approve_change_stage1(role)` | Role can approve at stage 1. |
 | `can_approve_change_stage2(role)` | Role can approve at stage 2. |

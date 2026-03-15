@@ -177,11 +177,11 @@ Need a protected Flask feature for change management with two-stage approval (ap
 ### Goals
 - User/Editor can propose new change requests
 - Two-stage approval: approval1 first, then approval2
-- Status flow: draft → approved_approval1 → ready → complete; Reject1 at draft (stores reason); Reject2 at approved_approval1 (reverts to draft)
+- Status flow: draft → approved_first_approval → approved_second_approval → complete; Reject1 at draft (stores reason); Reject2 at approved_first_approval (reverts to draft)
 - Form fields: Title, Background, Current state, Planned changes, Rollback plan, Execute at, Severity, PDF attachment
 - Full CRUD for admin, approval1, approval2
 - Other users can edit their own requests (only when draft) and view all
-- Admin can revert status (e.g. approved_approval1 → draft)
+- Admin can revert status (e.g. approved_first_approval → draft)
 - Attachments in uploads/change_management/ with admin housekeeping for orphans
 
 ### Acceptance Criteria
@@ -190,9 +190,9 @@ Need a protected Flask feature for change management with two-stage approval (ap
 - [x] View page shows detail and embedded PDF viewer; full-width with content + PDF sidebar
 - [x] Edit/Delete: owner only when draft; admin/approval1/approval2 always
 - [x] Approve1 (approval1/admin) when status is draft
-- [x] Approve2 (approval2/admin) when status is approved_approval1
+- [x] Approve2 (approval2/admin) when status is approved_first_approval
 - [x] Reject1 (approval1/admin) when status is draft — requires reason, stores feedback
-- [x] Reject2 (approval2/admin) when status is approved_approval1 — requires reason, reverts to draft
+- [x] Reject2 (approval2/admin) when status is approved_first_approval — requires reason, reverts to draft
 - [x] Admin can change status (revert to draft, etc.)
 - [x] Admin attachments housekeeping for orphan PDFs
 - [x] Nav link "Change Management" appears for authenticated users

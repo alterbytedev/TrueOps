@@ -17,10 +17,10 @@ def get_upcoming_events(limit: int = 10) -> list[dict]:
     now = datetime.now(timezone.utc)
     
     # 1. Change Requests
-    # Filters: execute_at >= now, status in ('draft', 'approved_approval1', 'ready')
+    # Filters: execute_at >= now, status in ('draft', 'approved_first_approval', 'approved_second_approval')
     changes = ChangeRequest.query.filter(
         ChangeRequest.execute_at >= now,
-        ChangeRequest.status.in_(['draft', 'approved_approval1', 'ready'])
+        ChangeRequest.status.in_(['draft', 'approved_first_approval', 'approved_second_approval'])
     ).order_by(ChangeRequest.execute_at.asc()).limit(limit).all()
     
     # 2. Service Desk Requests
@@ -83,14 +83,14 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     if admin:
         # Admin sees everything pending
         count = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['draft', 'approved_approval1'])
+            ChangeRequest.status.in_(['draft', 'approved_first_approval'])
         ).count()
         return count, None
         
     # If both app1 and app2 roles exist (unlikely in current spec but for safety)
     if app1 and app2:
         count = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['draft', 'approved_approval1'])
+            ChangeRequest.status.in_(['draft', 'approved_first_approval'])
         ).count()
         return count, None
         
@@ -99,8 +99,8 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
         return count, 'draft'
         
     if app2:
-        count = ChangeRequest.query.filter(ChangeRequest.status == 'approved_approval1').count()
-        return count, 'approved_approval1'
+        count = ChangeRequest.query.filter(ChangeRequest.status == 'approved_first_approval').count()
+        return count, 'approved_first_approval'
         
     return 0, None
 
@@ -108,7 +108,7 @@ def count_my_change_requests(user_id: int) -> int:
     """Count in-progress change requests created by the user."""
     return ChangeRequest.query.filter(
         ChangeRequest.created_by == user_id,
-        ChangeRequest.status.in_(['draft', 'approved_approval1'])
+        ChangeRequest.status.in_(['draft', 'approved_first_approval'])
     ).count()
 
 def count_my_open_tickets(user_id: int) -> int:

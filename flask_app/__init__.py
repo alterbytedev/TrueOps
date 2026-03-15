@@ -47,6 +47,7 @@ from app_db.change_management import (
     ensure_change_request_completion_notes_column,
     ensure_change_request_pagination_index,
     ensure_change_request_rejection_columns,
+    ensure_change_request_status_migration,
 )
 from app_db.personal_notes import ensure_personal_notes_tables
 from app_db.service_desk import ensure_service_desk_tables
@@ -241,6 +242,7 @@ def create_app() -> Flask:
         migrate_legacy_role_values()
         ensure_app_settings_table()
         ensure_change_request_rejection_columns()
+        ensure_change_request_status_migration()
         ensure_change_request_completion_notes_column()
         ensure_change_request_pagination_index()
         ensure_change_request_activity_table()
