@@ -188,23 +188,49 @@ def admin_edit_user(user_id):
     return redirect(url_for("admin.admin"))
 
 
+@bp.route("/admin/suspend/<int:user_id>", methods=["POST"])
+@login_required
+@role_required("admin", message="Access denied: Admins only.")
+def admin_suspend_user(user_id):
+    if user_id == current_user.id:
+        flash("You cannot suspend your own admin account!")
+        return redirect(url_for("admin.admin"))
+
+    user = User.query.get_or_404(user_id)
+    user.is_active = False
+    db.session.commit()
+    log_audit(
+        action="user.suspend",
+        resource_type="user",
+        resource_id=user_id,
+        details=f"Admin suspended user '{user.username}'",
+    )
+    flash(f"User {user.username} suspended")
+    return redirect(url_for("admin.admin"))
+
+
+@bp.route("/admin/reactivate/<int:user_id>", methods=["POST"])
+@login_required
+@role_required("admin", message="Access denied: Admins only.")
+def admin_reactivate_user(user_id):
+    user = User.query.get_or_404(user_id)
+    user.is_active = True
+    db.session.commit()
+    log_audit(
+        action="user.reactivate",
+        resource_type="user",
+        resource_id=user_id,
+        details=f"Admin reactivated user '{user.username}'",
+    )
+    flash(f"User {user.username} reactivated")
+    return redirect(url_for("admin.admin"))
+
+
 @bp.route("/admin/delete/<int:user_id>", methods=["POST"])
 @login_required
 @role_required("admin", message="Access denied: Admins only.")
 def admin_delete_user(user_id):
-    if user_id == current_user.id:
-        flash("You cannot delete your own admin account!")
-        return redirect(url_for("admin.admin"))
-
-    user = User.query.get_or_404(user_id)
-    deleted_username = user.username
-    db.session.delete(user)
-    db.session.commit()
-    log_audit(
-        action="user.delete",
-        resource_type="user",
-        resource_id=user_id,
-        details=f"Admin deleted user '{deleted_username}'",
-    )
-    flash(f"User {deleted_username} deleted")
-    return redirect(url_for("admin.admin"))
+    """Keep delete route for backward compatibility, but handle as suspension
+    unless explicit permanent delete is implemented later.
+    """
+    return admin_suspend_user(user_id)

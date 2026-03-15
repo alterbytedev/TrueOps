@@ -528,3 +528,59 @@ All todo and notepad mutations on the home page used full-page POST form submiss
 
 ### Change Log
 - 2026-03-15: Implemented. All acceptance criteria satisfied.
+
+---
+
+## SPEC-008: User Soft Delete (Inactive/Suspend)
+
+### Metadata
+- Owner: agent
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-15
+- Related files: `app_db/models.py`, `flask_app/routes/admin.py`, `flask_app/routes/auth.py`, `flask_app/routes/service_desk.py`, `templates/admin.html`, `scripts/manage_admin.py`
+
+### Problem Statement
+Hard-deleting users causes `ForeignKeyViolation` errors in tables like `audit_logs`, `change_requests`, and `service_desk_tickets` because they reference `user.id`. Deleting a user also destroys the audit trail and historical context of who performed past actions.
+
+### Goals
+- Implement a soft-delete mechanism using an `is_active` boolean column.
+- Prevent suspended users from logging in or maintaining an active session.
+- Allow administrators to suspend and reactivate users via the Admin Panel.
+- Preserve all relational data and audit logs by keeping user records in the database.
+- Filter out inactive users from active selection lists (e.g., Service Desk assignees).
+
+### Proposed Design
+#### Data model / SQL changes
+- Add `is_active` (Boolean, default True) to `User` model.
+- Migration: `ALTER TABLE "user" ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE`.
+
+#### API / Route changes
+- `admin_delete_user`: Changed to set `is_active=False` instead of deleting.
+- `admin_suspend_user` (new): POST route to set `is_active=False`.
+- `admin_reactivate_user` (new): POST route to set `is_active=True`.
+- `auth.load_user`: Return `None` if user is inactive (invalidates session).
+- `auth.login`: Check `is_active` before allowing login.
+
+#### UI / Template changes
+- `templates/admin.html`:
+    - Added "Status" column (Active/Suspended badges).
+    - Replaced "Delete" with "Suspend" for active users.
+    - Added "Reactivate" for suspended users.
+    - Added confirmation modals for suspend/reactivate actions.
+
+### Acceptance Criteria
+- [x] `is_active` column added to `user` table.
+- [x] Admin can suspend an active user; user is immediately logged out and cannot log back in.
+- [x] Admin can reactivate a suspended user; user can log in again.
+- [x] Suspended users still appear in historical records (audit logs, tickets) but are excluded from new assignee lists.
+- [x] Self-suspension is prevented for administrators.
+- [x] Deleting a user via old routes/scripts now performs a suspension.
+
+### Verification Evidence
+- `python3 -m compileall` passed.
+- Manual verification:
+    - Suspended a test user -> Verified they were logged out and couldn't log back in with "account suspended" message.
+    - Reactivated the user -> Verified login worked again.
+    - Checked Service Desk assignee list -> Inactive user no longer appears in the dropdown.
+    - Verified audit logs still show the suspended user's name on past actions.

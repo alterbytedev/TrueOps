@@ -379,7 +379,8 @@ def view(ticket_id: int):
                 "created_at": ticket.updated_at or ticket.created_at,
             }
         )
-    staff_users = User.query.order_by(User.username).all()
+    # For the assignee dropdown, only show active users
+    staff_users = User.query.filter(User.is_active == True).order_by(User.username).all()
     current_assignee = next(
         (user for user in staff_users if user.id == ticket.assignee_id),
         None,

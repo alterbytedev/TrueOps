@@ -136,7 +136,9 @@ Read these in order when starting a task:
   - `/admin/settings`
   - `/admin/add`
   - `/admin/edit/<user_id>`
-  - `/admin/delete/<user_id>`
+  - `/admin/suspend/<user_id>` (POST; set is_active=False)
+  - `/admin/reactivate/<user_id>` (POST; set is_active=True)
+  - `/admin/delete/<user_id>` (POST; alias for suspend)
 - `example_crud`
   - `/example-crud`
   - `/example-crud/create`
@@ -485,6 +487,7 @@ Every HTML `POST` form must include:
 - Login state is managed by Flask-Login session.
 - Admin-only behavior is enforced by role-based checks (`role_required("admin", ...)`).
 - Protect non-public pages with `@login_required`.
+- **Inactive Users**: Users with `is_active=False` (Suspended) are blocked from logging in and their active sessions are invalidated on next request.
 
 ---
 

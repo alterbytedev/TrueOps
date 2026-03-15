@@ -291,15 +291,18 @@
 
                 <!-- Upcoming Events List -->
                 <div class="home-work-upcoming-list scrollbar-thin">
+                    
                     {% for event in upcoming_events %}
-                    <a href="{% if event.source_type == 'change' %}{{ url_for('change_management.view', request_id=event.id) }}{% else %}{{ url_for('service_desk.view', ticket_id=event.id) }}{% endif %}" class="home-work-event-item">
-                        <span class="home-work-event-date">{{ event.date_str }}</span>
-                        <div class="home-work-event-content">
-                            <span class="home-work-event-title">{{ event.title }}</span>
-                            <span class="home-work-event-meta">{{ event.meta }}</span>
-                        </div>
-                        <i data-lucide="chevron-right" class="home-work-event-arrow" aria-hidden="true"></i>
-                    </a>
+                        {% if not current_user_is_requestor %}
+                        <a href="{% if event.source_type == 'change' %}{{ url_for('change_management.view', request_id=event.id) }}{% else %}{{ url_for('service_desk.view', ticket_id=event.id) }}{% endif %}" class="home-work-event-item">
+                            <span class="home-work-event-date">{{ event.date_str }}</span>
+                            <div class="home-work-event-content">
+                                <span class="home-work-event-title">{{ event.title }}</span>
+                                <span class="home-work-event-meta">{{ event.meta }}</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="home-work-event-arrow" aria-hidden="true"></i>
+                        </a>
+                        {% endif %}
                     {% else %}
                     <div class="home-work-event-empty">
                         <i data-lucide="calendar-off" aria-hidden="true"></i>

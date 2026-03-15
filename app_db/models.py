@@ -46,6 +46,7 @@ class User(UserMixin, db.Model):
     email: str = db.Column(db.String(150), unique=True, nullable=False)
     password: str = db.Column(db.String(256), nullable=False)
     role: str = db.Column(db.String(32), nullable=False, default="viewer")
+    is_active: bool = db.Column(db.Boolean, nullable=False, default=True)
 
     def set_password(self, password: str) -> None:
         """Hash and store the password. Raises ValueError for blank input."""

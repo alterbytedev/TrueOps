@@ -30,7 +30,8 @@ def list_users():
         for u in users:
             role = (u.role or "viewer").lower()
             status = "[ADMIN]" if role == "admin" else "[USER]"
-            print(f"ID: {u.id} | Username: {u.username} | Email: {u.email} | Role: {role} | Status: {status}")
+            active = "ACTIVE" if u.is_active else "SUSPENDED"
+            print(f"ID: {u.id} | Username: {u.username} | Email: {u.email} | Role: {role} | Status: {status} | {active}")
         print("-----------------\n")
 
 if __name__ == "__main__":

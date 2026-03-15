@@ -22,7 +22,10 @@ def load_user(user_id: str) -> Optional[User]:
         user_pk = int(user_id)
     except (TypeError, ValueError):
         return None
-    return db.session.get(User, user_pk)
+    user = db.session.get(User, user_pk)
+    if user and not user.is_active:
+        return None
+    return user
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -42,6 +45,10 @@ def login():
             user = User.query.filter_by(username=username).first()
 
             if user and user.check_password(password):
+                if not user.is_active:
+                    flash("Your account has been suspended. Please contact the administrator.")
+                    return render_template("login.html")
+                
                 login_user(user)
                 log_audit(
                     action="auth.login.success",
