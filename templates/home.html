@@ -97,13 +97,6 @@
                                 <span class="notepad-tab-title">{{ notepad.title }}</span>
                             </a>
                             {% endfor %}
-                            <form action="{{ url_for('home.notepad_create') }}" method="POST" class="notepad-new-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-notepad-new">
-                                    <i data-lucide="plus" aria-hidden="true"></i>
-                                    <span>New note</span>
-                                </button>
-                            </form>
                         </div>
                     </aside>
 
@@ -117,8 +110,9 @@
                                     <input type="text" name="title" value="{{ active_notepad.title }}" class="notepad-title-input" placeholder="Note title..." required>
                                     <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
                                     <div class="notepad-actions">
-                                        <button type="submit" class="btn-notepad-save" title="Save note">
-                                            <i data-lucide="save" aria-hidden="true"></i>
+                                        <button type="button" id="btn-notepad-add" class="btn-notepad-add" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}">
+                                            <i data-lucide="plus" aria-hidden="true"></i>
+                                            <span>New Note</span>
                                         </button>
                                         <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note">
                                             <i data-lucide="trash-2" aria-hidden="true"></i>
@@ -131,8 +125,12 @@
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             </form>
                             {% else %}
-                            <div class="home-hero-notepad-empty">
+                            <div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
                                 <p>Select or create a note</p>
+                                <button type="button" id="btn-notepad-add-empty" class="btn-notepad-add-empty" title="Create new note">
+                                    <i data-lucide="plus" aria-hidden="true"></i>
+                                    <span>New Note</span>
+                                </button>
                             </div>
                             {% endif %}
                         </div>
@@ -1131,6 +1129,40 @@
         });
     }
 
+    function createNotepad(done) {
+        var createUrl = (document.getElementById('btn-notepad-add') && document.getElementById('btn-notepad-add').dataset.createUrl) ||
+            (document.querySelector('.home-hero-notepad-empty') && document.querySelector('.home-hero-notepad-empty').dataset.createUrl);
+        if (!createUrl) return;
+        postAjax(createUrl, { title: 'Untitled' }, function (data) {
+            if (!data.ok) return;
+            if (!notepadForm) {
+                window.location = window.location.pathname + '?note=' + data.id;
+                return;
+            }
+            var tabsContainer = document.querySelector('.home-hero-notepad-tabs');
+            if (!tabsContainer) return;
+            var newTab = document.createElement('a');
+            newTab.href = '#';
+            newTab.className = 'notepad-tab';
+            newTab.dataset.noteId = String(data.id);
+            newTab.title = data.title;
+            newTab.innerHTML = '<span class="notepad-tab-title">' + escapeHtml(data.title) + '</span>';
+            tabsContainer.insertBefore(newTab, tabsContainer.firstChild);
+            wireNoteTab(newTab);
+            newTab.click();
+            if (done) done(data);
+        });
+    }
+
+    var btnNotepadAdd = document.getElementById('btn-notepad-add');
+    if (btnNotepadAdd) {
+        btnNotepadAdd.addEventListener('click', function () { createNotepad(); });
+    }
+    var btnNotepadAddEmpty = document.getElementById('btn-notepad-add-empty');
+    if (btnNotepadAddEmpty) {
+        btnNotepadAddEmpty.addEventListener('click', function () { createNotepad(); });
+    }
+
     // ── Note tab switching ────────────────────────────────────────────────────
 
     function switchToNote(newId, newTab) {
@@ -1217,27 +1249,6 @@
         });
     }
 
-    // ── New notepad via AJAX ──────────────────────────────────────────────────
-
-    var notepadNewForm = document.querySelector('.notepad-new-form');
-    if (notepadNewForm) {
-        notepadNewForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            postAjax(notepadNewForm.action, { title: 'New Note' }, function (data) {
-                if (!data.ok) return;
-                var tabsContainer = document.querySelector('.home-hero-notepad-tabs');
-                var newTab = document.createElement('a');
-                newTab.href = '#';
-                newTab.className = 'notepad-tab';
-                newTab.dataset.noteId = String(data.id);
-                newTab.title = data.title;
-                newTab.innerHTML = '<span class="notepad-tab-title">' + escapeHtml(data.title) + '</span>';
-                tabsContainer.insertBefore(newTab, notepadNewForm);
-                wireNoteTab(newTab);
-                newTab.click();
-            });
-        });
-    }
 
     // ── Keyboard shortcut: Cmd/Ctrl+S to save note ───────────────────────────
 
