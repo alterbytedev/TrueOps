@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] — 2026-03-16
+
+### Added
+
+- Allow multiple attachments per change request while keeping the upload UI backwards compatible.
+
+### Changed
+
+- Remove `AGENTS.md` from the docs directory and centralize all references around the consolidated root-level copy.
+- Polish the Change Management UI card layout, headers, and responsive grid so it matches the refreshed design harmony.
+- Refine change request status handling and approval copy to align with the reworked nomenclature while keeping legacy guidance updated.
+
+---
+
 ## [1.1.0] — 2026-03-13
 
 ### Added
