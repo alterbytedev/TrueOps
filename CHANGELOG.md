@@ -101,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/docs_attachments_housekeeping.py` — orphan attachment cleanup
 - Unit and integration tests (config, user_roles, rest_client, permissions)
 - Production deployment: Gunicorn + Nginx + systemd (see `docs/DEPLOYMENT.md`)
-- Full documentation suite: `README.md`, `docs/AGENTS.md`, `docs/FRAMEWORK_REFERENCE.md`,
+- Full documentation suite: `README.md`, `AGENTS.md`, `docs/FRAMEWORK_REFERENCE.md`,
   `docs/DEPLOYMENT.md`, `docs/TESTING.md`, `docs/SPECS.md`, `docs/CLEAN_FRAMEWORK.md`,
   `docs/PROMPTING_GUIDE.md`
 

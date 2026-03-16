@@ -1,6 +1,6 @@
 # Prompting Guide — New Features
 
-Use these prompt templates when asking an AI/agent to add features to this app. They reference [AGENTS.md](AGENTS.md) (in this folder) so the agent follows repo conventions and you get fewer fixes and less back-and-forth.
+Use these prompt templates when asking an AI/agent to add features to this app. They reference [AGENTS.md](../AGENTS.md) (at repo root) so the agent follows repo conventions and you get fewer fixes and less back-and-forth.
 
 Replace the `<...>` placeholders with your specific feature description before sending.
 
@@ -85,7 +85,7 @@ Follow AGENTS.md "Add a protected Flask route" and FRAMEWORK_REFERENCE.md §26a.
 
 ## See also
 
-- [AGENTS.md](AGENTS.md) — Repo map, playbooks, route inventory, security rules
+- [AGENTS.md](../AGENTS.md) — Repo map, playbooks, route inventory, security rules
 - [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Architecture, design system, auth, roles, adding pages, [§26a forms that call external APIs](FRAMEWORK_REFERENCE.md#26a-forms-that-call-external-apis) (beginner-friendly)
 - [CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md) — Remove all demo features for a minimal framework
 - [SPECS.md](SPECS.md) — Spec-driven workflow for non-trivial changes

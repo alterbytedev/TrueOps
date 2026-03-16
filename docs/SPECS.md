@@ -246,7 +246,7 @@ The change management feature only supported PDF attachments with inline preview
 - Status: In Progress
 - Priority: P1
 - Target date:
-- Related files: `flask_app/routes/service_desk.py`, `app_db/service_desk.py`, `app_db/models.py`, `templates/service_desk/*.html`, `static/css/service_desk.css`, `docs/AGENTS.md`, `templates/base.html`
+- Related files: `flask_app/routes/service_desk.py`, `app_db/service_desk.py`, `app_db/models.py`, `templates/service_desk/*.html`, `static/css/service_desk.css`, `AGENTS.md`, `templates/base.html`
 
 ### Problem Statement
 The portal lacks a commercial-grade Service Desk flow where authenticated users can raise incidents, requests, and tickets with assignments, comments, attachments, and status tracking. Without it, the portal still forces teams to manage tickets outside the system.

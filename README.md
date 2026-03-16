@@ -311,7 +311,7 @@ Full route list and blueprints: **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_R
 | **[CONTRIBUTING.md](CONTRIBUTING.md)** | Dev setup, code style, PR process, common mistakes |
 | **[docs/PROMPTING_GUIDE.md](docs/PROMPTING_GUIDE.md)** | Prompt templates for adding features with AI |
 | **[docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md)** | Architecture, design system, auth, roles, adding pages, CRUD, DB patterns |
-| **[docs/AGENTS.md](docs/AGENTS.md)** | Repo map, route inventory, playbooks, security rules (for contributors and AI agents) |
+| **[AGENTS.md](AGENTS.md)** | Repo map, route inventory, playbooks, security rules (for contributors and AI agents) |
 | **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** | Production server setup: systemd, Nginx, env, troubleshooting |
 | **[docs/TESTING.md](docs/TESTING.md)** | How to run and write tests |
 | **[docs/CLEAN_FRAMEWORK.md](docs/CLEAN_FRAMEWORK.md)** | Remove demo features for a minimal starting point |

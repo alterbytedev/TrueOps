@@ -120,7 +120,7 @@ tests/
 docs/               Detailed guides (FRAMEWORK_REFERENCE, TUTORIAL, etc.)
 ```
 
-Full repo map: [docs/AGENTS.md](docs/AGENTS.md).
+Full repo map: [AGENTS.md](AGENTS.md).
 Architecture and user guide: [docs/FRAMEWORK_REFERENCE.md](docs/FRAMEWORK_REFERENCE.md).
 
 ---

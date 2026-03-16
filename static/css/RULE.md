@@ -1,6 +1,6 @@
 # CSS Contribution Guidelines
 
-Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE.md` Part II (Design System) and `docs/AGENTS.md` §13.
+Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE.md` Part II (Design System) and `AGENTS.md` §13.
 
 ## Design Tokens
 
@@ -49,4 +49,5 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
   - `body_class` containing `content-top` and content wrapped in `<div class="container page-content-full">`.
   - Breadcrumb → card header → two-column grid (main column + sidebar) → footer with action buttons.
   - Responsive collapse at `@media (max-width: 960px)` so the sidebar drops below and actions stack vertically.
-- Keep your CSS aligned with the `change-mgmt-*` naming rhythm (see `static/css/change_management.css`) and the spacing tokens called out in [docs/AGENTS.md](../docs/AGENTS.md) §8.5.
+- **Content width**: Must match [static/css/change_management.css](change_management.css) (lines 667–698). Add `body.<feature>-<type>-page .container`, `body.<feature>-<type>-page .container .container` (nested container), and `.<feature>-<type>-page .<feature>-wrapper` rules. See [AGENTS.md](../../AGENTS.md) §8.5 "Feature page CSS pattern". **This is the only standard** — no alternatives for feature pages.
+- Keep your CSS aligned with the `change-mgmt-*` naming rhythm (see `static/css/change_management.css`) and the spacing tokens called out in [AGENTS.md](../../AGENTS.md) §8.5.

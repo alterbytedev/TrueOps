@@ -23,7 +23,7 @@ This guide removes **every demo/example feature** so you have a minimal framewor
 5. [app_db](#5-app_db) — Remove example_crud, docs, docs_attachments; remove `DocumentationPage` from models and `app_db/__init__.py`.
 6. [Streamlit](#6-streamlit) — Remove `streamlit_pages/example/` and `streamlit_pages/pages/`; simplify `streamlit_app.py` to only the Home page.
 7. [Scripts](#7-scripts) — Remove or keep `docs_attachments_housekeeping.py` (optional).
-8. [Documentation](#8-documentation) — Update README, docs/AGENTS, docs/FRAMEWORK_REFERENCE, docs/PROMPTING_GUIDE.
+8. [Documentation](#8-documentation) — Update README, AGENTS.md, docs/FRAMEWORK_REFERENCE, docs/PROMPTING_GUIDE.
 9. [Optional DB cleanup](#9-optional-database-cleanup) — Drop tables that are no longer used.
 
 ---
@@ -222,4 +222,4 @@ Run these only if you are sure you don’t need the data.
 | **Templates** | base, home, login, signup, admin, change_password, components/modal |
 | **Scripts** | manage_admin, kill_ports |
 
-From here you can add your own routes, CRUD features, and Streamlit pages using [AGENTS.md](AGENTS.md) and [PROMPTING_GUIDE.md](PROMPTING_GUIDE.md). (All in this `docs/` folder; see also [../README.md](../README.md).)
+From here you can add your own routes, CRUD features, and Streamlit pages using [AGENTS.md](../AGENTS.md) and [PROMPTING_GUIDE.md](PROMPTING_GUIDE.md). (AGENTS.md is at repo root; see also [../README.md](../README.md).)

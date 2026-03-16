@@ -530,6 +530,6 @@ If the app dir is owned by `www-data` (see [3.4](#34-systemd-unit)), run `git pu
 ## See also
 
 - [../README.md](../README.md) — development quick start, routes, project layout
-- [AGENTS.md](AGENTS.md) — repo map and playbooks for contributors
+- [AGENTS.md](../AGENTS.md) — repo map and playbooks for contributors
 - [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — auth, roles, adding pages, architecture, design system
 

@@ -1,16 +1,26 @@
 /* Service Desk — enterprise-grade layout & styling */
 
-/* View page — full-width container for ticket detail */
-body.service-desk-view-page .container {
-    max-width: 100%;
-    width: 100%;
-    padding-left: var(--content-padding);
-    padding-right: var(--content-padding);
+/* Layout — full width across all feature pages (match Change Management, AGENTS.md §8.5) */
+body.service-desk-view-page .container,
+body.service-desk-index-page .container,
+body.service-desk-create-page .container,
+body.service-desk-edit-page .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: var(--content-padding) !important;
+    padding-right: var(--content-padding) !important;
 }
 
-body.service-desk-view-page .container > * {
-    width: 100%;
-    max-width: 100%;
+/* Remove double padding and width constraints on nested containers */
+body.service-desk-view-page .container .container,
+body.service-desk-index-page .container .container,
+body.service-desk-create-page .container .container,
+body.service-desk-edit-page .container .container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    max-width: 100% !important;
 }
 
 /* Token aliases (use existing design system) */
@@ -29,6 +39,13 @@ body.service-desk-view-page .container > * {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+}
+
+.service-desk-index-page .service-desk-wrapper,
+.service-desk-create-page .service-desk-wrapper,
+.service-desk-edit-page .service-desk-wrapper,
+.service-desk-view-page .service-desk-wrapper {
+    max-width: 100% !important;
 }
 
 /* ===== Breadcrumb ===== */
@@ -530,6 +547,84 @@ body.service-desk-view-page .container > * {
     overflow: hidden;
 }
 
+.service-desk-index-card {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 0;
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+}
+
+.service-desk-index-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.75rem 2rem;
+    background: linear-gradient(135deg, var(--background) 0%, var(--muted) 100%);
+    border-bottom: 1px solid var(--border);
+}
+
+.service-desk-index-header-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--foreground);
+    color: var(--background);
+    border-radius: var(--radius-lg);
+}
+
+.service-desk-index-header-icon .lucide {
+    width: 24px;
+    height: 24px;
+}
+
+.service-desk-index-header-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.service-desk-index-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+    margin: 0 0 0.25rem 0;
+}
+
+.service-desk-index-subtitle {
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.service-desk-index-header-actions {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.service-desk-header-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    height: 2.5rem;
+    white-space: nowrap;
+}
+
+/* Legacy card header classes for create/edit pages */
 .service-desk-card-header {
     display: flex;
     align-items: flex-start;
@@ -590,46 +685,73 @@ body.service-desk-view-page .container > * {
 }
 
 /* ===== Index filters ===== */
-.service-desk-filters {
+.service-desk-index-filters {
     padding: 1.25rem 2rem;
-    background: var(--sd-surface);
+    background: color-mix(in srgb, var(--muted) 20%, transparent);
     border-bottom: 1px solid var(--border);
+    margin-bottom: 0;
 }
 
-.service-desk-filter-row {
+.service-desk-filters-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
+    gap: 1rem;
+}
+
+.service-desk-search-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 240px;
+}
+
+.service-desk-search-wrapper .search-icon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+    pointer-events: none;
+}
+
+.service-desk-search-input {
+    padding-left: 2.25rem !important;
+    height: 2.5rem;
+    max-width: none;
+}
+
+.service-desk-filter-select {
+    width: auto;
+    min-width: 150px;
+    height: 2.5rem;
+    font-size: 0.875rem;
+}
+
+.service-desk-per-page-wrapper {
+    display: flex;
+    align-items: center;
     gap: 0.75rem;
 }
 
-.service-desk-search {
-    flex: 1;
-    min-width: 180px;
-    max-width: 320px;
-}
-
-.service-desk-filter-row .form-select {
-    width: auto;
-    min-width: 140px;
-}
-
-.service-desk-per-page {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0;
+.service-desk-per-page-label {
     font-size: 0.8125rem;
     color: var(--muted-foreground);
-}
-
-.service-desk-per-page span {
+    font-weight: 500;
     white-space: nowrap;
 }
 
-.service-desk-per-page .form-select {
+.service-desk-per-page-select {
     width: auto;
-    min-width: 4rem;
+    min-width: 4.5rem;
+    height: 2.5rem;
+}
+
+.service-desk-apply-btn {
+    height: 2.5rem;
+    padding: 0 1rem;
+    font-weight: 600;
 }
 
 /* Service Desk Create/Edit Form Improvements */
@@ -726,34 +848,62 @@ body.service-desk-view-page .container > * {
 /* ===== Index table ===== */
 .service-desk-table-wrapper {
     overflow-x: auto;
-    overflow-y: visible;
+    background: var(--background);
+    padding: 1rem 0;
 }
 
 .service-desk-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    table-layout: fixed;
 }
 
 .service-desk-table th,
 .service-desk-table td {
-    padding: 0.75rem 1rem;
-    text-align: left;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+    white-space: nowrap;
 }
 
 .service-desk-table th {
-    font-size: 0.75rem;
-    font-weight: 600;
+    background: var(--background);
+    font-size: 0.7rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--muted-foreground);
-    background: var(--sd-surface-alt);
+    text-align: left;
 }
 
-.service-desk-table tbody tr:last-child td {
+.service-desk-table tr:last-child td {
     border-bottom: none;
+}
+
+.service-desk-table tr.service-desk-table-row {
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.service-desk-table tr.service-desk-table-row:hover {
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+.service-desk-table th:first-child,
+.service-desk-table td:first-child {
+    padding-left: 2rem;
+}
+
+.service-desk-table th:last-child,
+.service-desk-table td:last-child {
+    padding-right: 2rem;
+}
+
+.service-desk-index-footer {
+    padding: 1.25rem 2rem;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--muted) 10%, transparent);
 }
 
 .service-desk-empty-row td {
@@ -831,23 +981,22 @@ body.service-desk-view-page .container > * {
 /* ===== Pagination ===== */
 .service-desk-pagination {
     display: flex;
-    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    padding: 1rem 2rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.875rem;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    border: none;
 }
 
 .service-desk-pagination-meta {
+    font-size: 0.875rem;
     color: var(--muted-foreground);
 }
 
-.service-desk-pagination-controls {
+.service-desk-pagination-links {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
 }
 
 /* ===== Create & Edit — form grid ===== */
@@ -1748,40 +1897,40 @@ body.service-desk-view-page .container > * {
 
 /* ===== Responsive ===== */
 @media (max-width: 960px) {
-    .service-desk-card-header {
-        flex-wrap: wrap;
-        padding: 1.5rem 1.25rem;
+    .service-desk-index-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.5rem;
     }
 
-    .service-desk-card-actions {
-        margin-left: 0;
+    .service-desk-index-header-actions {
         width: 100%;
     }
 
-    .service-desk-card-actions .btn {
-        width: 100%;
+    .service-desk-header-btn {
+        flex: 1;
+        justify-content: center;
     }
 
-    .service-desk-filters {
+    .service-desk-index-filters {
         padding: 1rem 1.25rem;
     }
 
-    .service-desk-filter-row {
+    .service-desk-filters-row {
         flex-direction: column;
         align-items: stretch;
     }
 
-    .service-desk-search {
-        max-width: none;
-    }
-
-    .service-desk-filter-row .form-select {
-        width: 100%;
+    .service-desk-search-wrapper {
         min-width: 0;
     }
 
-    .service-desk-per-page {
-        flex-direction: row;
+    .service-desk-filter-select {
+        width: 100%;
+    }
+
+    .service-desk-per-page-wrapper {
+        justify-content: space-between;
     }
 
     .service-desk-table th,

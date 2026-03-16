@@ -431,9 +431,9 @@ Use these instead of inline `style="background: ..."`.
 4. Buttons use `btn` + variant; forms use `form-group`, `form-label`, `form-control`.
 5. Do not add a duplicate flash block; base already shows flashed messages.
 6. For modals, use `components/modal.html` and `AppModal`.
-7. Layout: match the structure and width tokens from [templates/change_management/create.html](templates/change_management/create.html) (breadcrumb, card header, two-column grid, footer, responsive collapse). See [AGENTS.md](AGENTS.md) §8.5.
+7. Layout: match the structure and width tokens from [templates/change_management/create.html](templates/change_management/create.html) (breadcrumb, card header, two-column grid, footer, responsive collapse). See [AGENTS.md](../AGENTS.md) §8.5.
 
-**References:** [AGENTS.md](AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
+**References:** [AGENTS.md](../AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
 
 ---
 
@@ -841,7 +841,7 @@ Create the folder `templates/my_feature/` and the file `templates/my_feature/ind
 {% endblock %}
 ```
 
-Use this skeleton as the starting point; fill in the main and sidebar sections with your feature-specific content. This structure matches [templates/change_management/create.html](templates/change_management/create.html) so the page width, grid, and responsiveness are already aligned with the standard. Remember to keep every POST form inside this grid wrapped with `form-group` and `form-control` as described in AGENTS.md §8.5.
+Use this skeleton as the starting point; fill in the main and sidebar sections with your feature-specific content. This structure matches [templates/change_management/create.html](templates/change_management/create.html) so the page width, grid, and responsiveness are already aligned with the standard. Remember to keep every POST form inside this grid wrapped with `form-group` and `form-control` as described in [AGENTS.md](../AGENTS.md) §8.5.
 
 The path in `render_template("my_feature/index.html")` must match this path under `templates/`.
 
