@@ -177,6 +177,89 @@
                                 </div>
                             </div>
                         </section>
+
+                        <section class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="message-circle" aria-hidden="true"></i>
+                                Comments &amp; Activity
+                            </h2>
+                            {% if comments %}
+                            <ul class="change-mgmt-comments">
+                                {% for comment in comments %}
+                                <li class="change-mgmt-comment">
+                                    <header class="change-mgmt-comment-header">
+                                        <strong>{{ user_map.get(comment.user_id, "Unknown") }}</strong>
+                                        <span>{{ comment.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+                                        {% if comment.is_internal %}
+                                        <span class="change-mgmt-pill change-mgmt-pill--internal">Internal</span>
+                                        {% endif %}
+                                        {% if current_user.is_authenticated and comment.user_id == current_user.id %}
+                                        <form method="POST" action="{{ url_for('change_management.delete_comment_route', request_id=cr.id, comment_id=comment.id) }}" class="change-mgmt-comment-delete-form" data-confirm="Are you sure you want to delete this comment?">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-danger btn-small change-mgmt-comment-delete-btn" title="Delete this comment">
+                                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                                <span class="visually-hidden">Delete</span>
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                    </header>
+                                    <p>{{ comment.body }}</p>
+                                    {% set comment_att_list = comment_attachments.get(comment.id, []) %}
+                                    {% if comment_att_list %}
+                                    <ul class="change-mgmt-comment-attachments">
+                                        {% for att in comment_att_list %}
+                                        <li class="change-mgmt-comment-attachment">
+                                            <a href="{{ att.url }}" target="_blank" rel="noopener" class="change-mgmt-attachment-link">
+                                                <i data-lucide="download" aria-hidden="true"></i>
+                                                {{ att.label }}
+                                            </a>
+                                            {% if att.created_at %}
+                                            <span class="change-mgmt-attachment-meta">
+                                                {{ att.created_at.strftime('%b %d, %Y %H:%M') }}
+                                            </span>
+                                            {% endif %}
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <p class="text-muted">No comments yet.</p>
+                            {% endif %}
+                        </section>
+
+                        <section class="change-mgmt-section change-mgmt-section--new-comment" aria-labelledby="new-comment-heading">
+                            <h2 id="new-comment-heading" class="change-mgmt-section-title">
+                                <i data-lucide="plus-circle" aria-hidden="true"></i>
+                                Add Comment
+                            </h2>
+                            <form method="POST" action="{{ url_for('change_management.comment', request_id=cr.id) }}" class="change-mgmt-comment-form" enctype="multipart/form-data">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="form-group">
+                                    <label class="form-label" for="comment_body">Comment</label>
+                                    <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="comment_attachments">Attachments</label>
+                                    <input type="file" name="comment_attachments" id="comment_attachments" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
+                                    <span class="form-text text-muted">Optional. Upload documents, images, or archives to add to the change request — max 20 MB per file.</span>
+                                </div>
+                                {% if is_change_mgmt_staff %}
+                                <div class="form-group change-mgmt-checkbox">
+                                    <label>
+                                        <input type="checkbox" name="is_internal" value="1">
+                                        Make this comment internal (visible to approvers/editors/admin only)
+                                    </label>
+                                </div>
+                                {% endif %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i data-lucide="send" aria-hidden="true"></i>
+                                    Post Comment
+                                </button>
+                            </form>
+                        </section>
                     </div>
                 </div>
             </div>
@@ -548,5 +631,27 @@
     </div>
 {% endcall %}
 {% endif %}
+
+<script>
+(function () {
+    function attachDeleteCommentConfirm() {
+        document.querySelectorAll('.change-mgmt-comment-delete-form').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                var msg = form.getAttribute('data-confirm') || 'Are you sure you want to delete this comment?';
+                if (!confirm(msg)) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attachDeleteCommentConfirm);
+    } else {
+        attachDeleteCommentConfirm();
+    }
+})();
+</script>
 
 {% endblock %}

@@ -2770,3 +2770,168 @@ body.change-mgmt-edit-page .container .container {
     width: 1rem;
     height: 1rem;
 }
+
+/* ===== Comments Section ===== */
+.change-mgmt-section--new-comment {
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+    padding-top: 2rem;
+}
+
+.change-mgmt-section--new-comment .change-mgmt-section-title {
+    margin-bottom: 1.25rem;
+}
+
+.change-mgmt-comment-form .form-group {
+    margin-bottom: 1rem;
+}
+
+.change-mgmt-comment-form .form-group:last-of-type {
+    margin-bottom: 1.25rem;
+}
+
+.change-mgmt-comment-form .btn-primary {
+    margin-top: 0.5rem;
+}
+
+.change-mgmt-checkbox {
+    margin-bottom: 1rem;
+}
+
+.change-mgmt-checkbox label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+
+/* ===== Comments List ===== */
+.change-mgmt-comments {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.change-mgmt-comment {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    background: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.change-mgmt-comment-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    font-size: 0.875rem;
+    margin-bottom: 0;
+    min-height: 2rem;
+}
+
+.change-mgmt-comment-header strong {
+    font-weight: 600;
+    color: var(--foreground);
+}
+
+.change-mgmt-comment-header > span {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+}
+
+.change-mgmt-comment p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--foreground);
+}
+
+.change-mgmt-comment-header .change-mgmt-comment-delete-form {
+    margin-left: auto;
+}
+
+/* Delete button: ensure danger colors inside comment card */
+.change-mgmt-comment-delete-btn {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: var(--destructive) !important;
+    color: var(--destructive-foreground) !important;
+    border: 1px solid var(--destructive) !important;
+    border-radius: var(--radius);
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.change-mgmt-comment-delete-btn:hover {
+    background: var(--destructive-hover) !important;
+    border-color: var(--destructive-hover) !important;
+    color: var(--destructive-foreground) !important;
+}
+
+.change-mgmt-comment-delete-btn .lucide {
+    width: 0.9375rem;
+    height: 0.9375rem;
+}
+
+.change-mgmt-comment-attachments {
+    list-style: none;
+    margin: 0;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.change-mgmt-comment-attachment {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Attachment links inside comments: smaller, aligned with body text */
+.change-mgmt-comment-attachments .change-mgmt-attachment-link {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.change-mgmt-comment-attachments .change-mgmt-attachment-link:hover {
+    text-decoration: underline;
+}
+
+.change-mgmt-comment-attachments .change-mgmt-attachment-link .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    opacity: 0.85;
+}
+
+.change-mgmt-comment-attachments .change-mgmt-attachment-meta {
+    font-size: 0.6875rem;
+    color: var(--muted-foreground);
+    margin-left: 0.25rem;
+}
+
+/* Internal comment pill badge */
+.change-mgmt-pill--internal {
+    background: color-mix(in srgb, var(--status-warning) 20%, transparent);
+    color: var(--status-warning-dark);
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}

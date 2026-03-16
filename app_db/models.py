@@ -107,6 +107,11 @@ class ChangeRequest(db.Model):
         cascade="all, delete-orphan",
         order_by="ChangeRequestAttachment.created_at",
     )
+    comments = db.relationship(
+        "ChangeRequestComment",
+        back_populates="change_request",
+        cascade="all, delete-orphan",
+    )
 
     @property
     def display_id(self) -> str:
@@ -166,6 +171,67 @@ class ChangeRequestAttachment(db.Model):
 
     def __repr__(self) -> str:
         return f"<ChangeRequestAttachment id={self.id} cr_id={self.change_request_id} file={self.stored_filename!r}>"
+
+
+class ChangeRequestComment(db.Model):
+    """A comment or internal note attached to a change request."""
+
+    __tablename__ = "change_request_comments"
+    __table_args__ = (
+        db.Index("ix_change_request_comments_cr_id_created_at", "change_request_id", "created_at"),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    change_request_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("change_requests.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    body: str = db.Column(db.Text, nullable=False)
+    is_internal: bool = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    change_request = db.relationship(
+        "ChangeRequest", back_populates="comments"
+    )
+    attachments = db.relationship(
+        "ChangeRequestCommentAttachment",
+        back_populates="comment",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self) -> str:
+        return f"<ChangeRequestComment id={self.id} cr_id={self.change_request_id}>"
+
+
+class ChangeRequestCommentAttachment(db.Model):
+    """Attachment record for a change request comment."""
+
+    __tablename__ = "change_request_comment_attachments"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    comment_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("change_request_comments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    stored_filename: str = db.Column(db.String(255), nullable=False)
+    original_filename: str | None = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    comment = db.relationship(
+        "ChangeRequestComment", back_populates="attachments"
+    )
+
+    def __repr__(self) -> str:
+        return f"<ChangeRequestCommentAttachment id={self.id} comment_id={self.comment_id} file={self.stored_filename!r}>"
 
 
 class ServiceDeskTicket(db.Model):

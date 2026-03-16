@@ -16,17 +16,23 @@ from app_db.change_management import (
     STATUS_DISPLAY_LABELS,
     VALID_STATUSES,
     add_change_request_attachments,
+    add_comment,
+    add_comment_attachments,
     approve1 as db_approve1,
     approve2 as db_approve2,
     cleanup_orphaned_files,
     create_change_request,
     delete_change_request,
     delete_change_request_attachment,
+    delete_comment,
     find_orphaned_files,
     get_change_request_by_id,
+    get_comment_by_id,
     get_change_management_attachments_dir,
     list_change_requests,
     list_change_request_activity,
+    list_comments,
+    list_comment_attachments_for_request,
     mark_change_request_complete,
     reject1 as db_reject1,
     reject2 as db_reject2,
@@ -90,6 +96,42 @@ def _handle_attachment_uploads():
         if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
             continue
         if request.content_length and request.content_length > MAX_ATTACHMENT_UPLOAD_BYTES:
+            continue
+        stored_name = f"{uuid.uuid4().hex}{ext}"
+        dest = get_change_management_attachments_dir() / stored_name
+        f.save(dest)
+        results.append({
+            "stored_filename": stored_name,
+            "original_filename": f.filename
+        })
+    return results
+
+
+COMMENT_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt", ".json", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".zip", ".rar", ".7z", ".tar", ".gz"}
+
+
+def _handle_comment_attachment_upload():
+    """Process comment attachments (broader file types). Returns list of dicts."""
+    files = request.files.getlist("comment_attachments")
+    results = []
+    for f in files:
+        if not f or not f.filename:
+            continue
+        ext = Path(secure_filename(f.filename)).suffix.lower()
+        if ext not in COMMENT_ATTACHMENT_EXTENSIONS:
+            continue
+        size = f.content_length
+        try:
+            f.stream.seek(0, os.SEEK_END)
+            size = f.stream.tell()
+        except (AttributeError, OSError):
+            pass
+        finally:
+            try:
+                f.stream.seek(0)
+            except (AttributeError, OSError):
+                pass
+        if size is not None and size > MAX_ATTACHMENT_UPLOAD_BYTES:
             continue
         stored_name = f"{uuid.uuid4().hex}{ext}"
         dest = get_change_management_attachments_dir() / stored_name
@@ -256,11 +298,30 @@ def view(request_id: int):
                 "extra": entry.extra,
             })
     
+    # Fetch comments
+    comments = list_comments(request_id)
+    user_role = getattr(current_user, "role", "viewer")
+    is_change_mgmt_staff = can_change_full_crud(user_role) or is_admin(user_role)
+    if not is_change_mgmt_staff:
+        comments = [c for c in comments if not c.is_internal]
+    
+    # Build comment attachments dict
+    comment_attachments = {}
+    for att in list_comment_attachments_for_request(request_id):
+        token = _generate_attachment_token(att.stored_filename)
+        comment_attachments.setdefault(att.comment_id, []).append({
+            "url": url_for("change_management.attachment", filename=att.stored_filename, token=token),
+            "label": att.original_filename or att.stored_filename,
+            "created_at": att.created_at,
+        })
+    
     # Collect all user IDs involved for user_map
     user_ids = {cr.created_by, cr.approved_by_1, cr.approved_by_2, cr.rejected_by}
     for e in timeline_events:
         if e["performed_by_id"]:
             user_ids.add(e["performed_by_id"])
+    for c in comments:
+        user_ids.add(c.user_id)
     
     users = User.query.filter(User.id.in_(filter(None, user_ids))).all()
     user_map = {u.id: u.username for u in users}
@@ -274,12 +335,15 @@ def view(request_id: int):
         rejector_name=rejector.username if rejector else None,
         can_edit=_can_edit(cr, current_user),
         can_mark_complete=_can_mark_complete(cr, current_user),
-        is_admin=is_admin(getattr(current_user, "role", "viewer")),
+        is_admin=is_admin(user_role),
+        is_change_mgmt_staff=is_change_mgmt_staff,
         valid_statuses=VALID_STATUSES,
         status_labels=STATUS_DISPLAY_LABELS,
         attachments=attachments_data,
         preview_attachment=preview_attachment,
         timeline_events=timeline_events,
+        comments=comments,
+        comment_attachments=comment_attachments,
         user_map=user_map,
     )
 
@@ -366,6 +430,51 @@ def delete_attachment(attachment_id: int):
     delete_change_request_attachment(attachment_id)
     flash("Attachment removed.")
     return redirect(url_for("change_management.edit", request_id=request_id))
+
+
+@bp.route("/change-management/comment/<int:request_id>", methods=["POST"])
+@login_required
+def comment(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        flash("Change request not found.")
+        return redirect(url_for("change_management.index"))
+    
+    body = (request.form.get("comment_body") or "").strip()
+    if not body:
+        flash("Comment body is required.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    
+    user_role = getattr(current_user, "role", "viewer")
+    is_change_mgmt_staff = can_change_full_crud(user_role) or is_admin(user_role)
+    is_internal = is_change_mgmt_staff and (request.form.get("is_internal") or "") == "1"
+    
+    new_comment = add_comment(request_id, current_user.id, body, is_internal=is_internal)
+    if new_comment:
+        comment_files = _handle_comment_attachment_upload()
+        if comment_files:
+            add_comment_attachments(new_comment.id, comment_files)
+    
+    flash("Comment added.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/<int:request_id>/comment/<int:comment_id>/delete", methods=["POST"])
+@login_required
+def delete_comment_route(request_id: int, comment_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        flash("Change request not found.")
+        return redirect(url_for("change_management.index"))
+    
+    comment_obj = get_comment_by_id(comment_id)
+    if not comment_obj or comment_obj.change_request_id != request_id or comment_obj.user_id != current_user.id:
+        flash("Comment not found or you cannot delete it.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    
+    delete_comment(comment_id, current_user.id)
+    flash("Comment removed.")
+    return redirect(url_for("change_management.view", request_id=request_id))
 
 
 @bp.route("/change-management/approve1/<int:request_id>", methods=["POST"])

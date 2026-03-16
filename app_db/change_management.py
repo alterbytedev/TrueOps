@@ -41,9 +41,14 @@ def collect_referenced_filenames() -> Set[str]:
         if fn:
             refs.add(fn)
     # New: multiple attachments
-    from app_db.models import ChangeRequestAttachment
+    from app_db.models import ChangeRequestAttachment, ChangeRequestCommentAttachment
     rows_multi = ChangeRequestAttachment.query.with_entities(ChangeRequestAttachment.stored_filename).all()
     for (fn,) in rows_multi:
+        if fn:
+            refs.add(fn)
+    # Comment attachments
+    rows_comment_att = ChangeRequestCommentAttachment.query.with_entities(ChangeRequestCommentAttachment.stored_filename).all()
+    for (fn,) in rows_comment_att:
         if fn:
             refs.add(fn)
     return refs
@@ -512,6 +517,58 @@ def ensure_change_request_attachments_table():
         )
 
 
+def ensure_change_request_comments_tables():
+    """Create change_request_comments and change_request_comment_attachments tables if they do not exist."""
+    conn = get_sql_engine().connect()
+    try:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS change_request_comments (
+                    id SERIAL PRIMARY KEY,
+                    change_request_id INTEGER NOT NULL REFERENCES change_requests(id) ON DELETE CASCADE,
+                    user_id INTEGER NOT NULL REFERENCES "user"(id),
+                    body TEXT NOT NULL,
+                    is_internal BOOLEAN NOT NULL DEFAULT false,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_change_request_comments_cr_id_created_at
+                ON change_request_comments (change_request_id, created_at)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS change_request_comment_attachments (
+                    id SERIAL PRIMARY KEY,
+                    comment_id INTEGER NOT NULL REFERENCES change_request_comments(id) ON DELETE CASCADE,
+                    stored_filename VARCHAR(255) NOT NULL,
+                    original_filename VARCHAR(255),
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE INDEX IF NOT EXISTS ix_change_request_comment_attachments_comment_id
+                ON change_request_comment_attachments (comment_id)
+                """
+            )
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def add_change_request_attachments(cr_id: int, attachments: List[Dict[str, str]]):
     """Add multiple attachments to a change request."""
     from app_db.models import ChangeRequestAttachment
@@ -708,3 +765,90 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
     from app_db.base import db
     db.session.commit()
     return cr
+
+
+def add_comment(
+    change_request_id: int,
+    user_id: int,
+    body: str,
+    *,
+    is_internal: bool = False,
+):
+    """Add a comment to a change request."""
+    from app_db.models import ChangeRequestComment
+    cr = get_change_request_by_id(change_request_id)
+    if not cr:
+        return None
+    comment = ChangeRequestComment(
+        change_request_id=change_request_id,
+        user_id=user_id,
+        body=body,
+        is_internal=is_internal,
+    )
+    db.session.add(comment)
+    db.session.commit()
+    return comment
+
+
+def list_comments(change_request_id: int) -> List:
+    """List all comments for a change request, newest first."""
+    from app_db.models import ChangeRequestComment
+    return (
+        ChangeRequestComment.query.filter_by(change_request_id=change_request_id)
+        .order_by(ChangeRequestComment.created_at.desc())
+        .all()
+    )
+
+
+def get_comment_by_id(comment_id: int):
+    """Get a comment by ID."""
+    from app_db.models import ChangeRequestComment
+    return ChangeRequestComment.query.get(comment_id)
+
+
+def delete_comment(comment_id: int, user_id: int) -> bool:
+    """Delete a comment if the user is the author. Removes DB rows and physical files."""
+    from app_db.models import ChangeRequestComment
+    comment = get_comment_by_id(comment_id)
+    if not comment or comment.user_id != user_id:
+        return False
+    stored_filenames = [a.stored_filename for a in comment.attachments]
+    db.session.delete(comment)
+    db.session.commit()
+    dir_path = get_change_management_attachments_dir()
+    for name in stored_filenames:
+        path = dir_path / name
+        if path.exists():
+            path.unlink(missing_ok=True)
+    return True
+
+
+def add_comment_attachments(comment_id: int, files: List[Dict[str, str | None]]) -> List:
+    """Add multiple attachments to a comment."""
+    from app_db.models import ChangeRequestCommentAttachment
+    created = []
+    for data in files:
+        stored = data.get("stored_filename")
+        if not stored:
+            continue
+        attachment = ChangeRequestCommentAttachment(
+            comment_id=comment_id,
+            stored_filename=stored,
+            original_filename=data.get("original_filename"),
+        )
+        db.session.add(attachment)
+        created.append(attachment)
+    if created:
+        db.session.commit()
+    return created
+
+
+def list_comment_attachments_for_request(change_request_id: int) -> List:
+    """Return all comment attachments for comments on this change request (for building view context)."""
+    from app_db.models import ChangeRequestComment, ChangeRequestCommentAttachment
+    return (
+        ChangeRequestCommentAttachment.query.join(ChangeRequestComment)
+        .filter(ChangeRequestComment.change_request_id == change_request_id)
+        .order_by(ChangeRequestCommentAttachment.comment_id, ChangeRequestCommentAttachment.created_at.desc())
+        .all()
+    )

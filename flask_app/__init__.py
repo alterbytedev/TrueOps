@@ -44,6 +44,7 @@ from app_db.app_settings import ensure_app_settings_table
 from app_db.change_management import (
     ensure_change_request_activity_table,
     ensure_change_request_attachments_table,
+    ensure_change_request_comments_tables,
     ensure_change_request_completion_notes_column,
     ensure_change_request_pagination_index,
     ensure_change_request_rejection_columns,
@@ -247,6 +248,7 @@ def create_app() -> Flask:
         ensure_change_request_pagination_index()
         ensure_change_request_activity_table()
         ensure_change_request_attachments_table()
+        ensure_change_request_comments_tables()
         ensure_service_desk_tables()
         ensure_personal_notes_tables()
 
