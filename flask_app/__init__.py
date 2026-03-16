@@ -31,7 +31,9 @@ from app_db import (
     can_mark_change_complete,
     can_see_example_features,
     can_view_admin,
+    count_unread,
     db,
+    ensure_notifications_table,
     ensure_user_role_column,
     get_role_display_name,
     is_admin,
@@ -63,6 +65,7 @@ from flask_app.routes.example_crud import bp as example_crud_bp
 from flask_app.routes.health import bp as health_bp
 from flask_app.routes.home import bp as home_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
+from flask_app.routes.notifications import bp as notifications_bp
 from flask_app.routes.service_desk import bp as service_desk_bp
 from lib.markdown_utils import markdown_to_safe_html
 
@@ -136,6 +139,7 @@ def create_app() -> Flask:
     def inject_permission_flags():
         """Inject permission booleans for templates. Avoids hardcoded role lists in Jinja."""
         role = getattr(current_user, "role", "viewer") if current_user.is_authenticated else "viewer"
+        unread_count = count_unread(current_user.id) if current_user.is_authenticated else 0
         return {
             "current_user_can_manage_docs": can_manage_docs(role),
             "current_user_is_staff": is_service_desk_staff(role),
@@ -147,6 +151,7 @@ def create_app() -> Flask:
             "current_user_can_approve_change_stage1": can_approve_change_stage1(role),
             "current_user_can_approve_change_stage2": can_approve_change_stage2(role),
             "current_user_can_mark_change_complete": can_mark_change_complete(role),
+            "current_user_unread_notifications": unread_count,
         }
 
     # ── Security headers ─────────────────────────────────────────────────────
@@ -231,6 +236,7 @@ def create_app() -> Flask:
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)
     app.register_blueprint(service_desk_bp)
+    app.register_blueprint(notifications_bp)
 
     # ── Jinja filters ─────────────────────────────────────────────────────────
     app.jinja_env.filters["markdown"] = markdown_to_safe_html
@@ -251,5 +257,6 @@ def create_app() -> Flask:
         ensure_change_request_comments_tables()
         ensure_service_desk_tables()
         ensure_personal_notes_tables()
+        ensure_notifications_table()
 
     return app

@@ -480,6 +480,22 @@ def add_comment(
     )
     db.session.add(comment)
     db.session.commit()
+    
+    # Create notifications for involved users (exclude author)
+    from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
+    involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=is_internal)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="comment_service_desk",
+            title=f"New comment on ticket SD-{ticket.id}: {ticket.title}",
+            body=body[:200] if body else None,
+            link_url=f"/service-desk/{ticket.id}",
+            source_type="service_desk_ticket",
+            source_id=ticket.id,
+            exclude_user_id=user_id,
+        )
+    
     return comment
 
 
@@ -514,6 +530,36 @@ def assign_ticket(
     )
     ticket.assignee_id = assignee_id
     db.session.commit()
+    
+    # Notify new assignee and requester
+    from app_db.notifications import create_notification, create_notifications_for_users
+    notify_users = {assignee_id}
+    if ticket.requester_id:
+        notify_users.add(ticket.requester_id)
+    
+    if assignee_id:
+        create_notification(
+            assignee_id,
+            notification_type="assignment_ticket",
+            title=f"You've been assigned: {ticket.title}",
+            body=f"Ticket SD-{ticket.id}",
+            link_url=f"/service-desk/{ticket.id}",
+            source_type="service_desk_ticket",
+            source_id=ticket.id,
+        )
+    
+    # Notify requester of assignment change
+    if ticket.requester_id and ticket.requester_id != assignee_id:
+        create_notification(
+            ticket.requester_id,
+            notification_type="status_change_ticket",
+            title=f"Ticket assigned: SD-{ticket.id}",
+            body=ticket.title,
+            link_url=f"/service-desk/{ticket.id}",
+            source_type="service_desk_ticket",
+            source_id=ticket.id,
+        )
+    
     return ticket
 
 
@@ -681,6 +727,22 @@ def set_ticket_status(
     if new_status == "closed":
         ticket.closed_at = closed_at or now
     db.session.commit()
+    
+    # Notify requester and assignee of status change
+    from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
+    involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=False)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="status_change_ticket",
+            title=f"Ticket status updated: SD-{ticket.id}",
+            body=f"{old_status} → {new_status}",
+            link_url=f"/service-desk/{ticket.id}",
+            source_type="service_desk_ticket",
+            source_id=ticket.id,
+            exclude_user_id=performed_by_id,
+        )
+    
     return ticket
 
 

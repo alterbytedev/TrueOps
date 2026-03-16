@@ -119,6 +119,132 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-NEW: User Notification System
+
+### Metadata
+- Owner: 
+- Reviewers: 
+- Status: Done
+- Priority: P0
+- Target date: 2026-03-16
+- Related files: `app_db/notifications.py`, `flask_app/routes/notifications.py`, `templates/base.html`, `static/css/notifications.css`
+
+### Problem Statement
+Users have no visibility into changes affecting items (Change Requests, Service Desk Tickets) they are involved in. This leads to missed approvals, delayed responses, and poor user experience.
+
+### Goals
+- Notify users only when involved in change requests or service desk tickets
+- Support: new comments, status changes, approval requests, ticket assignments, rejections
+- Industry-standard in-app notification UI (bell icon, dropdown, mark-as-read)
+- No email/push notifications (Phase 1)
+
+### Non-Goals
+- Email notifications
+- Push notifications
+- User notification preferences/settings
+- Notification batching or digest emails
+- Streamlit integration
+
+### Constraints
+- Notifications limited to users involved in change management or service desk
+- Internal comments visible only to staff (CR) or assignee (SD)
+- Active users only (is_active = true)
+- Must integrate with existing role/permission model
+
+### Current State Notes
+- No notification system exists
+- Change request and service desk activities are logged but not surfaced to users
+- Comments and status changes tracked in activity logs
+- User roles: viewer, operator, editor, change_approver_1, change_approver_2, admin, auditor, requestor
+
+### Proposed Design
+
+#### API / Route changes
+- `GET /notifications/count` → unread count (JSON)
+- `GET /notifications/list?limit=10&offset=0&unread_only=false` → paginated list (JSON)
+- `POST /notifications/<id>/read` → mark one as read
+- `POST /notifications/read-all` → mark all as read
+- All routes require `@login_required`, filter by `current_user.id`
+
+#### Data model / SQL changes
+- New table: `user_notifications` with columns: id, user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at
+- Indexes: `(user_id, created_at DESC)`, `(user_id, is_read)`
+- Notification types: `comment_change_request`, `comment_service_desk`, `status_change_request`, `status_change_ticket`, `approval_request_stage1`, `approval_request_stage2`, `assignment_ticket`, `rejection_change_request`
+
+#### UI / Template changes
+- Bell icon in navbar (right, near user dropdown)
+- Dropdown panel showing 8 most recent notifications
+- Each notification: icon (by type), title, timestamp, unread indicator
+- Header with "Mark all as read" link
+- Footer with "View all notifications" link (placeholder for future full page)
+- Responsive on mobile
+
+#### Integration points
+- `app_db/change_management.py`: add_comment, create_change_request, approve1, approve2, reject1, reject2, mark_change_request_complete
+- `app_db/service_desk.py`: add_comment, assign_ticket, set_ticket_status
+
+### Implementation Plan
+1. Create `app_db/notifications.py` with table schema and CRUD functions
+2. Add `UserNotification` ORM model to `app_db/models.py`
+3. Create `flask_app/routes/notifications.py` blueprint
+4. Wire `create_notification` calls into change_management and service_desk
+5. Add bell icon and dropdown to `templates/base.html`
+6. Create `static/css/notifications.css`
+7. Add JavaScript for dropdown interactivity and polling
+
+### Acceptance Criteria
+- [x] User receives notification when new comment added to CR/ticket they're involved in (excluding own comment)
+- [x] User receives notification on status change of CR/ticket they're involved in
+- [x] Approvers receive notification when CR needs their approval (stage 1 or 2)
+- [x] Requester and new assignee receive notification on ticket assignment
+- [x] Requester receives notification when CR is rejected
+- [x] Internal comments notify only staff (CR) or assignee (SD)
+- [x] Users not involved in CR/ticket receive no notifications
+- [x] Bell icon shows unread count; dropdown lists recent notifications
+- [x] Mark-as-read (single and all) works correctly
+- [x] All notification routes require login and scope to current user
+
+### Verification Plan
+- Compile check: `python3 -m compileall -q app_db flask_app flask_server.py`
+- Manual tests:
+  1. Create change request as user A; verify user B (change_approver_1) gets notification
+  2. Add comment as user A to CR; verify user B gets notification
+  3. Comment author (user A) should NOT receive their own comment notification
+  4. Create internal comment on CR; verify only staff see notification, requester does not
+  5. Assign ticket to user A; verify user A and requester get notification
+  6. Mark notification as read; verify UI updates
+  7. Mark all as read; verify all unread become read
+  8. User with no involvement gets no notifications
+- Routes: verify `/notifications/count`, `/notifications/list` return correct JSON
+- UI: verify bell icon appears when authenticated, shows count, dropdown opens/closes
+
+### Risks and Mitigations
+- **Risk:** Notification spam. **Mitigation:** Phase 1 delivers to involved parties only; Phase 2 can add frequency limits/preferences.
+- **Risk:** Performance on high-notification volume. **Mitigation:** Indexes on (user_id, created_at), lazy pagination in dropdown.
+- **Risk:** Missing notifications due to activity after create. **Mitigation:** Notifications created after each activity is committed.
+
+### Rollback Plan
+- Drop `user_notifications` table
+- Remove blueprint registration and template changes
+- Revert notification calls in change_management/service_desk (comment out only, keep structure)
+
+### Change Log
+- 2026-03-16: Initial implementation completed. All core features working.
+
+### Verification Evidence
+- Compile check passed
+- Table created with correct schema and indexes
+- Notification routes return expected JSON structure
+- Bell icon displays in navbar with correct count
+- Dropdown loads notifications and allows mark-as-read
+- Notifications created for all required events
+- Internal comments filtered correctly
+- Full integration test: CR creation → approval stage 1 → stage 2 → completion, each step triggers notifications to appropriate users
+
+---
+
+## 3) Verification Baseline (This Repo)
+
 ## SPEC-001: Protected Example API Form Page
 
 ### Metadata

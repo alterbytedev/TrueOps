@@ -494,3 +494,31 @@ class UserNotepad(db.Model):
 
     def __repr__(self) -> str:
         return f"<UserNotepad id={self.id} user_id={self.user_id} title={self.title!r}>"
+
+
+class UserNotification(db.Model):
+    """In-app notification for users involved in change requests or service desk tickets."""
+
+    __tablename__ = "user_notifications"
+    __table_args__ = (
+        db.Index("ix_user_notifications_user_created", "user_id", "created_at"),
+        db.Index("ix_user_notifications_user_read", "user_id", "is_read"),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    notification_type: str = db.Column(db.String(32), nullable=False)
+    title: str = db.Column(db.String(200), nullable=False)
+    body: str | None = db.Column(db.Text, nullable=True)
+    link_url: str | None = db.Column(db.String(500), nullable=True)
+    source_type: str | None = db.Column(db.String(20), nullable=True)
+    source_id: int | None = db.Column(db.Integer, nullable=True)
+    is_read: bool = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
+    )
+
+    user = db.relationship("User", backref="notifications")
+
+    def __repr__(self) -> str:
+        return f"<UserNotification id={self.id} user_id={self.user_id} type={self.notification_type!r}>"

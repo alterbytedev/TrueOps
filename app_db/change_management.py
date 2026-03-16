@@ -310,6 +310,21 @@ def create_change_request(
         new_status="draft",
     )
     db.session.commit()
+    
+    # Notify stage 1 approvers
+    from app_db.notifications import create_notifications_for_users, get_approver_user_ids
+    approver_ids = get_approver_user_ids(stage=1)
+    if approver_ids:
+        create_notifications_for_users(
+            approver_ids,
+            notification_type="approval_request_stage1",
+            title=f"New change request: {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+        )
+    
     return cr
 
 
@@ -632,6 +647,21 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
+    
+    # Notify stage 2 approvers
+    from app_db.notifications import create_notifications_for_users, get_approver_user_ids
+    approver_ids = get_approver_user_ids(stage=2)
+    if approver_ids:
+        create_notifications_for_users(
+            approver_ids,
+            notification_type="approval_request_stage2",
+            title=f"Change request approved (Stage 1): {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+        )
+    
     return cr
 
 
@@ -655,6 +685,19 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
+    
+    # Notify requester
+    from app_db.notifications import create_notification
+    create_notification(
+        cr.created_by,
+        notification_type="status_change_request",
+        title=f"Change request fully approved: {cr.display_id}",
+        body=cr.title,
+        link_url=f"/change-management/{cr.id}",
+        source_type="change_request",
+        source_id=cr.id,
+    )
+    
     return cr
 
 
@@ -677,6 +720,19 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
+    
+    # Notify requester
+    from app_db.notifications import create_notification
+    create_notification(
+        cr.created_by,
+        notification_type="rejection_change_request",
+        title=f"Change request rejected: {cr.display_id}",
+        body=reason[:200] if reason else None,
+        link_url=f"/change-management/{cr.id}",
+        source_type="change_request",
+        source_id=cr.id,
+    )
+    
     return cr
 
 
@@ -703,6 +759,19 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
+    
+    # Notify requester
+    from app_db.notifications import create_notification
+    create_notification(
+        cr.created_by,
+        notification_type="rejection_change_request",
+        title=f"Change request rejected at Stage 2: {cr.display_id}",
+        body=reason[:200] if reason else None,
+        link_url=f"/change-management/{cr.id}",
+        source_type="change_request",
+        source_id=cr.id,
+    )
+    
     return cr
 
 
@@ -739,6 +808,22 @@ def mark_change_request_complete(
     )
     from app_db.base import db
     db.session.commit()
+    
+    # Notify involved parties of completion
+    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
+    involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="status_change_request",
+            title=f"Change request completed: {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+            exclude_user_id=user_id,
+        )
+    
     return cr
 
 
@@ -776,6 +861,8 @@ def add_comment(
 ):
     """Add a comment to a change request."""
     from app_db.models import ChangeRequestComment
+    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
+    
     cr = get_change_request_by_id(change_request_id)
     if not cr:
         return None
@@ -787,6 +874,21 @@ def add_comment(
     )
     db.session.add(comment)
     db.session.commit()
+    
+    # Create notifications for involved users (exclude author)
+    involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=is_internal)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="comment_change_request",
+            title=f"New comment on {cr.display_id}: {cr.title}",
+            body=body[:200] if body else None,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+            exclude_user_id=user_id,
+        )
+    
     return comment
 
 
