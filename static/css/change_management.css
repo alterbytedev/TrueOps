@@ -14,9 +14,9 @@
 .change-mgmt-severity,
 .change-mgmt-status {
     display: inline-block;
-    padding: 0.2rem 0.5rem;
+    padding: 0.15rem 0.4rem;
     border-radius: var(--radius);
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 500;
     text-transform: capitalize;
 }
@@ -174,14 +174,14 @@
 /* Form layout — full width with columns */
 .change-mgmt-form-wrapper {
     width: 100%;
-    max-width: var(--content-max);
+    max-width: 100% !important;
     margin: 0 auto;
     padding: 0 var(--content-padding) 2rem;
 }
 
 .change-mgmt-form-card {
     width: 100%;
-    max-width: var(--content-max);
+    max-width: 100%;
 }
 
 .change-mgmt-form-grid {
@@ -595,6 +595,27 @@
     gap: 0.5rem;
 }
 
+.change-mgmt-action-buttons .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.change-mgmt-action-approve {
+    background: var(--status-success);
+    border-color: var(--status-success);
+    color: var(--background);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--status-success) 25%, transparent);
+    transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.change-mgmt-action-approve:hover,
+.change-mgmt-action-approve:focus-visible {
+    background: color-mix(in srgb, var(--status-success) 85%, var(--status-success-dark));
+    border-color: var(--status-success-dark);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--status-success-dark) 35%, transparent);
+}
+
 .change-mgmt-form-submit {
     font-weight: 600;
 }
@@ -643,22 +664,32 @@
     }
 }
 
-/* View layout — full width with content + PDF sidebar */
-body.change-mgmt-view-page .container {
-    max-width: 100%;
-    width: 100%;
-    padding-left: var(--content-padding);
-    padding-right: var(--content-padding);
+/* Change Management Layout — full width across all feature pages */
+body.change-mgmt-view-page .container,
+body.change-mgmt-index-page .container,
+body.change-mgmt-create-page .container,
+body.change-mgmt-edit-page .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: var(--content-padding) !important;
+    padding-right: var(--content-padding) !important;
 }
 
-body.change-mgmt-view-page .container > * {
-    width: 100%;
-    max-width: 100%;
+/* Remove double padding and width constraints on nested containers */
+body.change-mgmt-view-page .container .container,
+body.change-mgmt-index-page .container .container,
+body.change-mgmt-create-page .container .container,
+body.change-mgmt-edit-page .container .container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    max-width: 100% !important;
 }
 
 .change-mgmt-wrapper {
     width: 100%;
-    max-width: var(--content-max);
+    max-width: 100% !important;
     margin: 0 auto;
     padding: 0 var(--content-padding) 2rem;
     display: flex;
@@ -667,18 +698,6 @@ body.change-mgmt-view-page .container > * {
 }
 
 /* ===== Index page — professional styling ===== */
-body.change-mgmt-index-page .container {
-    max-width: 100%;
-    width: 100%;
-    padding-left: var(--content-padding);
-    padding-right: var(--content-padding);
-}
-
-body.change-mgmt-index-page .container > * {
-    width: 100%;
-    max-width: 100%;
-}
-
 .change-mgmt-index-page .change-mgmt-wrapper {
     padding-top: 0.5rem;
 }
@@ -733,6 +752,8 @@ body.change-mgmt-index-page .container > * {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    width: 100%;
+    max-width: 100%;
 }
 
 .change-mgmt-index-header {
@@ -871,31 +892,32 @@ body.change-mgmt-index-page .container > * {
 .change-mgmt-table-wrapper {
     overflow-x: auto;
     background: var(--background);
+    padding: 1rem 0;
 }
 
 .change-mgmt-index-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9375rem;
+    font-size: 0.8125rem;
+    table-layout: fixed;
+}
+
+.change-mgmt-index-table th,
+.change-mgmt-index-table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    white-space: nowrap;
 }
 
 .change-mgmt-index-table th {
     background: var(--background);
-    padding: 0.875rem 1rem;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--muted-foreground);
     text-align: left;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-}
-
-.change-mgmt-index-table td {
-    padding: 1rem;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
 }
 
 .change-mgmt-index-table tr:last-child td {
@@ -911,41 +933,59 @@ body.change-mgmt-index-page .container > * {
     background: color-mix(in srgb, var(--muted) 40%, transparent);
 }
 
+.change-mgmt-index-table th:first-child,
+.change-mgmt-index-table td:first-child {
+    padding-left: 2rem;
+}
+
+.change-mgmt-index-table th:last-child,
+.change-mgmt-index-table td:last-child {
+    padding-right: 2rem;
+}
+
 .cell-id {
     font-family: var(--font-mono, monospace);
     font-weight: 600;
     color: var(--muted-foreground);
-    width: 80px;
+    width: 100px;
 }
 
 .cell-title {
     font-weight: 600;
-    min-width: 200px;
+    min-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cell-title a {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .cell-severity {
-    width: 100px;
+    width: 85px;
 }
 
 .cell-status {
-    width: 160px;
+    width: 150px;
 }
 
 .cell-creator {
-    width: 140px;
+    width: 120px;
     color: var(--muted-foreground);
     font-size: 0.875rem;
 }
 
 .cell-updated {
-    width: 120px;
+    width: 140px;
     color: var(--muted-foreground);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     text-align: right;
 }
 
 .change-mgmt-empty-state {
-    padding: 4rem 2rem !important;
+    padding: 2.5rem 1.5rem !important;
     text-align: center;
 }
 
@@ -1083,19 +1123,32 @@ body.change-mgmt-index-page .container > * {
     font-weight: 600;
 }
 
-/* ===== View page toolbar — inside card ===== */
-.change-mgmt-view-card > .change-mgmt-view-toolbar {
+/* ===== View page header — consolidated ===== */
+.change-mgmt-view-header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    padding: 1.25rem 2rem;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 2rem 2rem;
     background: color-mix(in srgb, var(--muted) 20%, transparent);
     border-bottom: 1px solid var(--border);
-    min-height: auto;
-    box-shadow: none;
     margin-bottom: 0;
+}
+
+.change-mgmt-view-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.change-mgmt-view-header-title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1 1 auto;
 }
 
 
@@ -1239,16 +1292,7 @@ body.change-mgmt-index-page .container > * {
     flex-direction: column;
 }
 
-/* ===== View page hero — refined ===== */
-.change-mgmt-view-hero {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1.5rem;
-    padding: 2rem 2rem;
-    border-bottom: 1px solid var(--border);
-    background: transparent;
-}
+/* ===== View page hero — now part of consolidated header ===== */
 
 .change-mgmt-hero-meta-bar {
     display: flex;
@@ -1638,6 +1682,60 @@ body.change-mgmt-index-page .container > * {
     flex-direction: column;
     gap: 1.25rem;
     padding: 1.75rem;
+}
+
+/* Empty state when user has no actions (no approval/edit permission) */
+.change-mgmt-action-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1.75rem 1.25rem;
+    margin-top: 0.25rem;
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    gap: 0.875rem;
+}
+
+.change-mgmt-action-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+    color: var(--muted-foreground);
+}
+
+.change-mgmt-action-empty-icon .lucide {
+    width: 1.25rem;
+    height: 1.25rem;
+    opacity: 0.85;
+}
+
+.change-mgmt-action-empty-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: 18rem;
+}
+
+.change-mgmt-action-empty-text {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--foreground);
+    margin: 0;
+    line-height: 1.35;
+}
+
+.change-mgmt-action-empty-hint {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    margin: 0;
+    line-height: 1.5;
 }
 
 .change-mgmt-pdf-card {
@@ -2064,16 +2162,22 @@ body.change-mgmt-index-page .container > * {
         position: static;
     }
 
-    .change-mgmt-view-card > .change-mgmt-view-toolbar {
+    .change-mgmt-view-header {
         padding: 1.5rem 1.25rem;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 1.25rem;
+        gap: 1rem;
     }
 
+    .change-mgmt-view-header-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+    }
 
-    .change-mgmt-toolbar-group,
-    .change-mgmt-toolbar-actions-group {
+    .change-mgmt-view-header-title-block {
+        order: -1;
+    }
+
+    .change-mgmt-toolbar-group {
         width: 100%;
         display: grid;
         grid-template-columns: 1fr;
@@ -2081,12 +2185,9 @@ body.change-mgmt-index-page .container > * {
     }
 
     .change-mgmt-toolbar-actions-group {
+        display: grid;
         grid-template-columns: 1fr 1fr;
-    }
-
-    .change-mgmt-toolbar-group:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
+        gap: 0.75rem;
     }
 
     .change-mgmt-toolbar-form {
@@ -2096,16 +2197,6 @@ body.change-mgmt-index-page .container > * {
     }
 
     .change-mgmt-toolbar-form .btn {
-        width: 100% !important;
-    }
-
-    .change-mgmt-toolbar-actions {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 0.75rem;
-    }
-
-    .change-mgmt-toolbar-actions .btn {
         width: 100% !important;
     }
 
@@ -2406,7 +2497,8 @@ body.change-mgmt-index-page .container > * {
 .change-mgmt-hero-meta-strip {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    justify-content: space-between;
+    gap: 1.5rem;
     margin-top: 1rem;
     padding-top: 1rem;
     border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
@@ -2414,10 +2506,43 @@ body.change-mgmt-index-page .container > * {
     flex-wrap: wrap;
 }
 
+.change-mgmt-hero-meta-strip .change-mgmt-hero-status-pill {
+    flex-shrink: 0;
+}
+
+.change-mgmt-hero-status-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-sm);
+    background: var(--background);
+    padding: 0.25rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
 .change-mgmt-hero-meta-strip .change-mgmt-meta-item {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.change-mgmt-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+    flex: 1;
+    min-width: 0;
+}
+
+.change-mgmt-meta-grid .change-mgmt-meta-item {
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--muted) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
 }
 
 .change-mgmt-hero-meta-strip .change-mgmt-meta-divider {

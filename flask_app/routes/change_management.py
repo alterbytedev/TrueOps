@@ -216,9 +216,10 @@ def view(request_id: int):
             "is_pdf": att.stored_filename.lower().endswith(".pdf")
         })
     
-    # Backward compatibility: check cr.attachment_filename if not in attachments list
-    seen_stored = {a["filename"] for a in attachments_data}
-    if cr.attachment_filename and cr.attachment_filename not in seen_stored:
+    # Backward compatibility: only use legacy attachment_filename when there are no
+    # rows in change_request_attachments (old CRs). Otherwise we'd show the same file
+    # twice (once with original filename from the table, once with stored name from legacy).
+    if not attachments_data and cr.attachment_filename:
         token = _generate_attachment_token(cr.attachment_filename)
         attachments_data.append({
             "id": None,

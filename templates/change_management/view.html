@@ -19,106 +19,37 @@
         <div class="change-mgmt-view-layout">
             <div class="change-mgmt-view-main">
                 <div class="card change-mgmt-view-card">
-                    <header class="change-mgmt-view-toolbar">
-                        <div class="change-mgmt-toolbar-group">
-                            {% if can_edit %}
-                                <div class="change-mgmt-toolbar-actions-group">
-                                    {% if cr.status == 'draft' and current_user_can_approve_change_stage1 %}
-                                        <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="btn btn-primary btn-small">
-                                                <i data-lucide="check-circle" aria-hidden="true"></i>
-                                                Approve (First Approval)
-                                            </button>
-                                        </form>
-                                        <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject1Modal')">
-                                            <i data-lucide="x-circle" aria-hidden="true"></i>
-                                            Reject
-                                        </button>
-                                    {% elif cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2 %}
-                                        <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-toolbar-form">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="btn btn-primary btn-small">
-                                                <i data-lucide="check-circle" aria-hidden="true"></i>
-                                                Approve (Second Approval)
-                                            </button>
-                                        </form>
-                                        <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('reject2Modal')">
-                                            <i data-lucide="x-circle" aria-hidden="true"></i>
-                                            Reject
-                                        </button>
-                                    {% elif cr.status == 'approved_second_approval' and can_mark_complete %}
-                                        <button type="button" class="btn btn-success btn-small" onclick="AppModal.open('markCompleteModal')">
-                                            <i data-lucide="circle-check" aria-hidden="true"></i>
-                                            Mark as Complete
-                                        </button>
-                                    {% endif %}
+                    <header class="change-mgmt-view-header">
+                        <div class="change-mgmt-view-header-top">
+                            <div class="change-mgmt-view-header-title-block">
+                                <h1 class="change-mgmt-hero-title">{{ cr.title }}</h1>
+                            </div>
+                        </div>
+
+                     
+                            <div class="change-mgmt-meta-grid">
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="hash"></i> Current Status</span>
+                                    <span class="change-mgmt-meta-value">{{ status_labels.get(cr.status, cr.status) }}</span>
                                 </div>
-                            {% elif cr.status == 'approved_second_approval' and can_mark_complete %}
-                                <div class="change-mgmt-toolbar-actions-group">
-                                    <button type="button" class="btn btn-success btn-small" onclick="AppModal.open('markCompleteModal')">
-                                        <i data-lucide="circle-check" aria-hidden="true"></i>
-                                        Mark as Complete
-                                    </button>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="hash"></i> ID</span>
+                                    <span class="change-mgmt-meta-value">#{{ cr.display_id }}</span>
                                 </div>
-                            {% endif %}
-
-                            <div class="change-mgmt-toolbar-divider"></div>
-
-                            {% if is_admin %}
-                                <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-toolbar-form change-mgmt-toolbar-status-form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <select class="form-control form-select form-select-small" name="status" required>
-                                        {% for s in valid_statuses %}
-                                        <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn btn-secondary btn-small">Update Status</button>
-                                </form>
-                            {% endif %}
-                        </div>
-
-                        {% if can_edit %}
-                            <div class="change-mgmt-toolbar-actions-group">
-                                <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-secondary btn-small" title="Edit">
-                                    <i data-lucide="pencil" aria-hidden="true"></i>
-                                </a>
-                                <button type="button" class="btn btn-danger btn-small" onclick="AppModal.open('deleteModal')" title="Delete">
-                                    <i data-lucide="trash-2" aria-hidden="true"></i>
-                                </button>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="user"></i> Creator</span>
+                                    <span class="change-mgmt-meta-value">{{ creator_name }}</span>
+                                </div>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="shield"></i> Severity</span>
+                                    <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
+                                </div>
+                                <div class="change-mgmt-meta-item">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="calendar"></i> Updated</span>
+                                    <span class="change-mgmt-meta-value">{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</span>
+                                </div>
                             </div>
-                        {% endif %}
-                    </header>
-
-                    <header class="change-mgmt-view-hero">
-                        <div class="change-mgmt-hero-header-row">
-                            <h1 class="change-mgmt-hero-title">{{ cr.title }}</h1>
-                            <div class="change-mgmt-hero-status-pill">
-                                <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ status_labels.get(cr.status, cr.status) }}</span>
-                            </div>
-                        </div>
-                        
-                        <div class="change-mgmt-hero-meta-strip">
-                            <div class="change-mgmt-meta-item">
-                                <span class="change-mgmt-meta-label"><i data-lucide="hash"></i> ID</span>
-                                <span class="change-mgmt-meta-value">#{{ cr.display_id }}</span>
-                            </div>
-                            <div class="change-mgmt-meta-divider"></div>
-                            <div class="change-mgmt-meta-item">
-                                <span class="change-mgmt-meta-label"><i data-lucide="user"></i> Creator</span>
-                                <span class="change-mgmt-meta-value">{{ creator_name }}</span>
-                            </div>
-                            <div class="change-mgmt-meta-divider"></div>
-                            <div class="change-mgmt-meta-item">
-                                <span class="change-mgmt-meta-label"><i data-lucide="shield"></i> Severity</span>
-                                <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
-                            </div>
-                            <div class="change-mgmt-meta-divider"></div>
-                            <div class="change-mgmt-meta-item">
-                                <span class="change-mgmt-meta-label"><i data-lucide="calendar"></i> Updated</span>
-                                <span class="change-mgmt-meta-value">{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</span>
-                            </div>
-                        </div>
+                       
 
                         {% if cr.status == 'complete' and cr.completion_notes %}
                         <div class="change-mgmt-completion-callout">
@@ -143,6 +74,41 @@
                     </header>
 
                     <div class="change-mgmt-view-body">
+                        <section id="attachments" class="change-mgmt-section">
+                            <h2 class="change-mgmt-section-title">
+                                <i data-lucide="paperclip" aria-hidden="true"></i>
+                                Attachments
+                                <span class="change-mgmt-section-count">{{ attachments|length }}</span>
+                            </h2>
+                            <div class="change-mgmt-section-content">
+                                {% if attachments %}
+                                <ul class="change-mgmt-attachment-simple-list">
+                                    {% for att in attachments %}
+                                    <li class="change-mgmt-attachment-simple-item">
+                                        <div class="change-mgmt-attachment-simple-icon">
+                                            <i data-lucide="{% if att.is_pdf %}file-text{% else %}file{% endif %}"></i>
+                                        </div>
+                                        <a href="{{ att.url }}" target="_blank" class="change-mgmt-attachment-simple-link" title="{{ att.label }}">
+                                            {{ att.label }}
+                                        </a>
+                                        <a href="{{ att.url }}" download class="change-mgmt-attachment-simple-download" title="Download">
+                                            <i data-lucide="download"></i>
+                                        </a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="change-mgmt-no-attachment">
+                                    <div class="change-mgmt-no-attachment-icon">
+                                        <i data-lucide="file-x" aria-hidden="true"></i>
+                                    </div>
+                                    <p class="change-mgmt-no-attachment-text">No attachments provided</p>
+                                    <p class="change-mgmt-no-attachment-hint">Supporting documents help approvers understand the impact of this change.</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </section>
+
                         <section id="background" class="change-mgmt-section">
                             <h2 class="change-mgmt-section-title">
                                 <i data-lucide="file-text" aria-hidden="true"></i>
@@ -216,6 +182,138 @@
             </div>
 
             <aside class="change-mgmt-view-sidebar">
+                <div class="change-mgmt-sidebar-card change-mgmt-sidebar-card--actions">
+                    <div class="change-mgmt-sidebar-card-header">
+                        <h3 class="change-mgmt-sidebar-title">
+                            <i data-lucide="zap" aria-hidden="true"></i>
+                            Actions
+                        </h3>
+                    </div>
+                    <div class="change-mgmt-sidebar-card-body">
+                        <!-- Primary Actions Section -->
+                        {% set show_primary_approval_1 = can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
+                        {% set show_primary_approval_2 = can_edit and cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2 %}
+                        {% set show_mark_complete = cr.status == 'approved_second_approval' and can_mark_complete %}
+                        {% if show_primary_approval_1 or show_primary_approval_2 or show_mark_complete %}
+                        <div class="change-mgmt-action-section">
+                            <div class="change-mgmt-action-section-header">
+                                <span class="change-mgmt-action-section-label">Primary Actions</span>
+                                {% if show_primary_approval_1 %}
+                                    <small class="change-mgmt-action-section-desc">First approval</small>
+                                {% elif show_primary_approval_2 %}
+                                    <small class="change-mgmt-action-section-desc">Final approval</small>
+                                {% endif %}
+                            </div>
+                            <div class="change-mgmt-action-buttons">
+                                {% if show_primary_approval_1 %}
+                                    <div class="change-mgmt-action-pair">
+                                        <form method="POST" action="{{ url_for('change_management.approve1', request_id=cr.id) }}" class="change-mgmt-action-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-primary change-mgmt-action-approve">
+                                                <i data-lucide="thumbs-up" aria-hidden="true"></i>
+                                                <span>Approve</span>
+                                            </button>
+                                        </form>
+                                        <button type="button" class="btn btn-outline-danger" onclick="AppModal.open('reject1Modal')">
+                                            <i data-lucide="thumbs-down" aria-hidden="true"></i>
+                                            <span>Reject</span>
+                                        </button>
+                                    </div>
+                                {% elif show_primary_approval_2 %}
+                                    <div class="change-mgmt-action-pair">
+                                        <form method="POST" action="{{ url_for('change_management.approve2', request_id=cr.id) }}" class="change-mgmt-action-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-primary change-mgmt-action-approve">
+                                                <i data-lucide="thumbs-up" aria-hidden="true"></i>
+                                                <span>Approve</span>
+                                            </button>
+                                        </form>
+                                        <button type="button" class="btn btn-outline-danger" onclick="AppModal.open('reject2Modal')">
+                                            <i data-lucide="thumbs-down" aria-hidden="true"></i>
+                                            <span>Reject</span>
+                                        </button>
+                                    </div>
+                                {% elif show_mark_complete %}
+                                    <div class="change-mgmt-action-row">
+                                        <button type="button" class="btn btn-success btn-block" onclick="AppModal.open('markCompleteModal')">
+                                            <i data-lucide="check-circle-2" aria-hidden="true"></i>
+                                            <span>Mark Complete</span>
+                                            <small class="change-mgmt-action-subtitle">Changes applied</small>
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Administrative Actions Section -->
+                        {% if is_admin or can_edit %}
+                        <div class="change-mgmt-action-section">
+                            {% if is_admin %}
+                            <div class="change-mgmt-action-section-header">
+                                <span class="change-mgmt-action-section-label">Admin Controls</span>
+                            </div>
+                            <div class="change-mgmt-action-buttons">
+                                <div class="change-mgmt-admin-status-form">
+                                    <span class="change-mgmt-admin-status-label">Set status</span>
+                                    <form method="POST" action="{{ url_for('change_management.set_status', request_id=cr.id) }}" class="change-mgmt-action-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <div class="change-mgmt-status-control">
+                                            <select class="form-control form-select form-select-small" name="status" required>
+                                                {% for s in valid_statuses %}
+                                                <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-secondary btn-small">
+                                                <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                                                Update
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            {% if can_edit %}
+                            <div class="change-mgmt-action-section-header">
+                                <span class="change-mgmt-action-section-label">Management</span>
+                            </div>
+                            <div class="change-mgmt-action-buttons">
+                                <div class="change-mgmt-action-row">
+                                    <a href="{{ url_for('change_management.edit', request_id=cr.id) }}" class="btn btn-outline-secondary btn-block">
+                                        <i data-lucide="edit-3" aria-hidden="true"></i>
+                                        <span>Edit Request</span>
+                                    </a>
+                                </div>
+                                <div class="change-mgmt-action-row">
+                                    <button type="button" class="btn btn-danger btn-block" style="background-color: #dc3545; border-color: #dc3545; color: #fff;" onclick="AppModal.open('deleteModal')">
+                                        <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        <span>Delete Request</span>
+                                    </button>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+
+                        <!-- No actions available (no approval/edit permission) -->
+                        {% if not ((can_edit and (cr.status == 'draft' and current_user_can_approve_change_stage1)) or
+                              (can_edit and (cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2)) or
+                              (cr.status == 'approved_second_approval' and can_mark_complete)) and
+                              not (is_admin or can_edit) %}
+                        <div class="change-mgmt-action-empty" role="status" aria-label="No actions available">
+                            <div class="change-mgmt-action-empty-icon" aria-hidden="true">
+                                <i data-lucide="shield-off" aria-hidden="true"></i>
+                            </div>
+                            <div class="change-mgmt-action-empty-content">
+                                <p class="change-mgmt-action-empty-text">No actions available</p>
+                                <p class="change-mgmt-action-empty-hint">You don’t have permission to perform actions on this change request.</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
                 <div class="change-mgmt-sidebar-card change-mgmt-sidebar-card--stepper">
                     <div class="change-mgmt-sidebar-card-header">
                         <h3 class="change-mgmt-sidebar-title">
@@ -287,43 +385,7 @@
                     </div>
                 </div>
 
-                <div class="change-mgmt-sidebar-card">
-                    <div class="change-mgmt-sidebar-card-header">
-                        <h3 class="change-mgmt-sidebar-title">
-                            <i data-lucide="paperclip" aria-hidden="true"></i>
-                            Attachments
-                            <span class="change-mgmt-sidebar-count">{{ attachments|length }}</span>
-                        </h3>
-                    </div>
-                    
-                    <div class="change-mgmt-sidebar-card-body">
-                        {% if attachments %}
-                        <ul class="change-mgmt-attachment-simple-list">
-                            {% for att in attachments %}
-                            <li class="change-mgmt-attachment-simple-item">
-                                <div class="change-mgmt-attachment-simple-icon">
-                                    <i data-lucide="{% if att.is_pdf %}file-text{% else %}file{% endif %}"></i>
-                                </div>
-                                <a href="{{ att.url }}" target="_blank" class="change-mgmt-attachment-simple-link" title="{{ att.label }}">
-                                    {{ att.label }}
-                                </a>
-                                <a href="{{ att.url }}" download class="change-mgmt-attachment-simple-download" title="Download">
-                                    <i data-lucide="download"></i>
-                                </a>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                        {% else %}
-                        <div class="change-mgmt-no-attachment">
-                            <div class="change-mgmt-no-attachment-icon">
-                                <i data-lucide="file-x" aria-hidden="true"></i>
-                            </div>
-                            <p class="change-mgmt-no-attachment-text">No attachments provided</p>
-                            <p class="change-mgmt-no-attachment-hint">Supporting documents help approvers understand the impact of this change.</p>
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
+             
 
                 <div class="change-mgmt-sidebar-card">
                     <div class="change-mgmt-sidebar-card-header">
