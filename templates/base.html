@@ -11,82 +11,122 @@
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
-    <nav class="navbar" id="main-nav">
+    <nav class="navbar" id="main-nav"
+         x-data="{ menuOpen: false, openDropdownId: null }"
+         x-effect="document.body.classList.toggle('nav-menu-open', menuOpen)"
+         :class="{ 'is-open': menuOpen }"
+         @keydown.escape.window="openDropdownId = null; menuOpen = false">
         <a href="/" class="logo">
             <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo" class="logo-img">
             <span style="font-weight: 600; font-size: 1.125rem;">True Ops</span>
         </a>
-        <button class="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" id="nav-toggle-btn">
+        <button class="nav-toggle" type="button" aria-label="Toggle menu" id="nav-toggle-btn"
+                :aria-expanded="menuOpen"
+                @click="menuOpen = !menuOpen">
             <span class="nav-toggle-bar"></span>
             <span class="nav-toggle-bar"></span>
             <span class="nav-toggle-bar"></span>
         </button>
         <div class="nav-links" id="nav-menu">
-            <a href="/">Home</a>
+            <a href="/" @click="menuOpen = false">Home</a>
             {% if current_user.is_authenticated %}
             {% if not current_user_is_requestor %}
-            <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}">Analytics</a>
-            <a href="{{ url_for('docs.docs_index') }}">Docs</a>
+            <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}" @click="menuOpen = false">Analytics</a>
+            <a href="{{ url_for('docs.docs_index') }}" @click="menuOpen = false">Docs</a>
             {% endif %}
-            <a href="{{ url_for('service_desk.index') }}">Service Desk</a>
+            <a href="{{ url_for('service_desk.index') }}" @click="menuOpen = false">Service Desk</a>
             {% if not current_user_is_requestor %}
-            <a href="{{ url_for('change_management.index') }}">Change Management</a>
+            <a href="{{ url_for('change_management.index') }}" @click="menuOpen = false">Change Management</a>
             {% endif %}
             {% if current_user_can_see_example_features %}
-            <div class="nav-dropdown">
-                <button class="nav-dropdown-toggle" type="button">
+            <div class="nav-dropdown" :class="{ 'open': openDropdownId === 'example' }" @click.outside="openDropdownId = null">
+                <button class="nav-dropdown-toggle" type="button" @click.stop="openDropdownId = openDropdownId === 'example' ? null : 'example'">
                     Example Features
                     <span class="nav-dropdown-caret">▾</span>
                 </button>
                 <div class="nav-dropdown-menu">
-                    <a href="{{ url_for('example_crud.example_crud') }}">Example CRUD</a>
-                    <a href="{{ url_for('example_crud.example_form') }}">Example Form</a>
-                    <a href="{{ url_for('example_api_form.example_api_form') }}">Example API Form</a>
+                    <a href="{{ url_for('example_crud.example_crud') }}" @click="menuOpen = false">Example CRUD</a>
+                    <a href="{{ url_for('example_crud.example_form') }}" @click="menuOpen = false">Example Form</a>
+                    <a href="{{ url_for('example_api_form.example_api_form') }}" @click="menuOpen = false">Example API Form</a>
                 </div>
             </div>
             {% endif %}
             {% if current_user_can_view_admin %}
-            <a href="{{ url_for('admin.admin') }}">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</a>
+            <a href="{{ url_for('admin.admin') }}" @click="menuOpen = false">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</a>
             {% endif %}
             {% else %}
-            <a href="{{ url_for('auth.login') }}">Login</a>
+            <a href="{{ url_for('auth.login') }}" @click="menuOpen = false">Login</a>
             {% if allow_signup %}
-            <a href="{{ url_for('auth.signup') }}">Sign Up</a>
+            <a href="{{ url_for('auth.signup') }}" @click="menuOpen = false">Sign Up</a>
             {% endif %}
             {% endif %}
 
             {% if current_user.is_authenticated %}
-            <div class="navbar-notifications">
-                <button class="navbar-notifications-bell" id="notifications-bell" type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
+            <div class="navbar-notifications" id="navbar-notifications"
+                 data-list-url="{{ url_for('notifications.get_notifications_list') }}?limit=8&unread_only=false"
+                 data-mark-read-url="{{ url_for('notifications.mark_notification_read', notification_id=0) }}"
+                 data-mark-all-url="{{ url_for('notifications.mark_all_notifications_read') }}"
+                 data-unread-count-url="{{ url_for('notifications.get_unread_count') }}"
+                 data-initial-unread="{{ current_user_unread_notifications|default(0) }}"
+                 x-data="notificationPanel()"
+                 x-init="init()"
+                 @click.outside="open = false">
+                <button class="navbar-notifications-bell" id="notifications-bell" type="button" aria-label="Notifications" aria-haspopup="true"
+                        :aria-expanded="open"
+                        @click.stop="open = !open; if (open) loadList()">
                     <i data-lucide="bell" aria-hidden="true" style="width: 1.25rem; height: 1.25rem;"></i>
-                    {% if current_user_unread_notifications > 0 %}
-                    <span class="navbar-notifications-badge" id="notifications-badge">{{ current_user_unread_notifications }}</span>
-                    {% endif %}
+                    <span class="navbar-notifications-badge" id="notifications-badge" x-show="unreadCount > 0" x-text="unreadCount" x-cloak></span>
                 </button>
-                <div class="navbar-notifications-panel" id="notifications-panel" role="region" aria-label="Notifications panel">
+                <div class="navbar-notifications-panel" id="notifications-panel" role="region" aria-label="Notifications panel"
+                     x-show="open" x-transition :class="{ 'active': open }">
                     <div class="navbar-notifications-header">
                         <h2 class="navbar-notifications-title">Notifications</h2>
-                        <button class="navbar-notifications-mark-all" id="mark-all-read-btn" type="button">Mark all as read</button>
+                        <button class="navbar-notifications-mark-all" id="mark-all-read-btn" type="button" @click.prevent="markAllRead()">Mark all as read</button>
                     </div>
                     <div class="navbar-notifications-list" id="notifications-list">
-                        <div class="navbar-notifications-loading"><span>Loading...</span></div>
+                        <template x-if="loading">
+                            <div class="navbar-notifications-loading"><span>Loading...</span></div>
+                        </template>
+                        <template x-if="!loading && notifications.length === 0">
+                            <div class="navbar-notifications-empty">
+                                <i data-lucide="inbox" aria-hidden="true"></i>
+                                <p>No notifications yet</p>
+                            </div>
+                        </template>
+                        <template x-if="!loading && notifications.length > 0">
+                            <div class="navbar-notifications-list-inner">
+                                <template x-for="n in notifications" :key="n.id">
+                                    <a :class="'navbar-notifications-item ' + (n.is_read ? '' : 'unread')" :href="n.link_url" :data-id="n.id"
+                                       @click.prevent="openNotification(n)">
+                                        <div class="navbar-notifications-item-icon">
+                                            <i :data-lucide="n.icon" aria-hidden="true"></i>
+                                        </div>
+                                        <div class="navbar-notifications-item-content">
+                                            <h3 class="navbar-notifications-item-title" x-text="n.title"></h3>
+                                            <p class="navbar-notifications-item-time" x-text="formatTime(n.created_at)"></p>
+                                        </div>
+                                        <div class="navbar-notifications-item-unread-dot" x-show="!n.is_read"></div>
+                                    </a>
+                                </template>
+                            </div>
+                        </template>
                     </div>
                     <div class="navbar-notifications-footer">
                         <a href="/#notifications" id="view-all-notifications-btn">View all notifications</a>
                     </div>
                 </div>
             </div>
-            <div class="nav-dropdown nav-user-dropdown">
-                <button class="nav-dropdown-toggle nav-user" type="button">
+            <div class="nav-dropdown nav-user-dropdown" :class="{ 'open': openDropdownId === 'user' }" @click.outside="openDropdownId = null">
+                <button class="nav-dropdown-toggle nav-user" type="button" @click.stop="openDropdownId = openDropdownId === 'user' ? null : 'user'">
                     Hi, <strong>{{ current_user.username }}</strong>
                     <span class="nav-dropdown-caret">▾</span>
                 </button>
                 <div class="nav-dropdown-menu">
-                    <a href="{{ url_for('auth.change_password') }}">Change password</a>
+                    <a href="{{ url_for('auth.change_password') }}" @click="menuOpen = false">Change password</a>
                 </div>
             </div>
             {% endif %}
-            <a href="{{ url_for('auth.logout') }}" class="nav-link-logout">Logout</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link-logout" @click="menuOpen = false">Logout</a>
         </div>
     </nav>
 
@@ -121,11 +161,96 @@
         </div>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <script src="{{ url_for('static', filename='js/vendor/alpine-3.14.3.min.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/vendor/lucide-0.460.0.min.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
+        window.notificationPanel = function () {
+            return {
+                open: false,
+                notifications: [],
+                loading: true,
+                unreadCount: 0,
+                listUrl: '',
+                markReadUrl: '',
+                markAllUrl: '',
+                unreadCountUrl: '',
+                pollInterval: null,
+                init() {
+                    var el = this.$el;
+                    this.listUrl = el.dataset.listUrl || '';
+                    this.markReadUrl = el.dataset.markReadUrl || '';
+                    this.markAllUrl = el.dataset.markAllUrl || '';
+                    this.unreadCountUrl = el.dataset.unreadCountUrl || '';
+                    var initial = parseInt(el.dataset.initialUnread, 10);
+                    if (!isNaN(initial)) this.unreadCount = initial;
+                    this.fetchUnreadCount();
+                    var self = this;
+                    this.pollInterval = setInterval(function () {
+                        self.fetchUnreadCount();
+                        if (self.open) self.loadList();
+                    }, 30000);
+                },
+                fetchUnreadCount() {
+                    var url = this.unreadCountUrl;
+                    var self = this;
+                    if (!url) return;
+                    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+                        self.unreadCount = d.count || 0;
+                    }).catch(function () {});
+                },
+                formatTime(isoDateString) {
+                    var date = new Date(isoDateString);
+                    var now = new Date();
+                    var diffMs = now - date;
+                    var diffMins = Math.floor(diffMs / 60000);
+                    var diffHours = Math.floor(diffMs / 3600000);
+                    var diffDays = Math.floor(diffMs / 86400000);
+                    if (diffMins < 1) return 'Just now';
+                    if (diffMins < 60) return diffMins + 'm ago';
+                    if (diffHours < 24) return diffHours + 'h ago';
+                    if (diffDays < 7) return diffDays + 'd ago';
+                    return date.toLocaleDateString();
+                },
+                loadList() {
+                    var self = this;
+                    var url = this.listUrl;
+                    if (!url) return;
+                    this.loading = true;
+                    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+                        self.notifications = data.notifications || [];
+                        if (data.total_unread !== undefined) self.unreadCount = data.total_unread;
+                        self.loading = false;
+                        self.$nextTick(function () {
+                            if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [self.$el] });
+                        });
+                    }).catch(function (err) {
+                        console.error('Failed to load notifications:', err);
+                        self.notifications = [];
+                        self.loading = false;
+                    });
+                },
+                markAllRead() {
+                    var self = this;
+                    var url = this.markAllUrl;
+                    if (!url) return;
+                    fetch(url, { method: 'POST' }).then(function () { self.loadList(); }).catch(function () {});
+                },
+                openNotification(n) {
+                    var id = n.id;
+                    var href = n.link_url || '#';
+                    var url = this.markReadUrl.replace('/0/', '/' + id + '/');
+                    var self = this;
+                    fetch(url, { method: 'POST' }).then(function () {
+                        window.location.href = href;
+                    }).catch(function () {
+                        window.location.href = href;
+                    });
+                }
+            };
+        };
     </script>
     {% block extra_js %}{% endblock %}
     <script>
@@ -170,233 +295,6 @@
                     closeAll();
                 }
             });
-        })();
-
-        (function () {
-            const nav = document.getElementById('main-nav');
-            const toggleBtn = document.getElementById('nav-toggle-btn');
-            const navMenu = document.getElementById('nav-menu');
-
-            function setMenuOpen(open) {
-                if (!nav || !toggleBtn) return;
-                nav.classList.toggle('is-open', open);
-                toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-                document.body.classList.toggle('nav-menu-open', open);
-            }
-
-            function closeMenu() {
-                setMenuOpen(false);
-            }
-
-            if (toggleBtn && navMenu) {
-                toggleBtn.addEventListener('click', function () {
-                    setMenuOpen(!nav.classList.contains('is-open'));
-                });
-                navMenu.querySelectorAll('a').forEach(function (link) {
-                    link.addEventListener('click', closeMenu);
-                });
-            }
-
-            document.addEventListener('keydown', function (evt) {
-                if (evt.key === 'Escape') closeMenu();
-            });
-
-            function closeAllDropdowns() {
-                navMenu.querySelectorAll('.nav-dropdown.open').forEach(function (d) {
-                    d.classList.remove('open');
-                });
-            }
-
-            navMenu.querySelectorAll('.nav-dropdown').forEach(function (dropdown) {
-                const toggle = dropdown.querySelector('.nav-dropdown-toggle');
-                if (!toggle) return;
-                toggle.addEventListener('click', function (evt) {
-                    evt.stopPropagation();
-                    evt.preventDefault();
-                    const wasOpen = dropdown.classList.contains('open');
-                    closeAllDropdowns();
-                    if (!wasOpen) dropdown.classList.add('open');
-                });
-                dropdown.querySelectorAll('.nav-dropdown-menu a').forEach(function (link) {
-                    link.addEventListener('click', closeMenu);
-                });
-            });
-
-            document.addEventListener('click', function () {
-                closeAllDropdowns();
-            });
-
-            document.addEventListener('keydown', function (evt) {
-                if (evt.key === 'Escape') {
-                    closeAllDropdowns();
-                    closeMenu();
-                }
-            });
-        })();
-
-        (function () {
-            const bell = document.getElementById('notifications-bell');
-            const panel = document.getElementById('notifications-panel');
-            const list = document.getElementById('notifications-list');
-            const markAllBtn = document.getElementById('mark-all-read-btn');
-            const badge = document.getElementById('notifications-badge');
-            
-            if (!bell || !panel || !list) return;
-            
-            let isPanelOpen = false;
-            
-            function updateBadge(count) {
-                if (count > 0) {
-                    if (!badge) {
-                        const newBadge = document.createElement('span');
-                        newBadge.id = 'notifications-badge';
-                        newBadge.className = 'navbar-notifications-badge';
-                        newBadge.textContent = count;
-                        bell.appendChild(newBadge);
-                    } else {
-                        badge.textContent = count;
-                    }
-                } else if (badge) {
-                    badge.remove();
-                }
-            }
-            
-            function formatTime(isoDateString) {
-                const date = new Date(isoDateString);
-                const now = new Date();
-                const diffMs = now - date;
-                const diffMins = Math.floor(diffMs / 60000);
-                const diffHours = Math.floor(diffMs / 3600000);
-                const diffDays = Math.floor(diffMs / 86400000);
-                
-                if (diffMins < 1) return 'Just now';
-                if (diffMins < 60) return diffMins + 'm ago';
-                if (diffHours < 24) return diffHours + 'h ago';
-                if (diffDays < 7) return diffDays + 'd ago';
-                
-                return date.toLocaleDateString();
-            }
-            
-            function loadNotifications() {
-                list.innerHTML = '<div class="navbar-notifications-loading"><span>Loading...</span></div>';
-                
-                fetch('{{ url_for("notifications.get_notifications_list") }}?limit=8&unread_only=false')
-                    .then(res => res.json())
-                    .then(data => {
-                        const notifs = data.notifications || [];
-                        
-                        updateBadge(data.total_unread || 0);
-                        
-                        if (notifs.length === 0) {
-                            list.innerHTML = `
-                                <div class="navbar-notifications-empty">
-                                    <i data-lucide="inbox" aria-hidden="true"></i>
-                                    <p>No notifications yet</p>
-                                </div>
-                            `;
-                            if (typeof lucide !== 'undefined') lucide.createIcons();
-                            return;
-                        }
-                        
-                        list.innerHTML = notifs.map(n => `
-                            <a class="navbar-notifications-item ${n.is_read ? '' : 'unread'}" href="${n.link_url}" data-id="${n.id}">
-                                <div class="navbar-notifications-item-icon">
-                                    <i data-lucide="${n.icon}" aria-hidden="true"></i>
-                                </div>
-                                <div class="navbar-notifications-item-content">
-                                    <h3 class="navbar-notifications-item-title">${escapeHtml(n.title)}</h3>
-                                    <p class="navbar-notifications-item-time">${formatTime(n.created_at)}</p>
-                                </div>
-                                ${n.is_read ? '' : '<div class="navbar-notifications-item-unread-dot"></div>'}
-                            </a>
-                        `).join('');
-                        
-                        if (typeof lucide !== 'undefined') lucide.createIcons();
-                        
-                        // Add click handlers for items
-                        list.querySelectorAll('.navbar-notifications-item').forEach(item => {
-                            item.addEventListener('click', function (e) {
-                                e.preventDefault();
-                                const id = this.getAttribute('data-id');
-                                const href = this.getAttribute('href');
-                                
-                                if (id) {
-                                    fetch(`{{ url_for("notifications.mark_notification_read", notification_id=0) }}`.replace('/0/', '/' + id + '/'), {
-                                        method: 'POST'
-                                    }).then(() => {
-                                        window.location.href = href;
-                                    });
-                                } else {
-                                    window.location.href = href;
-                                }
-                            });
-                        });
-                    })
-                    .catch(err => {
-                        console.error('Failed to load notifications:', err);
-                        list.innerHTML = '<div class="navbar-notifications-empty"><p>Failed to load</p></div>';
-                    });
-            }
-            
-            function escapeHtml(unsafe) {
-                return unsafe
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#039;');
-            }
-            
-            function togglePanel() {
-                isPanelOpen = !isPanelOpen;
-                panel.classList.toggle('active', isPanelOpen);
-                bell.setAttribute('aria-expanded', isPanelOpen ? 'true' : 'false');
-                
-                if (isPanelOpen) {
-                    loadNotifications();
-                }
-            }
-            
-            bell.addEventListener('click', function (e) {
-                e.stopPropagation();
-                togglePanel();
-            });
-            
-            if (markAllBtn) {
-                markAllBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    fetch('{{ url_for("notifications.mark_all_notifications_read") }}', {
-                        method: 'POST'
-                    }).then(() => {
-                        loadNotifications();
-                    });
-                });
-            }
-            
-            // Close panel when clicking outside
-            document.addEventListener('click', function (e) {
-                if (!bell.contains(e.target) && !panel.contains(e.target)) {
-                    isPanelOpen = false;
-                    panel.classList.remove('active');
-                    bell.setAttribute('aria-expanded', 'false');
-                }
-            });
-            
-            // Load unread count on page load
-            fetch('{{ url_for("notifications.get_unread_count") }}')
-                .then(res => res.json())
-                .then(data => updateBadge(data.count || 0));
-            
-            // Poll for new notifications every 30 seconds
-            setInterval(() => {
-                fetch('{{ url_for("notifications.get_unread_count") }}')
-                    .then(res => res.json())
-                    .then(data => updateBadge(data.count || 0));
-                
-                if (isPanelOpen) {
-                    loadNotifications();
-                }
-            }, 30000);
         })();
     </script>
 </body>

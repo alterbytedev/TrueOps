@@ -57,6 +57,11 @@ def index():
     if not active_notepad and notepads:
         active_notepad = notepads[0]
 
+    todo_initial = {
+        "active": [{"id": x.id, "text": x.text} for x in todo_active],
+        "archived": [{"id": x.id, "text": x.text} for x in todo_completed],
+    }
+
     return render_template(
         "home.html",
         upcoming_events=upcoming_events,
@@ -68,6 +73,7 @@ def index():
         unassigned_open_tickets=unassigned_open_tickets,
         todo_active=todo_active,
         todo_completed=todo_completed,
+        todo_initial=todo_initial,
         notepads=notepads,
         active_notepad=active_notepad,
     )

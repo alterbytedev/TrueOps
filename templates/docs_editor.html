@@ -4,7 +4,7 @@
 {% block body_class %}docs-light{% endblock %}
 
 {% block extra_css %}
-<link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendor/quill.snow-1.3.7.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -78,7 +78,7 @@
     </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
+<script src="{{ url_for('static', filename='js/vendor/quill-1.3.7.min.js') }}"></script>
 <script type="application/json" id="docs-editor-config">
 {{ {"initialHtml": (doc.content_html if doc else "") or "", "uploadImageUrl": url_for("docs.docs_upload_image"), "availableTags": available_tags|default([])|list, "initialTagsCsv": (doc.tags_csv if doc and doc.tags_csv else "")} | tojson }}
 </script>

@@ -67,7 +67,9 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | `streamlit_pages/` | `home.py`, `service_desk_analytics.py`, `example/*.py` — registered in `streamlit_app.py` |
 | `scripts/` | `manage_admin.py`, `kill_ports.py`, `docs_attachments_housekeeping.py` |
 
-**Lucide Icons**: CDN in `base.html`; use `<i data-lucide="icon-name" aria-hidden="true"></i>`. See [lucide.dev/icons](https://lucide.dev/icons).
+**Lucide Icons**: Local in `static/js/vendor/`, loaded in `base.html`; use `<i data-lucide="icon-name" aria-hidden="true"></i>`. See [lucide.dev/icons](https://lucide.dev/icons).
+
+**Alpine.js**: Local in `static/js/vendor/`; used for navbar (toggle, dropdowns), notifications panel, and home page (todo, undo toast, on-call scroll). **Prefer Alpine for new interactive UI** so JavaScript stays maintainable: behavior lives next to markup (`x-data`, `@click`, `x-show`), and patterns are reusable. See §8 "Alpine.js" playbook below.
 
 ---
 
@@ -161,8 +163,17 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 
 ### Lucide Icons
 
-- Loaded in `base.html` (CDN). Usage: `<i data-lucide="icon-name" aria-hidden="true"></i>`
+- Loaded in `base.html` from `static/js/vendor/`. Usage: `<i data-lucide="icon-name" aria-hidden="true"></i>`
 - Sizing: `.docs-back`, `.docs-inline-action` (docs.css); `.app-modal-danger-icon` (components.css)
+
+### Alpine.js (interactive UI — prefer for new features)
+
+Use Alpine.js for **new** toggles, dropdowns, panels, inline lists, and other small interactive bits so JavaScript stays readable and maintainable.
+
+- **Where it’s used today**: Navbar (mobile menu, dropdowns), notifications panel, home (todo list, undo toast, on-call scroll). Modals still use global `AppModal.open/close`; no change there.
+- **Pattern**: Put `x-data` on a root element (or a function like `window.myComponent` returning state + methods). Use `data-*` attributes for server-generated URLs/CSRF; read them in `x-init` or from `$el.dataset`. Use `x-for` for lists, `x-show`/`x-transition` for visibility, `@click`/`@submit.prevent` for actions. Call `lucide.createIcons({ nodes: [el] })` in `$nextTick` after rendering dynamic content that includes icons.
+- **Do not**: Add large inline `<script>` blocks for UI behavior; prefer Alpine + small optional init script. Do not hardcode routes in JS; pass them via `url_for(...)` in data attributes or a config script.
+- **Reference**: [templates/base.html](templates/base.html) (nav, notifications), [templates/home.html](templates/home.html) (todo, undo toast, on-call).
 
 ---
 
@@ -339,5 +350,7 @@ python3 -m compileall -q app_db flask_app flask_server.py scripts
 - ✅ Consistent spacing; no inline `style`
 
 **Routing/features**: Verify `url_for` matches; nav links resolve; protected routes enforce login; POST forms have CSRF.
+
+**Interactive JS**: Prefer Alpine.js for new UI behavior (toggles, dropdowns, panels, lists); keep behavior next to markup; pass URLs/CSRF via data attributes; avoid large inline script blocks. See §8 "Alpine.js" playbook.
 
 **Specs**: Map deliverables to `SPEC-*`; satisfy acceptance criteria; record evidence.

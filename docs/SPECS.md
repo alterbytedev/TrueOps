@@ -710,3 +710,40 @@ Hard-deleting users causes `ForeignKeyViolation` errors in tables like `audit_lo
     - Reactivated the user -> Verified login worked again.
     - Checked Service Desk assignee list -> Inactive user no longer appears in the dropdown.
     - Verified audit logs still show the suspended user's name on past actions.
+
+---
+
+## SPEC: Alpine.js adoption and local vendor assets
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-16
+- Related files: `templates/base.html`, `templates/home.html`, `static/css/variables.css`, `static/js/vendor/`, `static/css/vendor/`, `static/fonts/`, `templates/docs_editor.html`, `templates/docs_view.html`, `flask_app/routes/home.py`
+
+### Problem Statement
+Heavy inline JavaScript in base and home templates hurt readability and maintainability. The app depended on CDN for Lucide, Quill, and Google Fonts, preventing reliable offline or air-gapped use.
+
+### Goals
+- Improve readability and maintainability by using Alpine.js for nav, notifications, and home toolkit (todo, undo toast, on-call scroll).
+- Remove all CDN dependency: serve Lucide, Quill, Alpine, and fonts from local static assets.
+- Preserve existing behavior (modals, CSRF, permissions, notifications API).
+
+### Non-Goals
+- Full migration of every template to Alpine; docs_editor Quill API remains vanilla; AppModal remains global.
+- Adding npm/yarn; vendor files are manual drops.
+
+### Acceptance Criteria
+- [x] No CDN requests for Lucide, Quill, or Google Fonts; assets loaded from `static/js/vendor/`, `static/css/vendor/`, `static/fonts/`.
+- [x] Nav: mobile toggle and desktop dropdowns work; Escape and click-outside close.
+- [x] Notifications: bell opens panel, list loads, mark read / mark all work, badge and polling unchanged.
+- [x] Home: on-call scroll, undo toast, todo add/toggle/delete with undo, archived section; notepad unchanged (vanilla).
+- [x] All existing AppModal and CSRF behavior preserved; compile and baseline checks pass.
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Local vendor files present: `static/js/vendor/alpine-3.14.3.min.js`, `lucide-0.460.0.min.js`, `quill-1.3.7.min.js`; `static/css/vendor/quill.snow-1.3.7.css`; `static/fonts/` (Inter, Aref Ruqaa, Roboto, Mirza).
+- `variables.css` uses `@font-face` with `../fonts/`; no `@import` from fonts.googleapis.com.
+- Manual: Nav, notifications, home todo and undo toast exercised; modals and docs editor/view load.
