@@ -26,6 +26,12 @@ SCORE_WEIGHT_CR_CREATED = 0.15  # Change requests submitted (authoring)
 SCORE_WEIGHT_CR_APPROVALS = 0.05  # L1 + L2 approvals (review only; lower so approvers don't outrank doers)
 VS_AVG_THRESHOLD_PCT = 5  # Within this % of team avg → "At average"
 
+# KPI weights by priority/severity for fair appraisal (higher priority = higher weight)
+# Service Desk: low/medium/high/critical
+SD_PRIORITY_WEIGHT = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+# Change Management: low/medium/high
+CR_SEVERITY_WEIGHT = {"high": 3, "medium": 2, "low": 1}
+
 
 def _utc_now():
     return datetime.now(timezone.utc)
@@ -56,11 +62,30 @@ def get_period_range(period: str, custom_start=None, custom_end=None):
     return start, now
 
 
-def contribution_score(sd_resolved, sd_comments, sd_actions, cr_created, cr_l1, cr_l2, cr_completed, docs_created=0):
-    """Single weighted score for ranking. Delivery (SD/CR/docs) = 1.0; approvals = 0.05 so doers rank fairly."""
-    delivery = (sd_resolved + cr_completed + docs_created) * SCORE_WEIGHT_OUTCOME
+def _sd_priority_weight(priority):
+    """Weight for one resolved Service Desk ticket by priority (fair KPI)."""
+    return SD_PRIORITY_WEIGHT.get((priority or "").lower(), 2)
+
+
+def _cr_severity_weight(severity):
+    """Weight for one Change Management item by severity (fair KPI)."""
+    return CR_SEVERITY_WEIGHT.get((severity or "").lower(), 2)
+
+
+def contribution_score(
+    sd_resolved_weighted,
+    sd_comments,
+    sd_actions,
+    cr_created_weighted,
+    cr_l1,
+    cr_l2,
+    cr_completed_weighted,
+    docs_created=0,
+):
+    """Single weighted score for ranking. Delivery uses priority/severity-weighted counts for fair appraisal."""
+    delivery = (sd_resolved_weighted + cr_completed_weighted + docs_created) * SCORE_WEIGHT_OUTCOME
     sd_eng = (sd_comments + sd_actions) * SCORE_WEIGHT_SD_ENGAGEMENT
-    cr_created_term = cr_created * SCORE_WEIGHT_CR_CREATED
+    cr_created_term = cr_created_weighted * SCORE_WEIGHT_CR_CREATED
     cr_approvals_term = (cr_l1 + cr_l2) * SCORE_WEIGHT_CR_APPROVALS
     return delivery + sd_eng + cr_created_term + cr_approvals_term
 
@@ -137,7 +162,7 @@ def load_sd_activity():
 def load_change_requests():
     engine = get_sql_engine()
     q = """
-        SELECT id, title, status, created_by, created_at, updated_at,
+        SELECT id, title, status, severity, created_by, created_at, updated_at,
                approved_by_1, approved_by_2, rejected_by, rejected_at
         FROM change_requests
     """
@@ -295,6 +320,9 @@ docs_in_period = (
     if not docs_df.empty else pd.DataFrame()
 )
 
+# CR id -> severity for weighting completed/created (fair KPI)
+cr_severity_map = cr_df.set_index("id")["severity"].to_dict() if not cr_df.empty and "severity" in cr_df.columns else {}
+
 # Build combined per-member metrics once; compute score, rank, vs team avg (for leaderboard + Section 3)
 combined_ranked = []
 if not staff_df.empty:
@@ -302,17 +330,22 @@ if not staff_df.empty:
     for _, u in staff_df.iterrows():
         uid, username = int(u["id"]), u["username"]
         open_assigned = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & (sd_tickets["status"].isin(["open", "in_progress", "pending"]))]) if not sd_tickets.empty else 0
-        sd_res = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & resolved_mask]) if not sd_tickets.empty else 0
+        my_resolved_sd = sd_tickets[(sd_tickets["assignee_id"] == uid) & resolved_mask] if not sd_tickets.empty else pd.DataFrame()
+        sd_res = len(my_resolved_sd)
+        sd_resolved_weighted = my_resolved_sd["priority"].map(_sd_priority_weight).sum() if not my_resolved_sd.empty else 0.0
         comments = len(comments_in_period[comments_in_period["user_id"] == uid]) if not comments_in_period.empty else 0
         actions = len(activity_in_period[activity_in_period["performed_by_id"] == uid]) if not activity_in_period.empty else 0
-        cr_created = len(cr_created_in_period[cr_created_in_period["created_by"] == uid]) if not cr_created_in_period.empty else 0
+        my_cr_created = cr_created_in_period[cr_created_in_period["created_by"] == uid] if not cr_created_in_period.empty else pd.DataFrame()
+        cr_created = len(my_cr_created)
+        cr_created_weighted = my_cr_created["severity"].map(_cr_severity_weight).sum() if not my_cr_created.empty and "severity" in my_cr_created.columns else (float(cr_created) * _cr_severity_weight("medium"))
         cr_l1 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval1") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
         cr_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
         cr_complete_ev = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         cr_completed = len(cr_complete_ev)
+        cr_completed_weighted = sum(_cr_severity_weight(cr_severity_map.get(cid, "medium")) for cid in cr_complete_ev["change_request_id"]) if not cr_complete_ev.empty else 0.0
         docs_created = len(docs_in_period[docs_in_period["created_by"] == uid]) if not docs_in_period.empty else 0
         total_impact = sd_res + cr_completed + docs_created
-        score = contribution_score(sd_res, comments, actions, cr_created, cr_l1, cr_l2, cr_completed, docs_created)
+        score = contribution_score(sd_resolved_weighted, comments, actions, cr_created_weighted, cr_l1, cr_l2, cr_completed_weighted, docs_created)
         raw_rows.append({
             "Member": username,
             "SD open": open_assigned,
@@ -326,12 +359,12 @@ if not staff_df.empty:
             "Docs created": docs_created,
             "Total impact": total_impact,
             "_score": score,
-            "_sd_resolved": sd_res,
-            "_cr_completed": cr_completed,
+            "_sd_resolved_weighted": sd_resolved_weighted,
+            "_cr_completed_weighted": cr_completed_weighted,
             "_docs_created": docs_created,
         })
-    # Sort by score desc, tie-break: SD resolved, then CR completed, then docs created
-    raw_rows.sort(key=lambda r: (r["_score"], r["_sd_resolved"], r["_cr_completed"], r["_docs_created"]), reverse=True)
+    # Sort by score desc, tie-break: weighted SD resolved, then weighted CR completed, then docs created
+    raw_rows.sort(key=lambda r: (r["_score"], r["_sd_resolved_weighted"], r["_cr_completed_weighted"], r["_docs_created"]), reverse=True)
     team_avg = sum(r["_score"] for r in raw_rows) / len(raw_rows) if raw_rows else None
     for rank, r in enumerate(raw_rows, start=1):
         combined_ranked.append({
@@ -423,16 +456,16 @@ with st.expander("How to read this section"):
     st.markdown("""
     **How the scoring works**
 
-    The **contribution score** is a weighted sum of delivery, engagement, and approvals (all counts for the selected period):
+    The **contribution score** uses **priority/severity-weighted** delivery for fair KPI appraisal (higher priority work counts more):
 
-    - **Delivery (weight 1.0):** Service Desk tickets resolved + Change requests completed + **Documentation pages created**. This is the main driver so that people who do the work rank fairly.
+    - **Delivery (weight 1.0):** **Service Desk** resolved tickets × priority weight (low=1, medium=2, high=3, critical=4) + **Change requests** completed × severity weight (low=1, medium=2, high=3) + **Documentation pages created** (count × 1).
     - **SD engagement (weight 0.2):** Comments on tickets + actions (assignments, status changes) on Service Desk.
-    - **CR created (weight 0.15):** Change requests submitted (authoring).
-    - **CR approvals (weight 0.05):** L1 + L2 approvals. Kept lower so that reviewers don't outrank doers — approval is mostly a managerial review step.
+    - **CR created (weight 0.15):** Change requests submitted × severity weight (low=1, medium=2, high=3).
+    - **CR approvals (weight 0.05):** L1 + L2 approvals. Kept lower so that reviewers don't outrank doers.
 
-    Formula: *Score = (SD resolved + CR completed + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created × 0.15 + (L1 + L2 approvals) × 0.05*
+    Formula: *Score = (SD resolved weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05*
 
-    Rank is by this score (highest = #1). Tie-break: SD resolved, then CR completed, then Docs created.
+    Rank is by this score (highest = #1). Tie-break: weighted SD resolved, then weighted CR completed, then Docs created.
 
     **Vs team avg** shows how each member compares to the team average: "+20%" = 20% above average, "-10%" = below average, "At avg" = within 5% of average.
     """)
@@ -477,7 +510,7 @@ with st.expander("How to read this section"):
 
     **Team KPI table (all columns are for the selected period unless noted):**
     - **Open (assigned)** — Number of open/active tickets currently assigned to this person (current snapshot, not period).
-    - **Resolved (period)** — Tickets they resolved or closed in the period (as assignee).
+    - **Resolved (period)** — Tickets they resolved or closed in the period (as assignee). **Ranking** uses priority-weighted count (low=1, medium=2, high=3, critical=4) for fair appraisal.
     - **Comments (period)** — Count of comments they posted on any ticket in the period (engagement).
     - **Actions (period)** — Count of actions they performed: assigning tickets or changing ticket status (from the activity log).
     - **Assignments received** — How many tickets were assigned to them in the period.
@@ -526,7 +559,8 @@ else:
         else:
             sla_pct = None
 
-        sd_score = resolved + SCORE_WEIGHT_SD_ENGAGEMENT * (comments + actions)
+        resolved_weighted = my_resolved["priority"].map(_sd_priority_weight).sum() if not my_resolved.empty else 0.0
+        sd_score = resolved_weighted + SCORE_WEIGHT_SD_ENGAGEMENT * (comments + actions)
         rows.append({
             "Member": username,
             "Open (assigned)": open_assigned,
@@ -618,10 +652,10 @@ with st.expander("How to read this section"):
     - **Created (period)** — New change requests created in the selected period.
 
     **Per person table (all counts in the selected period):**
-    - **Created** — Change requests they submitted (as creator).
+    - **Created** — Change requests they submitted (as creator). **Ranking** uses severity-weighted count (low=1, medium=2, high=3) for fair appraisal.
     - **Approved L1** — Approvals they performed at stage 1 (draft → L1 approved).
     - **Approved L2** — Approvals they performed at stage 2 (L1 → L2 approved).
-    - **Completed** — Change requests they marked as complete (after L2 approval).
+    - **Completed** — Change requests they marked as complete (after L2 approval). **Ranking** uses severity-weighted count (low=1, medium=2, high=3).
     - **Rejected** — Rejections they performed (at either stage).
     """)
 if cr_df.empty:
@@ -699,9 +733,12 @@ else:
         approved_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
         complete_events = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         completed_count = len(complete_events)
+        completed_weighted = sum(_cr_severity_weight(cr_severity_map.get(cid, "medium")) for cid in complete_events["change_request_id"]) if not complete_events.empty else 0.0
+        my_created_cr = cr_created_in_period[cr_created_in_period["created_by"] == uid] if not cr_created_in_period.empty else pd.DataFrame()
+        created_weighted = my_created_cr["severity"].map(_cr_severity_weight).sum() if not my_created_cr.empty and "severity" in my_created_cr.columns else (float(created) * _cr_severity_weight("medium"))
         reject_events = cr_activity_period[(cr_activity_period["event_type"] == "rejection") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         rejected_count = len(reject_events)
-        cm_score = created + completed_count + 0.5 * (approved_l1 + approved_l2)
+        cm_score = created_weighted + completed_weighted + 0.5 * (approved_l1 + approved_l2)
         cr_per_user.append({
             "Member": username,
             "Created": created,
@@ -740,7 +777,7 @@ with st.expander("How to read this section"):
     st.markdown("""
     **What this shows:** One table per staff member combining Service Desk, Change Management, and Documentation activity for the selected period. **Rank** is by contribution score (same as the leaderboard). **Score** and **Vs team avg** let you compare members.
 
-    **How the scoring works:** Score = (SD resolved + CR completed + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created × 0.15 + (L1 + L2 approvals) × 0.05. Approvals have lower weight so doers rank fairly. Tie-break: SD resolved, then CR completed, then Docs created.
+    **How the scoring works:** Delivery uses **priority/severity weights** for fair KPI: SD resolved × priority (low=1, medium=2, high=3, critical=4), CR completed/created × severity (low=1, medium=2, high=3). Score = (SD weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05. Tie-break: weighted SD resolved, then weighted CR completed, then Docs created.
 
     **Columns (all for the selected period unless noted):**
     - **Rank** — Contribution rank (#1 = top contributor).
