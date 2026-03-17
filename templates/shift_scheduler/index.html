@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}Shift Scheduler{% endblock %}
+{% block body_class %}content-top shift-scheduler-page shift-scheduler-index-page{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="shift-scheduler-wrapper">
+        <nav class="shift-scheduler-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('home.index') }}" class="shift-scheduler-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Home
+            </a>
+            <span class="shift-scheduler-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="shift-scheduler-breadcrumb-current">Shift Scheduler</span>
+        </nav>
+
+        <div class="card shift-scheduler-card">
+            <header class="shift-scheduler-header">
+                <div class="shift-scheduler-header-icon" aria-hidden="true">
+                    <i data-lucide="calendar-clock"></i>
+                </div>
+                <div class="shift-scheduler-header-content">
+                    <h1 class="shift-scheduler-title">Shift Scheduler</h1>
+                    <p class="shift-scheduler-subtitle">View and manage operator shifts. Empty slots are highlighted.</p>
+                </div>
+                <div class="shift-scheduler-header-actions">
+                    {% if current_user_can_manage_shifts %}
+                    <a href="{{ url_for('shift_scheduler.config') }}" class="btn btn-secondary shift-scheduler-header-btn" title="Work hours and timezone">
+                        <i data-lucide="settings" aria-hidden="true"></i>
+                        <span>Config</span>
+                    </a>
+                    <a href="{{ url_for('shift_scheduler.templates_list') }}" class="btn btn-secondary shift-scheduler-header-btn" title="Shift templates">
+                        <i data-lucide="layers" aria-hidden="true"></i>
+                        <span>Templates</span>
+                    </a>
+                    <a href="{{ url_for('shift_scheduler.assign') }}" class="btn btn-primary shift-scheduler-header-btn">
+                        <i data-lucide="user-plus" aria-hidden="true"></i>
+                        <span>Assign Shift</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </header>
+
+            <div class="shift-scheduler-grid">
+                <div class="shift-scheduler-main">
+                    <section class="shift-scheduler-section" role="region" aria-labelledby="shift-calendar-heading">
+                        <div id="shift-scheduler-calendar" class="shift-scheduler-calendar"
+                             x-data="shiftSchedulerCalendar()"
+                             x-init="init()">
+                            <div class="shift-scheduler-section-bar" role="group" aria-label="Calendar controls">
+                                <h2 class="shift-scheduler-section-title" id="shift-calendar-heading">
+                                    <i data-lucide="calendar" aria-hidden="true"></i>
+                                    Schedule
+                                </h2>
+                                <div class="shift-scheduler-toolbar">
+                                    <div class="shift-scheduler-nav">
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="prev()" aria-label="Previous">
+                                            <i data-lucide="chevron-left" aria-hidden="true"></i>
+                                        </button>
+                                        <span class="shift-scheduler-toolbar-title" x-text="title"></span>
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="next()" aria-label="Next">
+                                            <i data-lucide="chevron-right" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                    <div class="shift-scheduler-toolbar-actions">
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="today()">Today</button>
+                                        <select class="form-control form-select shift-scheduler-view-select" x-model="view" @change="changeView()" aria-label="Calendar view">
+                                            <option value="dayGridWeek">Week</option>
+                                            <option value="dayGridMonth">Month</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="shift-calendar-el" class="shift-calendar-el"></div>
+                        </div>
+                    </section>
+                </div>
+                <aside class="shift-scheduler-sidebar">
+                    <div class="shift-scheduler-sidebar-card" role="region" aria-labelledby="sidebar-shifts-heading">
+                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-shifts-heading">
+                            <i data-lucide="info" aria-hidden="true"></i>
+                            Info
+                        </h3>
+                        {% if config %}
+                        <dl class="shift-scheduler-dl">
+                            <dt>Work mode</dt>
+                            <dd>{{ config.work_mode }}</dd>
+                            {% if config.work_mode == 'business_hours' and config.business_start_time and config.business_end_time %}
+                            <dt>Business hours</dt>
+                            <dd>{{ config.business_start_time.strftime('%H:%M') }} – {{ config.business_end_time.strftime('%H:%M') }}</dd>
+                            {% endif %}
+                            <dt>Timezone</dt>
+                            <dd>{{ config.timezone }}</dd>
+                        </dl>
+                        {% endif %}
+                        <p class="shift-scheduler-hint">Tip: click a shift to view details. Managers can change or remove assignments.</p>
+                    </div>
+                    <div class="shift-scheduler-sidebar-card" role="region" aria-labelledby="sidebar-legend-heading">
+                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-legend-heading">
+                            <i data-lucide="sparkles" aria-hidden="true"></i>
+                            Legend & Tips
+                        </h3>
+                        <ul class="shift-scheduler-sidebar-list">
+                            <li>Empty/unassigned slots are highlighted on the calendar.</li>
+                            <li>Use <strong>Week</strong> view to assign coverage; use <strong>Month</strong> view to spot gaps.</li>
+                            {% if current_user_can_manage_shifts %}
+                            <li>You can manage shifts with <strong>Assign Shift</strong>, <strong>Templates</strong>, and <strong>Config</strong>.</li>
+                            {% else %}
+                            <li>If you need a change, contact a shift manager.</li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function shiftSchedulerCalendar() {
+    const calendarApiUrl = {{ url_for('shift_scheduler.api_assignments') | tojson }};
+    const baseUrl = {{ url_for('shift_scheduler.index') | tojson }};
+    return {
+        calendar: null,
+        view: 'dayGridWeek',
+        title: '',
+        init() {
+            const el = document.getElementById('shift-calendar-el');
+            if (!el) return;
+            if (typeof FullCalendar === 'undefined') {
+                el.innerHTML = '<p class="shift-scheduler-calendar-loading">Loading calendar…</p>';
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js';
+                script.onload = () => this.renderCalendar();
+                document.head.appendChild(script);
+                return;
+            }
+            this.renderCalendar();
+        },
+        renderCalendar() {
+            const el = document.getElementById('shift-calendar-el');
+            if (!el || typeof FullCalendar === 'undefined') return;
+            const self = this;
+            this.calendar = new FullCalendar.Calendar(el, {
+                initialView: this.view,
+                headerToolbar: false,
+                events: function(info, successCallback, failureCallback) {
+                    const start = info.startStr ? info.startStr.slice(0, 10) : '';
+                    const end = info.endStr ? info.endStr.slice(0, 10) : '';
+                    fetch(calendarApiUrl + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end), {
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(events => successCallback(events))
+                    .catch(() => successCallback([]));
+                },
+                eventClick: function(arg) {
+                    const id = arg.event.extendedProps?.assignmentId;
+                    if (id && {{ 'true' if current_user_can_manage_shifts else 'false' }}) {
+                        const url = {{ assignment_change_url_template | tojson }}.replace('__ID__', id);
+                        window.location.href = url;
+                    }
+                },
+                datesSet: function(arg) {
+                    self.title = arg.view.title;
+                }
+            });
+            this.calendar.render();
+            this.title = this.calendar.view.title;
+        },
+        prev() { if (this.calendar) this.calendar.prev(); },
+        next() { if (this.calendar) this.calendar.next(); },
+        today() { if (this.calendar) this.calendar.today(); },
+        changeView() { if (this.calendar) this.calendar.changeView(this.view); }
+    };
+}
+</script>
+{% endblock %}

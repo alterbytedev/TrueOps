@@ -119,6 +119,71 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-Shift-Scheduler: Shift Scheduler for Operator Roles
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-17
+- Related files: `app_db/user_roles.py`, `app_db/models.py`, `app_db/shift_scheduler.py`, `flask_app/routes/shift_scheduler.py`, `templates/shift_scheduler/*.html`, `static/css/shift_scheduler.css`
+
+### Problem Statement
+There was no way to plan or visualize operator shifts. Approvers and admins need to assign shifts, change assignments, and see when slots are empty; work hours (24h vs business hours) should be configurable.
+
+### Goals
+- Approvers and admin can assign a staff user to a shift template for a date; change or remove assignments.
+- Configurable work mode: 24h or business hours (with start/end time and timezone).
+- Calendar visualization (week/month) with assignments as events; empty slots visible as unassigned time.
+- Reusable shift templates (name, start/end time, optional color).
+- All forms CSRF-protected; routes use `@login_required` and role checks; layout follows change_management pattern.
+
+### Non-Goals
+- Email/push reminders for shifts
+- Shift swap requests by operators
+- Recurring patterns (e.g. every Monday)
+
+### Constraints
+- Only staff roles (operator, editor, change_approver_1, change_approver_2, admin) can be assigned to shifts.
+- Only admin and change_approver_1/2 can manage config, templates, and assignments.
+- One assignment per user per day (replacing any existing for that user+date).
+
+### Current State Notes
+- No shift or schedule feature existed. Auth and design system (change_management layout, design tokens) are in place.
+
+### Proposed Design
+
+#### API / Route changes
+- `GET /shift-scheduler/` — index (calendar); `@login_required`, staff can view.
+- `GET/POST /shift-scheduler/config` — config form; manage role only.
+- `GET /shift-scheduler/templates`, `GET/POST /shift-scheduler/templates/create`, `GET/POST /shift-scheduler/templates/<id>/edit`, `POST /shift-scheduler/templates/<id>/delete` — template CRUD; manage only.
+- `GET/POST /shift-scheduler/assign` — assign form; manage only.
+- `GET/POST /shift-scheduler/assignment/<id>/change`, `POST /shift-scheduler/assignment/<id>/delete` — change/delete assignment; manage only.
+- `GET /shift-scheduler/api/assignments?start=&end=` — JSON events for FullCalendar; staff can view.
+
+#### Data model / SQL changes
+- `shift_schedule_config`: id, work_mode, business_start_time, business_end_time, timezone, updated_at (singleton).
+- `shift_templates`: id, name, start_time, end_time, color.
+- `shift_assignments`: id, user_id, shift_template_id, date, created_by, created_at; UNIQUE(user_id, date).
+
+#### UI / Template changes
+- Nav link "Shift Scheduler" (visible when `current_user_can_view_shifts`).
+- Index: breadcrumb, card header, FullCalendar (week/month), sidebar with config summary.
+- Config, templates list/form, assign form, assignment change form — all with breadcrumb, card, form-group, CSRF.
+
+### Acceptance Criteria
+- [x] Approver or admin can open Shift Scheduler and see calendar; when permitted, config and assign actions are available.
+- [x] Config: work mode (24h / business hours) and business start/end and timezone are editable and persisted.
+- [x] Assignments: approver/admin can assign a staff user to a shift template for a date; can change or remove assignment.
+- [x] Empty slots: time slots with no assignment are visible as calendar gaps (no event).
+- [x] All relevant forms use CSRF; routes use `@login_required` and role checks; layout and design system classes used.
+
+### Verification Evidence
+- Implemented: blueprint `shift_scheduler`, `app_db.shift_scheduler`, ORM models `ShiftScheduleConfig`, `ShiftTemplate`, `ShiftAssignment`; `ROLES_SHIFT_MANAGE`, `can_manage_shifts`, `can_view_shifts`; context processor flags; FullCalendar + Alpine on index; SPEC and ROLES docs updated.
+
+---
+
 ## SPEC-NEW: User Notification System
 
 ### Metadata

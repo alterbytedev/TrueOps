@@ -48,6 +48,7 @@ All capability sets live in `app_db/user_roles.py`. Use these constants or the h
 | `ROLES_CAN_VIEW_ADMIN`       | admin, auditor | Can open Admin panel (auditor is view-only). |
 | `ROLES_AUDITOR`              | auditor | View-only admin access. |
 | `ROLES_REQUESTOR`            | requestor | Requestor; limited to own tickets and limited nav. |
+| `ROLES_SHIFT_MANAGE`         | admin, change_approver_1, change_approver_2 | Assign/change shifts; configure work hours (Shift Scheduler). |
 
 ## Helper functions
 
@@ -66,6 +67,8 @@ Import from `app_db` and call with a role string (e.g. `current_user.role` or `g
 | `can_view_admin(role)` | Role can view the Admin panel (admin or auditor). |
 | `is_auditor(role)` | Role is auditor (view-only admin). |
 | `is_requestor(role)` | Role is requestor (limited to own tickets; limited nav). |
+| `can_manage_shifts(role)` | Role can assign/change shifts and configure work hours. |
+| `can_view_shifts(role)` | Role can view the shift schedule (staff). |
 
 ## Template permission flags (context processor)
 
@@ -81,6 +84,8 @@ The app injects these booleans into every template so you can avoid hardcoded ro
 - `current_user_can_approve_change_stage1`
 - `current_user_can_approve_change_stage2`
 - `current_user_can_mark_change_complete`
+- `current_user_can_manage_shifts`
+- `current_user_can_view_shifts`
 
 Use these instead of `current_user.role in ['...']` or `current_user.role == 'admin'`.
 

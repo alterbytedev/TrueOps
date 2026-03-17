@@ -522,3 +522,82 @@ class UserNotification(db.Model):
 
     def __repr__(self) -> str:
         return f"<UserNotification id={self.id} user_id={self.user_id} type={self.notification_type!r}>"
+
+
+# --- Shift Scheduler ---
+
+WORK_MODE_24H = "24h"
+WORK_MODE_BUSINESS_HOURS = "business_hours"
+SHIFT_WORK_MODES = (WORK_MODE_24H, WORK_MODE_BUSINESS_HOURS)
+
+
+class ShiftScheduleConfig(db.Model):
+    """Singleton config for shift scheduler: work mode and business hours."""
+
+    __tablename__ = "shift_schedule_config"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    work_mode: str = db.Column(db.String(32), nullable=False, default=WORK_MODE_24H)
+    business_start_time = db.Column(db.Time, nullable=True)  # e.g. 09:00
+    business_end_time = db.Column(db.Time, nullable=True)  # e.g. 17:00
+    timezone: str = db.Column(db.String(64), nullable=False, default="UTC")
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        server_default=db.func.now(),
+        onupdate=db.func.now(),
+        nullable=False,
+    )
+
+    def __repr__(self) -> str:
+        return f"<ShiftScheduleConfig id={self.id} work_mode={self.work_mode!r}>"
+
+
+class ShiftTemplate(db.Model):
+    """Reusable shift slot definition (e.g. Morning 06:00–14:00, Night 22:00–06:00)."""
+
+    __tablename__ = "shift_templates"
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    name: str = db.Column(db.String(100), nullable=False)
+    start_time = db.Column(db.Time, nullable=False)
+    end_time = db.Column(db.Time, nullable=False)
+    color: str | None = db.Column(db.String(20), nullable=True)  # e.g. #3b82f6 or CSS color name
+
+    assignments = db.relationship(
+        "ShiftAssignment",
+        back_populates="shift_template",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self) -> str:
+        return f"<ShiftTemplate id={self.id} name={self.name!r}>"
+
+
+class ShiftAssignment(db.Model):
+    """Assignment of a user to a shift template on a specific date (one per user per day)."""
+
+    __tablename__ = "shift_assignments"
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "date", name="uq_shift_assignments_user_date"),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    shift_template_id: int = db.Column(
+        db.Integer,
+        db.ForeignKey("shift_templates.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    date = db.Column(db.Date, nullable=False, index=True)
+    created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False,
+    )
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    created_by_user = db.relationship("User", foreign_keys=[created_by])
+    shift_template = db.relationship("ShiftTemplate", back_populates="assignments")
+
+    def __repr__(self) -> str:
+        return f"<ShiftAssignment id={self.id} user_id={self.user_id} date={self.date}>"

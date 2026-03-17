@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if template else 'New' }} Shift Template{% endblock %}
+{% block body_class %}content-top shift-scheduler-page shift-scheduler-template-form-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="shift-scheduler-wrapper">
+        <nav class="shift-scheduler-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('shift_scheduler.index') }}" class="shift-scheduler-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Shift Scheduler
+            </a>
+            <span class="shift-scheduler-breadcrumb-sep" aria-hidden="true">/</span>
+            <a href="{{ url_for('shift_scheduler.templates_list') }}" class="shift-scheduler-back">Templates</a>
+            <span class="shift-scheduler-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="shift-scheduler-breadcrumb-current">{{ 'Edit' if template else 'New' }}</span>
+        </nav>
+
+        <div class="shift-scheduler-card">
+            <header class="shift-scheduler-header">
+                <div class="shift-scheduler-header-icon" aria-hidden="true">
+                    <i data-lucide="{{ 'edit' if template else 'plus' }}"></i>
+                </div>
+                <div>
+                    <h1 class="shift-scheduler-title">{{ 'Edit' if template else 'New' }} Shift Template</h1>
+                    <p class="shift-scheduler-subtitle">{{ 'Update' if template else 'Create' }} a reusable shift slot (e.g. Morning 06:00–14:00).</p>
+                </div>
+            </header>
+
+            <form action="{{ url_for('shift_scheduler.template_edit', template_id=template.id) if template else url_for('shift_scheduler.template_create') }}" method="POST" class="shift-scheduler-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="shift-scheduler-main shift-scheduler-main-standalone">
+                    <section class="shift-scheduler-section" role="group" aria-labelledby="section-details">
+                        <h2 class="shift-scheduler-section-title" id="section-details">
+                            <i data-lucide="clock" aria-hidden="true"></i>
+                            Details
+                        </h2>
+                        <div class="form-group">
+                            <label class="form-label" for="name">Name</label>
+                            <input class="form-control" type="text" name="name" id="name" required
+                                   value="{{ template.name if template else '' }}" placeholder="e.g. Morning">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="start_time">Start time</label>
+                            <input class="form-control" type="time" name="start_time" id="start_time" required
+                                   value="{{ template.start_time.strftime('%H:%M') if template else '09:00' }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="end_time">End time</label>
+                            <input class="form-control" type="time" name="end_time" id="end_time" required
+                                   value="{{ template.end_time.strftime('%H:%M') if template else '17:00' }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="color">Color (optional)</label>
+                            <input class="form-control" type="text" name="color" id="color"
+                                   value="{{ template.color or '' }}" placeholder="e.g. #3b82f6">
+                        </div>
+                    </section>
+                </div>
+                <footer class="shift-scheduler-footer">
+                    <div class="shift-scheduler-actions">
+                        <button type="submit" class="btn btn-primary">{{ 'Update' if template else 'Create' }}</button>
+                        <a href="{{ url_for('shift_scheduler.templates_list') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

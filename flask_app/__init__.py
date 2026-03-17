@@ -28,9 +28,11 @@ from app_db import (
     can_approve_change_stage1,
     can_approve_change_stage2,
     can_manage_docs,
+    can_manage_shifts,
     can_mark_change_complete,
     can_see_example_features,
     can_view_admin,
+    can_view_shifts,
     count_unread,
     db,
     ensure_notifications_table,
@@ -54,6 +56,7 @@ from app_db.change_management import (
 )
 from app_db.personal_notes import ensure_personal_notes_tables
 from app_db.service_desk import ensure_service_desk_tables
+from app_db.shift_scheduler import ensure_shift_scheduler_tables, _ensure_config_row
 from flask_app.extensions import csrf, limiter, login_manager
 from flask_app.logging_config import configure_logging
 from flask_app.routes.admin import bp as admin_bp
@@ -67,6 +70,7 @@ from flask_app.routes.home import bp as home_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
 from flask_app.routes.notifications import bp as notifications_bp
 from flask_app.routes.service_desk import bp as service_desk_bp
+from flask_app.routes.shift_scheduler import bp as shift_scheduler_bp
 from lib.markdown_utils import markdown_to_safe_html
 
 logger = logging.getLogger(__name__)
@@ -151,6 +155,8 @@ def create_app() -> Flask:
             "current_user_can_approve_change_stage1": can_approve_change_stage1(role),
             "current_user_can_approve_change_stage2": can_approve_change_stage2(role),
             "current_user_can_mark_change_complete": can_mark_change_complete(role),
+            "current_user_can_manage_shifts": can_manage_shifts(role),
+            "current_user_can_view_shifts": can_view_shifts(role),
             "current_user_unread_notifications": unread_count,
         }
 
@@ -236,6 +242,7 @@ def create_app() -> Flask:
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)
     app.register_blueprint(service_desk_bp)
+    app.register_blueprint(shift_scheduler_bp)
     app.register_blueprint(notifications_bp)
 
     # ── Jinja filters ─────────────────────────────────────────────────────────
@@ -258,5 +265,7 @@ def create_app() -> Flask:
         ensure_service_desk_tables()
         ensure_personal_notes_tables()
         ensure_notifications_table()
+        ensure_shift_scheduler_tables()
+        _ensure_config_row()
 
     return app

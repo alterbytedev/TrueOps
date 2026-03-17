@@ -1,0 +1,468 @@
+/* Shift Scheduler — layout and components. See AGENTS.md §8.5. */
+
+/* Full width layout for all shift-scheduler pages */
+body.shift-scheduler-index-page .container,
+body.shift-scheduler-config-page .container,
+body.shift-scheduler-templates-page .container,
+body.shift-scheduler-template-form-page .container,
+body.shift-scheduler-assign-page .container,
+body.shift-scheduler-assignment-change-page .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding-left: var(--content-padding) !important;
+    padding-right: var(--content-padding) !important;
+}
+
+body.shift-scheduler-index-page .container .container,
+body.shift-scheduler-config-page .container .container,
+body.shift-scheduler-templates-page .container .container,
+body.shift-scheduler-template-form-page .container .container,
+body.shift-scheduler-assign-page .container .container,
+body.shift-scheduler-assignment-change-page .container .container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    max-width: 100% !important;
+}
+
+.shift-scheduler-wrapper {
+    width: 100%;
+    max-width: 100% !important;
+    margin: 0 auto;
+    padding: 0 var(--content-padding) 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.shift-scheduler-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    flex-wrap: wrap;
+}
+
+.shift-scheduler-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--muted-foreground);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.35rem 0;
+    border-radius: var(--radius);
+    transition: color var(--transition), background var(--transition);
+}
+
+.shift-scheduler-back:hover {
+    color: var(--foreground);
+}
+
+.shift-scheduler-breadcrumb-sep {
+    color: var(--border);
+    font-weight: 300;
+}
+
+.shift-scheduler-breadcrumb-current {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.shift-scheduler-card {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 0;
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+}
+
+.shift-scheduler-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1.75rem 2rem;
+    background: linear-gradient(135deg, var(--background) 0%, var(--muted) 100%);
+    border-bottom: 1px solid var(--border);
+}
+
+.shift-scheduler-header-icon {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--foreground);
+    color: var(--background);
+    border-radius: var(--radius-lg);
+}
+
+.shift-scheduler-header-icon .lucide {
+    width: 20px;
+    height: 20px;
+}
+
+.shift-scheduler-header-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.shift-scheduler-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem 0;
+    color: var(--foreground);
+}
+
+.shift-scheduler-subtitle {
+    font-size: 0.9375rem;
+    color: var(--muted-foreground);
+    margin: 0;
+}
+
+.shift-scheduler-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.shift-scheduler-header-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+}
+
+.shift-scheduler-grid {
+    display: grid;
+    grid-template-columns: 1fr minmax(280px, 360px);
+    gap: 2rem;
+    padding: 1.75rem 2rem;
+}
+
+.shift-scheduler-main {
+    min-width: 0;
+}
+
+.shift-scheduler-main-standalone {
+    padding: 0 2rem 1.75rem;
+}
+
+.shift-scheduler-section {
+    margin-bottom: 2rem;
+}
+
+.shift-scheduler-section:last-child {
+    margin-bottom: 0;
+}
+
+.shift-scheduler-section-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin: 0 0 1.25rem 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.shift-scheduler-section-title .lucide {
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.8;
+}
+
+/* Section bar (title + controls row) */
+.shift-scheduler-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0 1.25rem 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.shift-scheduler-section-bar .shift-scheduler-section-title {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    flex: 0 0 auto;
+}
+
+.shift-scheduler-section-bar .shift-scheduler-toolbar {
+    margin: 0;
+}
+
+.shift-scheduler-sidebar {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.shift-scheduler-sidebar-card {
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+}
+
+.shift-scheduler-sidebar-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin: 0 0 0.75rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.shift-scheduler-sidebar-title .lucide {
+    width: 1rem;
+    height: 1rem;
+}
+
+.shift-scheduler-dl {
+    margin: 0;
+    font-size: 0.9375rem;
+}
+
+.shift-scheduler-dl dt {
+    font-weight: 500;
+    color: var(--muted-foreground);
+    margin-top: 0.5rem;
+}
+
+.shift-scheduler-dl dt:first-child {
+    margin-top: 0;
+}
+
+.shift-scheduler-dl dd {
+    margin: 0.15rem 0 0 0;
+    color: var(--foreground);
+}
+
+.shift-scheduler-hint {
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+    margin: 0.75rem 0 0 0;
+}
+
+.shift-scheduler-sidebar-list {
+    margin: 0;
+    padding-left: 1.15rem;
+    font-size: 0.9375rem;
+    color: var(--foreground);
+}
+
+.shift-scheduler-sidebar-list li {
+    margin: 0.5rem 0;
+    color: var(--muted-foreground);
+}
+
+.shift-scheduler-sidebar-list strong {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.shift-scheduler-form .form-group {
+    margin-bottom: 1.25rem;
+}
+
+.shift-scheduler-footer {
+    border-top: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+}
+
+.shift-scheduler-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.shift-scheduler-actions .btn {
+    min-height: 2.75rem;
+}
+
+/* Calendar */
+.shift-scheduler-calendar {
+    margin-top: 0.5rem;
+}
+
+.shift-scheduler-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.shift-scheduler-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.shift-scheduler-toolbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.shift-scheduler-toolbar-title {
+    font-size: 1rem;
+    font-weight: 600;
+    min-width: 10rem;
+    text-align: center;
+    padding: 0 0.25rem;
+}
+
+.shift-scheduler-view-select {
+    width: auto;
+    min-width: 6rem;
+}
+
+.shift-calendar-el {
+    min-height: 400px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    overflow: hidden;
+    padding: 0.5rem;
+}
+
+.shift-scheduler-calendar-loading {
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted-foreground);
+}
+
+/* Table */
+.shift-scheduler-table-wrap {
+    overflow-x: auto;
+}
+
+.shift-scheduler-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.shift-scheduler-table th,
+.shift-scheduler-table td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.shift-scheduler-table th {
+    font-weight: 600;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.shift-scheduler-table td {
+    color: var(--foreground);
+}
+
+.shift-scheduler-inline-form {
+    display: inline;
+    margin-left: 0.5rem;
+}
+
+.shift-scheduler-color-swatch {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--radius);
+    vertical-align: middle;
+    margin-right: 0.25rem;
+}
+
+.shift-scheduler-empty {
+    color: var(--muted-foreground);
+    margin: 0;
+}
+
+@media (max-width: 960px) {
+    .shift-scheduler-grid {
+        grid-template-columns: 1fr;
+        padding: 1.25rem 1.5rem;
+    }
+
+    .shift-scheduler-sidebar {
+        position: static;
+    }
+
+    .shift-scheduler-header {
+        flex-direction: column;
+        padding: 1.25rem 1.5rem;
+    }
+
+    .shift-scheduler-header-actions {
+        width: 100%;
+    }
+
+    .shift-scheduler-header-actions .btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .shift-scheduler-section-bar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .shift-scheduler-toolbar {
+        justify-content: space-between;
+    }
+
+    .shift-scheduler-nav,
+    .shift-scheduler-toolbar-actions {
+        flex-wrap: wrap;
+    }
+
+    .shift-scheduler-toolbar-title {
+        min-width: 8rem;
+        text-align: left;
+    }
+
+    .shift-scheduler-footer {
+        padding: 1.25rem 1.5rem;
+    }
+
+    .shift-scheduler-actions {
+        flex-direction: column;
+    }
+
+    .shift-scheduler-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .shift-scheduler-main-standalone {
+        padding: 0 1.5rem 1.25rem;
+    }
+}

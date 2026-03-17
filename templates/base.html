@@ -38,6 +38,9 @@
             {% if not current_user_is_requestor %}
             <a href="{{ url_for('change_management.index') }}" @click="menuOpen = false">Change Management</a>
             {% endif %}
+            {% if current_user_can_view_shifts %}
+            <a href="{{ url_for('shift_scheduler.index') }}" @click="menuOpen = false">Shift Scheduler</a>
+            {% endif %}
             <!-- {% if current_user_can_see_example_features %}
             <div class="nav-dropdown" :class="{ 'open': openDropdownId === 'example' }" @click.outside="openDropdownId = null">
                 <button class="nav-dropdown-toggle" type="button" @click.stop="openDropdownId = openDropdownId === 'example' ? null : 'example'">

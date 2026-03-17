@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Shift Scheduler Config{% endblock %}
+{% block body_class %}content-top shift-scheduler-page shift-scheduler-config-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="shift-scheduler-wrapper">
+        <nav class="shift-scheduler-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('shift_scheduler.index') }}" class="shift-scheduler-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Shift Scheduler
+            </a>
+            <span class="shift-scheduler-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="shift-scheduler-breadcrumb-current">Config</span>
+        </nav>
+
+        <div class="shift-scheduler-card">
+            <header class="shift-scheduler-header">
+                <div class="shift-scheduler-header-icon" aria-hidden="true">
+                    <i data-lucide="settings"></i>
+                </div>
+                <div>
+                    <h1 class="shift-scheduler-title">Shift Schedule Config</h1>
+                    <p class="shift-scheduler-subtitle">Set work mode (24h or business hours) and timezone.</p>
+                </div>
+            </header>
+
+            <form action="{{ url_for('shift_scheduler.config') }}" method="POST" class="shift-scheduler-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="shift-scheduler-grid">
+                    <div class="shift-scheduler-main">
+                        <section class="shift-scheduler-section" role="group" aria-labelledby="section-work-mode">
+                            <h2 class="shift-scheduler-section-title" id="section-work-mode">
+                                <i data-lucide="clock" aria-hidden="true"></i>
+                                Work Mode
+                            </h2>
+                            <div class="form-group">
+                                <label class="form-label" for="work_mode">Mode</label>
+                                <select class="form-control form-select" name="work_mode" id="work_mode" required>
+                                    <option value="24h" {% if config and config.work_mode == '24h' %}selected{% endif %}>24 hours</option>
+                                    <option value="business_hours" {% if config and config.work_mode == 'business_hours' %}selected{% endif %}>Business hours (9-to-5 style)</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="business-hours-fields">
+                                <label class="form-label" for="business_start_time">Business start time</label>
+                                <input class="form-control" type="time" name="business_start_time" id="business_start_time"
+                                       value="{% if config and config.business_start_time %}{{ config.business_start_time.strftime('%H:%M') }}{% else %}09:00{% endif %}">
+                                <label class="form-label" for="business_end_time">Business end time</label>
+                                <input class="form-control" type="time" name="business_end_time" id="business_end_time"
+                                       value="{% if config and config.business_end_time %}{{ config.business_end_time.strftime('%H:%M') }}{% else %}17:00{% endif %}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="timezone">Timezone (IANA)</label>
+                                <input class="form-control" type="text" name="timezone" id="timezone"
+                                       value="{{ config.timezone if config else 'UTC' }}" placeholder="e.g. UTC, America/New_York">
+                            </div>
+                        </section>
+                    </div>
+                    <aside class="shift-scheduler-sidebar">
+                        <div class="shift-scheduler-sidebar-card">
+                            <h3 class="shift-scheduler-sidebar-title"><i data-lucide="info" aria-hidden="true"></i> Info</h3>
+                            <p class="shift-scheduler-hint">24h: shifts can be assigned any time. Business hours: only slots within the configured window are considered in scope.</p>
+                        </div>
+                    </aside>
+                </div>
+                <footer class="shift-scheduler-footer">
+                    <div class="shift-scheduler-actions">
+                        <button type="submit" class="btn btn-primary">Save config</button>
+                        <a href="{{ url_for('shift_scheduler.index') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

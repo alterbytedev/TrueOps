@@ -74,6 +74,9 @@ ROLES_AUDITOR = frozenset({"auditor"})
 # Requestor — limited to own tickets; limited nav (ITOM-style).
 ROLES_REQUESTOR = frozenset({"requestor"})
 
+# Shift Scheduler: who can assign/change shifts and configure work hours (same as change approvers).
+ROLES_SHIFT_MANAGE = frozenset({"admin", "change_approver_1", "change_approver_2"})
+
 
 def normalize_role(value: str | None) -> str:
     """Return a valid role string; unknown values fall back to DEFAULT_ROLE."""
@@ -136,6 +139,16 @@ def can_view_admin(role: str) -> bool:
 def is_auditor(role: str) -> bool:
     """True if this role is auditor (view-only admin access)."""
     return normalize_role(role) in ROLES_AUDITOR
+
+
+def can_manage_shifts(role: str) -> bool:
+    """True if this role can assign/change shifts and configure work hours."""
+    return normalize_role(role) in ROLES_SHIFT_MANAGE
+
+
+def can_view_shifts(role: str) -> bool:
+    """True if this role can view the shift schedule (staff)."""
+    return normalize_role(role) in ROLES_SERVICE_DESK_STAFF
 
 
 def ensure_user_role_column():
