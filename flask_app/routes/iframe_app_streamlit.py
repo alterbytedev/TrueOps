@@ -6,7 +6,7 @@ from flask_login import login_required
 bp = Blueprint("iframe_app_streamlit", __name__)
 
 
-@bp.route("/iframe-app-streamlit")
+@bp.route("/analytics")
 @login_required
 def iframe_app_streamlit():
     streamlit_port = os.environ.get("STREAMLIT_PORT", "8501")

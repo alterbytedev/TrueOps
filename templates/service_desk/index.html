@@ -56,9 +56,6 @@
                 {% if unassigned %}
                 <input type="hidden" name="unassigned" value="1">
                 {% endif %}
-                {% if sla %}
-                <input type="hidden" name="sla" value="{{ sla }}">
-                {% endif %}
                 <div class="service-desk-filters-row">
                     <div class="service-desk-search-wrapper">
                         <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
@@ -87,6 +84,12 @@
                         {% for value in statuses %}
                         <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
                         {% endfor %}
+                    </select>
+                    <select name="sla" class="form-control form-select service-desk-filter-select" x-model="sla">
+                        <option value="">Any SLA</option>
+                        <option value="on_track" {% if sla == 'on_track' %}selected{% endif %}>On track</option>
+                        <option value="warning" {% if sla == 'warning' %}selected{% endif %}>Warning (at risk)</option>
+                        <option value="breached" {% if sla == 'breached' %}selected{% endif %}>Breached</option>
                     </select>
                     <div class="service-desk-per-page-wrapper">
                         <span class="service-desk-per-page-label">Per page</span>

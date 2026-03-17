@@ -344,9 +344,6 @@ def list_tickets(
     if requester_id:
         q = q.filter(ServiceDeskTicket.requester_id == requester_id)
 
-    # When filtering by SLA bucket, restrict to tickets that have an SLA state and filter in memory
-    if sla and sla in VALID_SLA_FILTERS:
-        q = q.filter(ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES))
     q = q.order_by(ServiceDeskTicket.updated_at.desc(), ServiceDeskTicket.id.desc())
 
     safe_per_page = max(1, min(100, per_page or 12))
@@ -680,13 +677,15 @@ def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, obj
     db.session.commit()
 
 
+# Active-only for SLA: exclude resolved and closed so counters show only open work.
 _SLA_COUNT_STATUSES = ("open", "in_progress", "pending")
+_SLA_EXCLUDED_STATUSES = ("resolved", "closed")
 
 
 def count_sla_on_track() -> int:
-    """Count open/pending tickets with elapsed active time under 90% of SLA target."""
+    """Count active tickets (open, in progress, pending) with elapsed under 90% of SLA target. Excludes resolved and closed."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
@@ -701,9 +700,9 @@ def count_sla_on_track() -> int:
 
 
 def count_sla_warning() -> int:
-    """Count open/pending tickets at or above 90% of SLA target but not yet breached."""
+    """Count active tickets at or above 90% of SLA target but not yet breached. Excludes resolved and closed."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
@@ -718,9 +717,9 @@ def count_sla_warning() -> int:
 
 
 def count_sla_breached() -> int:
-    """Count open/pending tickets over SLA (elapsed >= target)."""
+    """Count active tickets over SLA (elapsed >= target). Excludes resolved and closed."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
