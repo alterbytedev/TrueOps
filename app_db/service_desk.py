@@ -302,7 +302,7 @@ def list_tickets(
     assignee_id: int | None = None,
     requester_id: int | None = None,
     unassigned: bool = False,
-    per_page: int = 24,
+    per_page: int = 12,
     page: int = 1,
 ) -> Dict[str, object]:
     q = ServiceDeskTicket.query
@@ -340,7 +340,7 @@ def list_tickets(
     if requester_id:
         q = q.filter(ServiceDeskTicket.requester_id == requester_id)
 
-    safe_per_page = max(1, min(100, per_page or 24))
+    safe_per_page = max(1, min(100, per_page or 12))
     safe_page = max(1, page or 1)
     total = q.count()
     items = (
@@ -351,6 +351,7 @@ def list_tickets(
     )
     has_next = safe_page * safe_per_page < total
     has_prev = safe_page > 1
+    total_pages = max(1, (total + safe_per_page - 1) // safe_per_page)
     return {
         "items": items,
         "total": total,
@@ -358,6 +359,7 @@ def list_tickets(
         "page": safe_page,
         "has_next": has_next,
         "has_prev": has_prev,
+        "total_pages": total_pages,
     }
 
 

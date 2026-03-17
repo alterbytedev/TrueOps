@@ -32,132 +32,95 @@
                 </div>
             </header>
 
-            <form method="GET" action="{{ url_for('service_desk.index') }}" class="service-desk-index-filters">
+            <form method="GET" action="{{ url_for('service_desk.index') }}" class="service-desk-index-filters"
+                  x-data="{
+                    search: {{ search|tojson }},
+                    type: {{ ticket_type|tojson }},
+                    priority: {{ priority|tojson }},
+                    status: {{ status|tojson }},
+                    perPage: {{ result['per_page']|tojson }},
+                    defaultPerPage: 12,
+                    resetUrl: {{ (url_for('service_desk.index', unassigned=1) if unassigned else url_for('service_desk.index'))|tojson }},
+                    get hasActiveFilters() {
+                      return (this.search && this.search.trim() !== '') ||
+                             (this.type !== '') ||
+                             (this.priority !== '') ||
+                             (this.status !== '') ||
+                             (this.perPage !== this.defaultPerPage);
+                    }
+                  }"
+                  x-ref="filterForm">
                 <input type="hidden" name="page" value="1">
                 {% if unassigned %}
                 <input type="hidden" name="unassigned" value="1">
                 {% endif %}
                 <div class="service-desk-filters-row">
-                    <div class="service-desk-search-wrapper">
-                        <i data-lucide="search" class="search-icon"></i>
-                        <input name="q" value="{{ search }}" type="search" placeholder="Search by ticket ID, title, category, or description" class="form-control service-desk-search-input">
+                    <div class="service-desk-filter-group service-desk-filter-group--search">
+                        <label for="sd-filter-q" class="service-desk-filter-label">Search</label>
+                        <div class="service-desk-search-wrapper">
+                            <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
+                            <input id="sd-filter-q" name="q" type="search" placeholder="ID, title, category…"
+                                   class="form-control service-desk-search-input"
+                                   x-model="search"
+                                   autocomplete="off">
+                        </div>
                     </div>
-                    <select name="type" class="form-control form-select service-desk-filter-select">
-                        <option value="">Any type</option>
-                        {% for value in types %}
-                        <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>
-                            {{ 'Incident' if value == 'incident' else 'Service Request' }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                    <select name="priority" class="form-control form-select service-desk-filter-select">
-                        <option value="">Any priority</option>
-                        {% for value in priorities %}
-                        <option value="{{ value }}" {% if priority == value %}selected{% endif %}>{{ value.title() }}</option>
-                        {% endfor %}
-                    </select>
-                    <select name="status" class="form-control form-select service-desk-filter-select">
-                        <option value="">Any status</option>
-                        <option value="active" {% if status == 'active' %}selected{% endif %}>Active (Open, In Progress, Pending)</option>
-                        {% for value in statuses %}
-                        <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
-                        {% endfor %}
-                    </select>
-                    <div class="service-desk-per-page-wrapper">
-                        <span class="service-desk-per-page-label">Per page</span>
-                        <select name="per_page" onchange="this.form.submit()" class="form-control form-select service-desk-per-page-select">
-                            {% for opt in per_page_options %}
-                            <option value="{{ opt }}" {% if result['per_page'] == opt %}selected{% endif %}>{{ opt }}</option>
+                    <div class="service-desk-filter-group">
+                        <label for="sd-filter-type" class="service-desk-filter-label">Type</label>
+                        <select id="sd-filter-type" name="type" class="form-control form-select service-desk-filter-select" x-model="type">
+                            <option value="">Any type</option>
+                            {% for value in types %}
+                            <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>
+                                {{ 'Incident' if value == 'incident' else 'Service Request' }}
+                            </option>
                             {% endfor %}
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-secondary service-desk-apply-btn">
-                        Apply Filter
-                    </button>
-                </div>
-            </form>
-
-            <div class="service-desk-table-wrapper" x-data="{ go(url) { if (url) location.href = url; } }">
-                <table class="service-desk-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Title</th>
-                            <th>Type</th>
-                            <th>Priority</th>
-                            <th>Status</th>
-                            <th>SLA</th>
-                            <th>Requester</th>
-                            {% if not is_requestor_portal %}
-                            <th>Assignee</th>
-                            {% endif %}
-                            <th>Updated</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for ticket in result['items'] %}
-                        <tr class="service-desk-table-row" data-href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
-                            <td>{{ ticket.display_number }}</td>
-                            <td>
-                                <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-table-link">{{ ticket.title }}</a>
-                            </td>
-                            <td>
-                                {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
-                            </td>
-                            <td><span class="service-desk-pill service-desk-pill--priority">{{ ticket.priority }}</span></td>
-                            <td><span class="service-desk-pill service-desk-pill--status">{{ ticket.status }}</span></td>
-                            <td>
-                                {% set s = sla_states.get(ticket.id) %}
-                                {% if s %}
-                                <span class="sd-sla-pill sd-sla-pill--{{ 'breached' if s.breached else ('at_risk' if s.at_risk else 'on_track') }}">
-                                    {{ 'Breached' if s.breached else ('At risk' if s.at_risk else 'On track') }}{% if s.escalated and (s.breached or s.at_risk) %} <span class="sd-sla-pill-esc">Escalated</span>{% endif %}
-                                </span>
-                                {% else %}
-                                —
-                                {% endif %}
-                            </td>
-                            <td>{{ users.get(ticket.requester_id, 'Unknown') }}</td>
-                            {% if not is_requestor_portal %}
-                            <td>{{ users.get(ticket.assignee_id, 'Unassigned') if ticket.assignee_id else 'Unassigned' }}</td>
-                            {% endif %}
-                            <td>{{ ticket.updated_at.strftime('%b %d, %Y') if ticket.updated_at else '—' }}</td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="{{ 9 if not is_requestor_portal else 8 }}" class="service-desk-empty-state">
-                                <div class="empty-state-content">
-                                    <i data-lucide="file-x"></i>
-                                    <p>No tickets match your filters.</p>
-                                    <span class="text-muted">Try adjusting your filters or search term.</span>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            {% if result['total'] > 0 %}
-            <footer class="service-desk-index-footer">
-                <div class="service-desk-pagination">
-                    <span class="service-desk-pagination-meta">
-                        Showing <strong>{{ result['per_page'] }}</strong> per page · <strong>{{ result['total'] }}</strong> total
-                    </span>
-                    <div class="service-desk-pagination-links">
-                        {% if result['has_prev'] %}
-                        <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']-1) }}" class="btn btn-secondary btn-small">
-                            <i data-lucide="chevron-left"></i> Previous
+                    <div class="service-desk-filter-group">
+                        <label for="sd-filter-priority" class="service-desk-filter-label">Priority</label>
+                        <select id="sd-filter-priority" name="priority" class="form-control form-select service-desk-filter-select" x-model="priority">
+                            <option value="">Any priority</option>
+                            {% for value in priorities %}
+                            <option value="{{ value }}" {% if priority == value %}selected{% endif %}>{{ value.title() }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="service-desk-filter-group">
+                        <label for="sd-filter-status" class="service-desk-filter-label">Status</label>
+                        <select id="sd-filter-status" name="status" class="form-control form-select service-desk-filter-select" x-model="status">
+                            <option value="">Any status</option>
+                            <option value="active" {% if status == 'active' %}selected{% endif %}>Active (Open, In Progress, Pending)</option>
+                            {% for value in statuses %}
+                            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="service-desk-filter-actions" x-show="hasActiveFilters" x-cloak x-transition>
+                        <a :href="resetUrl" class="btn btn-secondary service-desk-reset-btn" title="Clear all filters">
+                            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                            <span>Reset filters</span>
                         </a>
-                        {% endif %}
-                        {% if result['has_next'] %}
-                        <a href="{{ url_for('service_desk.index', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']+1) }}" class="btn btn-secondary btn-small">
-                            Next <i data-lucide="chevron-right"></i>
-                        </a>
-                        {% endif %}
                     </div>
                 </div>
-            </footer>
-            {% endif %}
+
+                <div class="service-desk-list-htmx service-desk-list-outer"
+                     x-data="{ loading: false }"
+                     @htmx:beforeRequest="loading = true"
+                     @htmx:afterSwap="loading = false; lucide.createIcons({ nodes: document.getElementById('service-desk-list') }); document.getElementById('service-desk-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">
+                    <div x-show="loading" class="service-desk-list-loading" x-cloak aria-hidden="true">
+                        <span class="service-desk-list-loading-spinner" aria-hidden="true"></span>
+                        <span>Loading…</span>
+                    </div>
+                    <div id="service-desk-list"
+                         hx-get="{{ url_for('service_desk.fragment_list') }}"
+                         hx-include="closest form"
+                         hx-trigger="change from:.service-desk-index-filters delay:150ms, input from:.service-desk-search-input delay:350ms"
+                         hx-swap="innerHTML"
+                         hx-push-url="true">
+                        {% include "service_desk/_list_fragment.html" %}
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>

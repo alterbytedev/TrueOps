@@ -695,14 +695,39 @@ body.service-desk-edit-page .container .container {
 .service-desk-filters-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
+    align-items: flex-end;
+    gap: 1.25rem 1.5rem;
+}
+
+/* Filter group: label + control */
+.service-desk-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.service-desk-filter-group--search {
+    flex: 1;
+    min-width: 200px;
+}
+
+.service-desk-filter-group--per-page {
+    flex: 0 0 auto;
+}
+
+.service-desk-filter-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    line-height: 1.2;
 }
 
 .service-desk-search-wrapper {
     position: relative;
-    flex: 1;
-    min-width: 240px;
+    min-width: 0;
 }
 
 .service-desk-search-wrapper .search-icon {
@@ -720,32 +745,43 @@ body.service-desk-edit-page .container .container {
     padding-left: 2.25rem !important;
     height: 2.5rem;
     max-width: none;
+    width: 100%;
 }
 
 .service-desk-filter-select {
-    width: auto;
-    min-width: 150px;
+    width: 100%;
+    min-width: 140px;
+    max-width: 180px;
     height: 2.5rem;
     font-size: 0.875rem;
-}
-
-.service-desk-per-page-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.service-desk-per-page-label {
-    font-size: 0.8125rem;
-    color: var(--muted-foreground);
-    font-weight: 500;
-    white-space: nowrap;
 }
 
 .service-desk-per-page-select {
     width: auto;
     min-width: 4.5rem;
     height: 2.5rem;
+}
+
+.service-desk-filter-actions {
+    display: flex;
+    align-items: flex-end;
+    margin-left: auto;
+    padding-bottom: 1px;
+}
+
+.service-desk-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.service-desk-reset-btn .lucide {
+    width: 1rem;
+    height: 1rem;
 }
 
 .service-desk-apply-btn {
@@ -906,6 +942,77 @@ body.service-desk-edit-page .container .container {
     background: color-mix(in srgb, var(--muted) 10%, transparent);
 }
 
+.service-desk-index-footer .service-desk-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.service-desk-footer-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+.service-desk-footer-per-page {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.service-desk-footer-per-page-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+}
+
+.service-desk-footer-per-page-select {
+    min-height: 2.25rem;
+    padding: 0.375rem 2rem 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    width: auto;
+    min-width: 4rem;
+}
+
+/* HTMX list: loading overlay */
+.service-desk-list-outer {
+    position: relative;
+}
+
+.service-desk-list-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    background: color-mix(in srgb, var(--background) 85%, transparent);
+    z-index: 10;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.service-desk-list-loading-spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent-color);
+    border-radius: 50%;
+    animation: service-desk-spin 0.6s linear infinite;
+}
+
+@keyframes service-desk-spin {
+    to { transform: rotate(360deg); }
+}
+
 .service-desk-empty-row td {
     padding: 2.5rem 1rem !important;
     text-align: center;
@@ -979,14 +1086,11 @@ body.service-desk-edit-page .container .container {
 }
 
 /* ===== Pagination ===== */
-.service-desk-pagination {
+.service-desk-pagination-links {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     align-items: center;
-    gap: 1rem;
-    margin: 0;
-    padding: 0;
-    border: none;
 }
 
 .service-desk-pagination-meta {
@@ -994,9 +1098,42 @@ body.service-desk-edit-page .container .container {
     color: var(--muted-foreground);
 }
 
-.service-desk-pagination-links {
+.service-desk-pagination-pages {
     display: flex;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.service-desk-pagination-page {
+    min-width: 2.25rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    text-align: center;
+}
+
+.service-desk-pagination-page--current {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.25rem;
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--background));
+    border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
+    border-radius: var(--radius-md);
+    pointer-events: none;
+}
+
+.service-desk-pagination-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.25rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
 }
 
 /* ===== Create & Edit — form grid ===== */
@@ -1919,18 +2056,26 @@ body.service-desk-edit-page .container .container {
     .service-desk-filters-row {
         flex-direction: column;
         align-items: stretch;
+        gap: 1rem;
     }
 
-    .service-desk-search-wrapper {
+    .service-desk-filter-group--search {
         min-width: 0;
     }
 
     .service-desk-filter-select {
-        width: 100%;
+        max-width: none;
     }
 
-    .service-desk-per-page-wrapper {
-        justify-content: space-between;
+    .service-desk-filter-actions {
+        margin-left: 0;
+        padding-bottom: 0;
+        justify-content: flex-start;
+    }
+
+    .service-desk-reset-btn {
+        width: 100%;
+        justify-content: center;
     }
 
     .service-desk-table th,
@@ -1939,10 +2084,13 @@ body.service-desk-edit-page .container .container {
         font-size: 0.8125rem;
     }
 
-    .service-desk-pagination {
+    .service-desk-index-footer {
+        padding: 1rem 1.25rem;
+    }
+
+    .service-desk-index-footer .service-desk-pagination {
         flex-direction: column;
         align-items: flex-start;
-        padding: 1rem 1.25rem;
     }
 
     .service-desk-form {

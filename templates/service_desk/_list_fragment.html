@@ -1,0 +1,105 @@
+<div class="service-desk-table-wrapper" x-data="{ go(url) { if (url) location.href = url; } }">
+    <table class="service-desk-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>SLA</th>
+                <th>Requester</th>
+                {% if not is_requestor_portal %}
+                <th>Assignee</th>
+                {% endif %}
+                <th>Updated</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ticket in result['items'] %}
+            <tr class="service-desk-table-row" data-href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
+                <td>{{ ticket.display_number }}</td>
+                <td>
+                    <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-table-link">{{ ticket.title }}</a>
+                </td>
+                <td>
+                    {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}
+                </td>
+                <td><span class="service-desk-pill service-desk-pill--priority">{{ ticket.priority }}</span></td>
+                <td><span class="service-desk-pill service-desk-pill--status">{{ ticket.status }}</span></td>
+                <td>
+                    {% set s = sla_states.get(ticket.id) %}
+                    {% if s %}
+                    <span class="sd-sla-pill sd-sla-pill--{{ 'breached' if s.breached else ('at_risk' if s.at_risk else 'on_track') }}">
+                        {{ 'Breached' if s.breached else ('At risk' if s.at_risk else 'On track') }}{% if s.escalated and (s.breached or s.at_risk) %} <span class="sd-sla-pill-esc">Escalated</span>{% endif %}
+                    </span>
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>{{ users.get(ticket.requester_id, 'Unknown') }}</td>
+                {% if not is_requestor_portal %}
+                <td>{{ users.get(ticket.assignee_id, 'Unassigned') if ticket.assignee_id else 'Unassigned' }}</td>
+                {% endif %}
+                <td>{{ ticket.updated_at.strftime('%b %d, %Y') if ticket.updated_at else '—' }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{{ 9 if not is_requestor_portal else 8 }}" class="service-desk-empty-state">
+                    <div class="empty-state-content">
+                        <i data-lucide="file-x"></i>
+                        <p>No tickets match your filters.</p>
+                        <span class="text-muted">Try adjusting your filters or search term.</span>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if result['total'] > 0 %}
+{% set total_pages = result['total_pages'] %}
+{% set start_item = (result['page'] - 1) * result['per_page'] + 1 %}
+{% set end_item = [result['page'] * result['per_page'], result['total']]|min %}
+<footer class="service-desk-index-footer">
+    <div class="service-desk-pagination">
+        <div class="service-desk-footer-left">
+            <span class="service-desk-pagination-meta">
+                Page <strong>{{ result['page'] }}</strong> of <strong>{{ total_pages }}</strong>
+                · Showing <strong>{{ start_item }}–{{ end_item }}</strong> of <strong>{{ result['total'] }}</strong>
+            </span>
+            <div class="service-desk-footer-per-page">
+                <label for="sd-filter-per-page" class="service-desk-footer-per-page-label">Per page</label>
+                <select id="sd-filter-per-page" name="per_page" class="form-control form-select service-desk-footer-per-page-select">
+                    {% for opt in per_page_options %}
+                    <option value="{{ opt }}" {% if result['per_page'] == opt %}selected{% endif %}>{{ opt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <nav class="service-desk-pagination-links" aria-label="Pagination">
+            {% if result['has_prev'] %}
+            <a href="{{ url_for('service_desk.fragment_list', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']-1) }}"
+               class="btn btn-secondary btn-small service-desk-pagination-btn"
+               hx-get="{{ url_for('service_desk.fragment_list', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']-1) }}"
+               hx-target="#service-desk-list"
+               hx-swap="innerHTML"
+               hx-push-url="true">
+                <i data-lucide="chevron-left" aria-hidden="true"></i> Previous
+            </a>
+            {% endif %}
+            {% if result['has_next'] %}
+            <a href="{{ url_for('service_desk.fragment_list', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']+1) }}"
+               class="btn btn-secondary btn-small service-desk-pagination-btn"
+               hx-get="{{ url_for('service_desk.fragment_list', q=search, type=ticket_type, priority=priority, status=status, assignee_id=assignee_id, unassigned=1 if unassigned else None, per_page=result['per_page'], page=result['page']+1) }}"
+               hx-target="#service-desk-list"
+               hx-swap="innerHTML"
+               hx-push-url="true">
+                Next <i data-lucide="chevron-right" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </nav>
+    </div>
+</footer>
+{% endif %}

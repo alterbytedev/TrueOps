@@ -34,7 +34,7 @@
                     data-add-url="{{ url_for('home.todo_add') }}">
                     <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add" id="todo-add-form" @submit.prevent="addTodo()">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="text" name="text" placeholder="Add a task... Type and press Enter" class="form-control" autocomplete="off" id="todo-input" x-model="addText">
+                        <input type="text" name="text" placeholder="Add task…" class="form-control" autocomplete="off" id="todo-input" x-model="addText">
                     </form>
                     <div class="home-hero-todo-list scrollbar-thin">
                         <template x-if="activeItems.length === 0 && archivedItems.length === 0">
@@ -842,7 +842,7 @@
             },
             toggleItem(item) {
                 var self = this;
-                var url = this.toggleUrlBase + item.id + '/';
+                var url = this.toggleUrlBase + item.id;
                 var fd = new FormData();
                 fd.append('csrf_token', this.csrf);
                 fetch(url, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: fd })
@@ -863,7 +863,7 @@
             deleteItem(item, fromArchived) {
                 var self = this;
                 var id = item.id;
-                var url = this.deleteUrlBase + id + '/';
+                var url = this.deleteUrlBase + id;
                 if (fromArchived) {
                     this.archivedItems = this.archivedItems.filter(function (i) { return i.id !== id; });
                 } else {

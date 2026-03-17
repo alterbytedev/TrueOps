@@ -226,9 +226,8 @@ def _serve_attachment(filename: str):
     return response
 
 
-@bp.route("/service-desk")
-@login_required
-def index():
+def _service_desk_list_context():
+    """Parse request args and build list context (result, users, sla_states, filter vars). Used by index and fragment_list."""
     search = (request.args.get("q") or "").strip() or None
     ticket_type = (request.args.get("type") or "").strip().lower()
     priority = (request.args.get("priority") or "").strip().lower()
@@ -236,9 +235,8 @@ def index():
     assignee_id = request.args.get("assignee_id", type=int)
     unassigned = request.args.get("unassigned", type=int) == 1
     page = request.args.get("page", type=int, default=1)
-    per_page = request.args.get("per_page", type=int, default=24)
+    per_page = request.args.get("per_page", type=int, default=12)
 
-    # If not staff, clear assignee and unassigned filter
     if _is_requestor(current_user):
         assignee_id = None
         unassigned = False
@@ -275,23 +273,72 @@ def index():
         state["escalated"] = ticket.escalated_at is not None
         sla_states[ticket.id] = state
 
-    return render_template(
-        "service_desk/index.html",
-        result=result,
-        search=search or "",
-        ticket_type=ticket_type if ticket_type in VALID_TYPES else "",
-        priority=priority if priority in VALID_PRIORITIES else "",
-        status=status if (status in VALID_STATUSES or status == "active") else "",
-        assignee_id=assignee_id,
-        unassigned=unassigned,
-        users=users,
-        types=VALID_TYPES,
-        priorities=VALID_PRIORITIES,
-        statuses=VALID_STATUSES,
-        per_page_options=(12, 24, 48, 96),
-        is_requestor_portal=_is_requestor(current_user),
-        sla_states=sla_states,
-    )
+    # Build pagination window for page number links (ints and None for ellipsis)
+    total_pages = result["total_pages"]
+    current = result["page"]
+    pagination_display = []
+    if total_pages <= 9:
+        pagination_display = list(range(1, total_pages + 1))
+    else:
+        pagination_display.append(1)
+        if current > 3:
+            pagination_display.append(None)
+        for p in range(max(2, current - 1), min(total_pages, current + 1) + 1):
+            if p not in pagination_display:
+                pagination_display.append(p)
+        if current < total_pages - 2:
+            pagination_display.append(None)
+        if total_pages not in pagination_display:
+            pagination_display.append(total_pages)
+
+    return {
+        "result": result,
+        "search": search or "",
+        "ticket_type": ticket_type if ticket_type in VALID_TYPES else "",
+        "priority": priority if priority in VALID_PRIORITIES else "",
+        "status": status if (status in VALID_STATUSES or status == "active") else "",
+        "assignee_id": assignee_id,
+        "unassigned": unassigned,
+        "users": users,
+        "sla_states": sla_states,
+        "is_requestor_portal": _is_requestor(current_user),
+        "pagination_display": pagination_display,
+        "per_page_options": (12, 24, 48, 96),
+    }
+
+
+@bp.route("/service-desk")
+@login_required
+def index():
+    ctx = _service_desk_list_context()
+    ctx["types"] = VALID_TYPES
+    ctx["priorities"] = VALID_PRIORITIES
+    ctx["statuses"] = VALID_STATUSES
+    return render_template("service_desk/index.html", **ctx)
+
+
+@bp.route("/service-desk/fragments/list", methods=["GET"])
+@login_required
+def fragment_list():
+    """Returns HTML partial (table + pagination) for HTMX swap. Same query params as index.
+    When loaded directly (e.g. reload or open in new tab), redirect to index with same params
+    so the full page (layout, filters, navbar) is shown."""
+    if not request.headers.get("HX-Request"):
+        return redirect(
+            url_for(
+                "service_desk.index",
+                q=request.args.get("q", ""),
+                type=request.args.get("type", ""),
+                priority=request.args.get("priority", ""),
+                status=request.args.get("status", ""),
+                per_page=request.args.get("per_page"),
+                page=request.args.get("page"),
+                assignee_id=request.args.get("assignee_id"),
+                unassigned=request.args.get("unassigned"),
+            )
+        )
+    ctx = _service_desk_list_context()
+    return render_template("service_desk/_list_fragment.html", **ctx)
 
 
 @bp.route("/service-desk/create", methods=["GET", "POST"])
