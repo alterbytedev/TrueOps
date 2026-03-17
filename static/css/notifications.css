@@ -36,10 +36,14 @@
   background-color: rgba(255, 255, 255, 0.12);
 }
 
-.navbar-notifications-badge {
+/* Wrapper for HTMX badge fragment swap */
+.navbar-notifications-badge-wrapper {
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
+}
+
+.navbar-notifications-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,6 +56,20 @@
   font-weight: 600;
   border-radius: var(--radius-pill);
   border: 2px solid var(--background);
+}
+
+.navbar-notifications-loading-indicator {
+  display: none;
+}
+
+.navbar-notifications-loading-indicator.htmx-request {
+  display: flex;
+}
+
+.navbar-notifications-mark-all-form {
+  display: inline;
+  margin: 0;
+  padding: 0;
 }
 
 .navbar-notifications-panel {

@@ -144,3 +144,6 @@
 .scrollbar-thin::-webkit-scrollbar-track { background: var(--muted); border-radius: 3px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+
+/* Alpine.js: hide elements until Alpine has run (avoids flash of unstyled content) */
+[x-cloak] { display: none !important; }

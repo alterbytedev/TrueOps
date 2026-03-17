@@ -51,6 +51,7 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 - Flask 3.x, Flask-Login, Flask-WTF (CSRF), Flask-SQLAlchemy, Flask-Limiter
 - SQLAlchemy engine (`app_db/engine.py`) for raw SQL
 - Streamlit multipage (`streamlit_app.py`)
+- HTMX for server-driven partials (notifications panel)
 
 ---
 
@@ -59,17 +60,19 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | Area | Contents |
 |------|----------|
 | `flask_app/` | App factory (`__init__.py`), extensions (`login_manager`, `csrf`, `limiter`), blueprints in `routes/` |
-| `flask_app/routes/` | `auth`, `admin`, `home`, `docs`, `health`, `example_crud`, `example_api_form`, `iframe_app_streamlit`, `change_management`, `service_desk`; `permissions.py` (decorators, not blueprint) |
+| `flask_app/routes/` | `auth`, `admin`, `home`, `docs`, `health`, `example_crud`, `example_api_form`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`; `permissions.py` (decorators, not blueprint) |
 | `app_db/` | `db`, models, `config`, `engine`, `user_roles`, `app_settings`, `docs`, `docs_attachments`, `change_management`, `service_desk`, `audit`, `home`, `personal_notes`, `example_crud` |
 | `lib/` | `rest_client.py`, `markdown_utils.py`, `version.py` — stateless, framework-agnostic |
-| `templates/` | `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `change_password.html`, `docs_*.html`, `example_*.html`, `iframe_app_streamlit.html`, `components/modal.html`, `change_management/`, `service_desk/`, `errors/` |
+| `templates/` | `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `change_password.html`, `docs_*.html`, `example_*.html`, `iframe_app_streamlit.html`, `components/modal.html`, `change_management/`, `service_desk/`, `notifications/` (incl. `_panel_list.html`, `_badge.html` partials), `errors/` |
 | `static/css/` | `base.css` imports: `variables`, `reset`, `inputs`, `navbar`, `home`, `footer`, `showcase`, `components`, `docs`, `utilities`, `crud`, `admin`, `dashboard`, `change_management`, `service_desk`, `errors` |
 | `streamlit_pages/` | `home.py`, `service_desk_analytics.py`, `example/*.py` — registered in `streamlit_app.py` |
 | `scripts/` | `manage_admin.py`, `kill_ports.py`, `docs_attachments_housekeeping.py` |
 
 **Lucide Icons**: Local in `static/js/vendor/`, loaded in `base.html`; use `<i data-lucide="icon-name" aria-hidden="true"></i>`. See [lucide.dev/icons](https://lucide.dev/icons).
 
-**Alpine.js**: Local in `static/js/vendor/`; used for navbar (toggle, dropdowns), notifications panel, and home page (todo, undo toast, on-call scroll). **Prefer Alpine for new interactive UI** so JavaScript stays maintainable: behavior lives next to markup (`x-data`, `@click`, `x-show`), and patterns are reusable. See §8 "Alpine.js" playbook below.
+**Alpine.js**: Local in `static/js/vendor/`; used for navbar (toggle, dropdowns), notifications panel (open/close state only; panel content is loaded with HTMX), and home page (todo, undo toast, on-call scroll). **Prefer Alpine for new interactive UI** so JavaScript stays maintainable: behavior lives next to markup (`x-data`, `@click`, `x-show`), and patterns are reusable. See §8 "Alpine.js" playbook below.
+
+**HTMX**: Local in `static/js/vendor/`; used for notifications panel (list, badge, mark-all). See §8 "HTMX" playbook below.
 
 ---
 
@@ -90,7 +93,7 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 
 ### Active blueprints
 
-`health`, `home`, `auth`, `admin`, `example_crud`, `example_api_form`, `docs`, `iframe_app_streamlit`, `change_management`, `service_desk`
+`health`, `home`, `auth`, `admin`, `example_crud`, `example_api_form`, `docs`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`
 
 ### Routes (high-level)
 
@@ -106,6 +109,7 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | `iframe_app_streamlit` | `/iframe-app-streamlit` (protected) |
 | `change_management` | `/change-management`, `/change-management/create`, `/<id>`, `/edit/<id>`, `/delete/<id>`, `/approve1/<id>`, `/approve2/<id>`, `/reject1/<id>`, `/reject2/<id>`, `/mark-complete/<id>`, `/set-status/<id>`, `/attachments/<filename>`, `/admin/attachments-housekeeping` |
 | `service_desk` | `/service-desk`, `/service-desk/create`, `/<ticket_id>`, `/edit/<id>`, `/delete/<id>`, `/assign/<id>`, `/comment/<id>`, `/set-status/<id>`, `/attachments/<filename>` |
+| `notifications` | `/` (index), `/count` (JSON), `/list` (JSON), `/fragments/panel-list` (HTML), `/fragments/badge` (HTML), `/<id>/read` (POST), `/read-all` (POST; returns HTML when HX-Request), `/<id>/go` (GET redirect) |
 
 ---
 
@@ -170,10 +174,29 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 
 Use Alpine.js for **new** toggles, dropdowns, panels, inline lists, and other small interactive bits so JavaScript stays readable and maintainable.
 
-- **Where it’s used today**: Navbar (mobile menu, dropdowns), notifications panel, home (todo list, undo toast, on-call scroll). Modals still use global `AppModal.open/close`; no change there.
+- **Where it’s used today**: Navbar (mobile menu, dropdowns), notifications panel (open/close state only; panel content is loaded with HTMX), home (todo list, undo toast, on-call scroll). Modals still use global `AppModal.open/close`; no change there.
 - **Pattern**: Put `x-data` on a root element (or a function like `window.myComponent` returning state + methods). Use `data-*` attributes for server-generated URLs/CSRF; read them in `x-init` or from `$el.dataset`. Use `x-for` for lists, `x-show`/`x-transition` for visibility, `@click`/`@submit.prevent` for actions. Call `lucide.createIcons({ nodes: [el] })` in `$nextTick` after rendering dynamic content that includes icons.
 - **Do not**: Add large inline `<script>` blocks for UI behavior; prefer Alpine + small optional init script. Do not hardcode routes in JS; pass them via `url_for(...)` in data attributes or a config script.
 - **Reference**: [templates/base.html](templates/base.html) (nav, notifications), [templates/home.html](templates/home.html) (todo, undo toast, on-call).
+
+### HTMX (server-driven partials)
+
+Use HTMX for server-driven content updates: load a fragment and swap it in, or POST and replace content.
+
+- **When to use**: Prefer HTMX for "fetch HTML and put it here" and "POST then replace content." Use Alpine for local UI state (dropdown open/close, toggles); use HTMX for server-driven content. Both can coexist on the same page.
+- **Where it's used today**: Navbar notifications (panel list, badge, mark-all).
+- **Pattern**: Fragment routes return HTML partials. Use `hx-get`/`hx-post`, `hx-swap`, `hx-trigger` (e.g. `load`, `every 30s` for polling). For CSRF on POST, use a form with hidden `csrf_token` input or `hx-headers` with `X-CSRFToken`. After swapping content that contains Lucide icons, call `lucide.createIcons({ nodes: [el] })` (e.g. in `htmx:afterSwap`).
+- **Alpine + HTMX together**: When both are used on one widget, Alpine owns open/close state and triggers; HTMX loads or updates content. Use `htmx:afterSwap` to refresh dependent elements (e.g. badge) and run `lucide.createIcons` on the swapped node.
+- **Reference**: [templates/base.html](templates/base.html) (notifications block), [flask_app/routes/notifications.py](flask_app/routes/notifications.py) (fragment endpoints), [templates/notifications/_panel_list.html](templates/notifications/_panel_list.html), [templates/notifications/_badge.html](templates/notifications/_badge.html).
+
+### Performance & minimal JS
+
+- **Script order**: Load HTMX before Alpine so `htmx.trigger()` from Alpine works; load Alpine with `defer` so the DOM is ready. Lucide after Alpine.
+- **HTMX triggers**: Use `hx-trigger="load"` for one-off fetches; use `every Ns` only where needed (e.g. badge). Prefer loading list content when the user opens a panel over polling the list.
+- **Alpine**: Use `x-cloak` (and `[x-cloak]{ display: none !important }` in CSS) for content that would flash before Alpine runs. Avoid broad `x-effect` on large trees.
+- **One component per widget**: Prefer one Alpine `x-data` root per logical widget (e.g. one for the notifications dropdown, one for the todo list); avoid unnecessary nesting.
+- **Forms**: For simple submit use normal form POST or HTMX; use Alpine + fetch only when you need optimistic UI or client-side state (e.g. todo add/toggle).
+- **No new vanilla UI**: For new UI behavior (toggles, dropdowns, inline actions), use Alpine or HTMX. Do not add new `onclick`/`addEventListener`-based UI logic in templates.
 
 ---
 
@@ -325,6 +348,7 @@ Copy from [static/css/change_management.css](static/css/change_management.css) l
 - Rate limiting: 429 triggers redirect; default `200 per minute` (Flask-Limiter)
 - Roles: `viewer`, `operator`, `editor`, `change_approver_1`, `change_approver_2`, `admin`, `auditor`, `requestor` — see [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md)
 - Sign up: Disabled via Admin Panel → Site settings; `/signup` redirects to login when off
+- Notifications panel list loads on first open via HTMX; badge polls every 30s. CSRF required for mark-all (HTMX sends via form or header).
 
 ---
 
@@ -351,6 +375,6 @@ python3 -m compileall -q app_db flask_app flask_server.py scripts
 
 **Routing/features**: Verify `url_for` matches; nav links resolve; protected routes enforce login; POST forms have CSRF.
 
-**Interactive JS**: Prefer Alpine.js for new UI behavior (toggles, dropdowns, panels, lists); keep behavior next to markup; pass URLs/CSRF via data attributes; avoid large inline script blocks. See §8 "Alpine.js" playbook.
+**Interactive JS**: Prefer Alpine.js for local UI state (toggles, dropdowns, panels); prefer HTMX for server-driven content (load fragment, POST and swap). Keep behavior next to markup; pass URLs/CSRF via data attributes or forms; avoid large inline script blocks; use `x-cloak` (and `[x-cloak]` in CSS) where content would flash before Alpine runs. See §8 "Alpine.js", "HTMX", and "Performance & minimal JS" playbooks.
 
 **Specs**: Map deliverables to `SPEC-*`; satisfy acceptance criteria; record evidence.

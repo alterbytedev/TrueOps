@@ -70,7 +70,7 @@
                 </div>
             </form>
 
-            <div class="change-mgmt-table-wrapper">
+            <div class="change-mgmt-table-wrapper" x-data="{ go(url) { if (url) location.href = url; } }">
                 <table class="change-mgmt-index-table">
                     <thead>
                         <tr>
@@ -84,7 +84,7 @@
                     </thead>
                     <tbody>
                         {% for item in result['items'] %}
-                        <tr class="change-mgmt-table-row" data-href="{{ url_for('change_management.view', request_id=item.id) }}">
+                        <tr class="change-mgmt-table-row" data-href="{{ url_for('change_management.view', request_id=item.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
                             <td class="cell-id">#{{ item.display_id }}</td>
                             <td class="cell-title">
                                 <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
@@ -141,17 +141,4 @@
         </div>
     </div>
 </div>
-
-<script>
-    (function () {
-        document.querySelectorAll('.change-mgmt-table-row[data-href]').forEach(function (row) {
-            row.addEventListener('click', function (e) {
-                var href = row.getAttribute('data-href');
-                if (href && !e.target.closest('a')) {
-                    window.location.href = href;
-                }
-            });
-        });
-    })();
-</script>
 {% endblock %}

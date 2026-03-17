@@ -18,6 +18,61 @@ from app_db import (
 bp = Blueprint("notifications", __name__, url_prefix="/notifications")
 
 PER_PAGE = 25
+PANEL_LIST_LIMIT = 8
+
+
+def _format_notification_dates(notifications):
+    """Add created_at_formatted to each notification for display."""
+    for notif in notifications:
+        _dt = notif.get("created_at")
+        if hasattr(_dt, "strftime"):
+            notif["created_at_formatted"] = _dt.strftime("%b %d, %Y at %I:%M %p")
+        else:
+            try:
+                dt = datetime.fromisoformat(str(_dt).replace("Z", "+00:00"))
+                notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
+            except (ValueError, TypeError):
+                notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+
+
+@bp.route("/fragments/panel-list", methods=["GET"])
+@login_required
+def get_fragment_panel_list():
+    """
+    GET /notifications/fragments/panel-list?limit=8&unread_only=false
+
+    Returns HTML partial for the navbar notifications panel list.
+    """
+    limit = request.args.get("limit", PANEL_LIST_LIMIT, type=int)
+    offset = request.args.get("offset", 0, type=int)
+    unread_only = request.args.get("unread_only", "false").lower() == "true"
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+    notifications = list_notifications(current_user.id, limit=limit, offset=offset, unread_only=unread_only)
+    for notif in notifications:
+        notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
+        notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
+            notif["notification_type"], notif["notification_type"]
+        )
+    _format_notification_dates(notifications)
+    total_unread = count_unread(current_user.id)
+    return render_template(
+        "notifications/_panel_list.html",
+        notifications=notifications,
+        total_unread=total_unread,
+    )
+
+
+@bp.route("/fragments/badge", methods=["GET"])
+@login_required
+def get_fragment_badge():
+    """
+    GET /notifications/fragments/badge
+
+    Returns HTML partial for the navbar unread badge.
+    """
+    unread_count = count_unread(current_user.id)
+    return render_template("notifications/_badge.html", unread_count=unread_count)
 
 
 @bp.route("/count", methods=["GET"])
@@ -101,8 +156,27 @@ def mark_all_notifications_read():
 
     Mark all notifications for current user as read.
     Returns JSON: { "count": int } or redirects if form sent "next" (e.g. from index page).
+    When HX-Request header is set, returns HTML partial (panel list) for HTMX swap.
     """
     count = mark_all_as_read(current_user.id)
+    if request.headers.get("HX-Request"):
+        limit = request.args.get("limit", PANEL_LIST_LIMIT, type=int)
+        limit = max(1, min(limit, 100))
+        notifications = list_notifications(
+            current_user.id, limit=limit, offset=0, unread_only=False
+        )
+        for notif in notifications:
+            notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
+            notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
+                notif["notification_type"], notif["notification_type"]
+            )
+        _format_notification_dates(notifications)
+        total_unread = count_unread(current_user.id)
+        return render_template(
+            "notifications/_panel_list.html",
+            notifications=notifications,
+            total_unread=total_unread,
+        )
     next_url = request.form.get("next")
     if next_url and next_url.startswith("/") and not next_url.startswith("//"):
         return redirect(next_url)

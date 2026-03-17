@@ -77,7 +77,7 @@
                 </div>
             </form>
 
-            <div class="service-desk-table-wrapper">
+            <div class="service-desk-table-wrapper" x-data="{ go(url) { if (url) location.href = url; } }">
                 <table class="service-desk-table">
                     <thead>
                         <tr>
@@ -96,7 +96,7 @@
                     </thead>
                     <tbody>
                         {% for ticket in result['items'] %}
-                        <tr class="service-desk-table-row" data-href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}">
+                        <tr class="service-desk-table-row" data-href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
                             <td>{{ ticket.display_number }}</td>
                             <td>
                                 <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-table-link">{{ ticket.title }}</a>
@@ -161,17 +161,4 @@
         </div>
     </div>
 </div>
-
-<script>
-    (function () {
-        document.querySelectorAll('.service-desk-table-row[data-href]').forEach(function (row) {
-            row.addEventListener('click', function (evt) {
-                var href = row.dataset.href;
-                if (href && !evt.target.closest('a')) {
-                    window.location = href;
-                }
-            });
-        });
-    })();
-</script>
 {% endblock %}

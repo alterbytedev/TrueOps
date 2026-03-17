@@ -202,8 +202,8 @@
                                     </span>
                                 </div>
                                 {% if pending_logs %}
-                                <div class="sd-pending-section sd-pending-section--inline">
-                                    <button class="sd-pending-toggle" type="button" onclick="this.parentElement.classList.toggle('is-open')">
+                                <div class="sd-pending-section sd-pending-section--inline" x-data="{ open: false }" :class="{ 'is-open': open }">
+                                    <button class="sd-pending-toggle" type="button" aria-expanded="false" :aria-expanded="open" @click="open = !open">
                                         <span>Pending History ({{ pending_logs|length }})</span>
                                         <i data-lucide="chevron-down"></i>
                                     </button>
