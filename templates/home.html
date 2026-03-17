@@ -5,7 +5,9 @@
 {% block body_class %}content-top page-home{% endblock %}
 
 {% block content %}
+<div class="container page-content-full">
 <div class="home-page">
+    <h1 class="visually-hidden">Home</h1>
 
     <!-- Personal Toolkit — Todo and Notepad -->
     <section class="home-hero home-hero-tools" aria-label="Personal productivity tools">
@@ -150,14 +152,14 @@
         <header class="home-dashboard-bar-header">
             <h2 class="home-dashboard-bar-title">Today</h2>
             <div class="home-dashboard-bar-stats">
-                <a href="/#" class="home-dashboard-stat home-dashboard-stat-link" title="View status page">
+                <span class="home-dashboard-stat" title="Placeholder: wire to status page when available">
                     <span class="home-dashboard-stat-dot" aria-hidden="true"></span>
-                    <span>5 Closed</span>
-                </a>
-                <div class="home-dashboard-stat">
+                    <span>—</span>
+                </span>
+                <span class="home-dashboard-stat">
                     <span class="home-dashboard-stat-dot warning" aria-hidden="true"></span>
-                    <span>2 Open</span>
-                </div>
+                    <span>—</span>
+                </span>
             </div>
         </header>
         <div class="home-dashboard-bar-body">
@@ -218,11 +220,11 @@
                     <i data-lucide="file-plus" aria-hidden="true"></i>
                     <span>New Service Request</span>
                 </a>
-                <a href="/change-management/create" class="home-dashboard-action-btn">
+                <a href="{{ url_for('change_management.create') }}" class="home-dashboard-action-btn">
                     <i data-lucide="calendar" aria-hidden="true"></i>
                     <span>New Change Request</span>
                 </a>
-                <a href="/docs/editor/0" class="home-dashboard-action-btn">
+                <a href="{{ url_for('docs.docs_editor', doc_id=0) }}" class="home-dashboard-action-btn">
                     <i data-lucide="file" aria-hidden="true"></i>
                     <span>New Document</span>
                 </a>
@@ -306,6 +308,7 @@
                     <div class="home-work-event-empty">
                         <i data-lucide="calendar-off" aria-hidden="true"></i>
                         <span>No upcoming events.</span>
+                        <span class="home-work-event-empty-hint">Changes and tickets with dates will appear here.</span>
                     </div>
                     {% endfor %}
                 </div>
@@ -328,7 +331,7 @@
                         <span class="home-news-item-title">New documentation hub live</span>
                         <p class="home-news-item-excerpt">Browse and search all internal docs in one place. Tagged and searchable for your team.</p>
                     </a>
-                    <a href="/#" class="home-news-item">
+                    <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}" class="home-news-item">
                         <span class="home-news-item-date">Mar 1, 2025</span>
                         <span class="home-news-item-title">Streamlit dashboard updates</span>
                         <p class="home-news-item-excerpt">The analytics dashboard now includes Q1 metrics and export options. Open it from the Apps section.</p>
@@ -343,29 +346,9 @@
                         <span class="home-news-item-title">Portal quick actions available</span>
                         <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
                     </div>
-                    <div class="home-news-item home-news-item-static">
-                        <span class="home-news-item-date">Feb 25, 2025</span>
-                        <span class="home-news-item-title">Portal quick actions available</span>
-                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
-                    </div>
-                    <div class="home-news-item home-news-item-static">
-                        <span class="home-news-item-date">Feb 25, 2025</span>
-                        <span class="home-news-item-title">Portal quick actions available</span>
-                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
-                    </div>
-                    <div class="home-news-item home-news-item-static">
-                        <span class="home-news-item-date">Feb 25, 2025</span>
-                        <span class="home-news-item-title">Portal quick actions available</span>
-                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
-                    </div>
-                    <div class="home-news-item home-news-item-static">
-                        <span class="home-news-item-date">Feb 25, 2025</span>
-                        <span class="home-news-item-title">Portal quick actions available</span>
-                        <p class="home-news-item-excerpt">Use the quick actions bar above to create tickets, log time, or request changes from one place.</p>
-                    </div>
                 </div>
                 <footer class="home-news-footer">
-                    <a href="/#" class="home-news-footer-link">
+                    <a href="{{ url_for('docs.docs_index') }}" class="home-news-footer-link">
                         View all news
                         <i data-lucide="arrow-right" class="home-news-footer-icon" aria-hidden="true"></i>
                     </a>
@@ -412,7 +395,7 @@
                     {% endif %}
                     {% endif %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Service delivery, infra &amp; ops</div>
-                    <a href="/#" class="home-app-card">
+                    <a href="{{ url_for('service_desk.index') }}" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="ticket"></i></div>
                         <div class="home-app-card-text">
                             <span class="home-app-card-title">Service Desk</span>
@@ -428,7 +411,7 @@
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-app-card">
+                    <a href="{{ url_for('change_management.index') }}" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="calendar"></i></div>
                         <div class="home-app-card-text">
                             <span class="home-app-card-title">Change Management</span>
@@ -647,7 +630,7 @@
             </header>
             <div class="home-workspace-body">
                 <div class="home-workspace-tasks">
-                    <a href="/#" class="home-workspace-task">
+                    <a href="{{ url_for('service_desk.create', type='incident') }}" class="home-workspace-task">
                         <span class="home-workspace-task-icon" aria-hidden="true"><i data-lucide="ticket"></i></span>
                         <span class="home-workspace-task-content">
                             <span class="home-workspace-task-label">Report an incident or request</span>
@@ -655,7 +638,7 @@
                         </span>
                         <span class="home-workspace-task-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-workspace-task">
+                    <a href="#" class="home-workspace-task" title="Time &amp; Billing app — coming soon">
                         <span class="home-workspace-task-icon" aria-hidden="true"><i data-lucide="clock"></i></span>
                         <span class="home-workspace-task-content">
                             <span class="home-workspace-task-label">Log project or consultant time</span>
@@ -663,7 +646,7 @@
                         </span>
                         <span class="home-workspace-task-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-workspace-task">
+                    <a href="#" class="home-workspace-task" title="Status page — coming soon">
                         <span class="home-workspace-task-icon" aria-hidden="true"><i data-lucide="activity"></i></span>
                         <span class="home-workspace-task-content">
                             <span class="home-workspace-task-label">Check service health</span>
@@ -671,7 +654,7 @@
                         </span>
                         <span class="home-workspace-task-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-workspace-task">
+                    <a href="{{ url_for('change_management.index') }}" class="home-workspace-task">
                         <span class="home-workspace-task-icon" aria-hidden="true"><i data-lucide="calendar"></i></span>
                         <span class="home-workspace-task-content">
                             <span class="home-workspace-task-label">Request or approve a change</span>
@@ -679,7 +662,7 @@
                         </span>
                         <span class="home-workspace-task-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-workspace-task">
+                    <a href="#" class="home-workspace-task" title="On-call schedule — see Today bar above">
                         <span class="home-workspace-task-icon" aria-hidden="true">
                             <i data-lucide="users"></i>
                         </span>
@@ -689,7 +672,7 @@
                         </span>
                         <span class="home-workspace-task-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    <a href="/#" class="home-workspace-task">
+                    <a href="{{ url_for('docs.docs_index') }}" class="home-workspace-task">
                         <span class="home-workspace-task-icon" aria-hidden="true"><i data-lucide="book-open"></i></span>
                         <span class="home-workspace-task-content">
                             <span class="home-workspace-task-label">Look up a procedure</span>
@@ -721,6 +704,7 @@
     </section>
     {% endif %}
 
+</div>
 </div>
 
 <script type="application/json" id="home-todo-initial">{{ todo_initial|tojson }}</script>
