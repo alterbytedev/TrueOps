@@ -6,7 +6,8 @@ body.shift-scheduler-config-page .container,
 body.shift-scheduler-templates-page .container,
 body.shift-scheduler-template-form-page .container,
 body.shift-scheduler-assign-page .container,
-body.shift-scheduler-assignment-change-page .container {
+body.shift-scheduler-assignment-change-page .container,
+body.shift-scheduler-auto-assign-page .container {
     max-width: 100% !important;
     width: 100% !important;
     padding-left: var(--content-padding) !important;
@@ -18,7 +19,8 @@ body.shift-scheduler-config-page .container .container,
 body.shift-scheduler-templates-page .container .container,
 body.shift-scheduler-template-form-page .container .container,
 body.shift-scheduler-assign-page .container .container,
-body.shift-scheduler-assignment-change-page .container .container {
+body.shift-scheduler-assignment-change-page .container .container,
+body.shift-scheduler-auto-assign-page .container .container {
     padding-left: 0 !important;
     padding-right: 0 !important;
     margin-left: 0 !important;
@@ -130,17 +132,18 @@ body.shift-scheduler-assignment-change-page .container .container {
 
 .shift-scheduler-header-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
     gap: 0.5rem;
     align-items: center;
 }
 
 .shift-scheduler-header-tools {
     display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    flex-wrap: nowrap;
+    gap: 0.375rem;
     align-items: center;
-    padding-right: 0.75rem;
+    padding-right: 0.5rem;
     margin-right: 0.25rem;
     border-right: 1px solid var(--border);
 }
@@ -148,12 +151,19 @@ body.shift-scheduler-assignment-change-page .container .container {
 .shift-scheduler-header-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    min-height: 2.75rem;
+    gap: 0.35rem;
+    min-height: 2rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.shift-scheduler-header-btn .lucide {
+    width: 1rem;
+    height: 1rem;
 }
 
 .shift-scheduler-header-btn-tool {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
 }
 
 .shift-scheduler-grid {
@@ -161,6 +171,71 @@ body.shift-scheduler-assignment-change-page .container .container {
     grid-template-columns: 1fr minmax(280px, 360px);
     gap: 2rem;
     padding: 1.75rem 2rem;
+}
+
+/* Index page: at least full viewport height; container can grow so calendar is never truncated */
+body.shift-scheduler-index-page .container {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: calc(100vh - 56px);
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-wrapper {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-bottom: 0;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Index page: two-column layout; row sizes to calendar content so full calendar is visible */
+body.shift-scheduler-index-page .shift-scheduler-grid {
+    grid-template-columns: 1fr minmax(260px, 300px);
+    grid-template-rows: auto;
+    gap: 0.75rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.5rem 1rem;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-sidebar {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: calc(100vh - 8rem);
+    overflow-y: auto;
+}
+
+/* Index page: minimal chrome to maximize calendar space */
+body.shift-scheduler-index-page .shift-scheduler-header {
+    padding: 0.5rem 1rem;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-header .shift-scheduler-title {
+    font-size: 1.125rem;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-header .shift-scheduler-subtitle {
+    font-size: 0.8125rem;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
 }
 
 .shift-scheduler-main {
@@ -199,15 +274,16 @@ body.shift-scheduler-assignment-change-page .container .container {
     opacity: 0.8;
 }
 
-/* Section bar (title + controls row) */
+/* Section bar (title + controls row) — do not shrink so calendar gets remaining height */
 .shift-scheduler-section-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin: 0 0 1.25rem 0;
-    padding-bottom: 0.5rem;
+    gap: 0.5rem;
+    margin: 0 0 0.25rem 0;
+    padding-bottom: 0.25rem;
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
 }
 
 .shift-scheduler-section-bar .shift-scheduler-section-title {
@@ -215,10 +291,43 @@ body.shift-scheduler-assignment-change-page .container .container {
     padding: 0;
     border: 0;
     flex: 0 0 auto;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.shift-scheduler-section-bar .shift-scheduler-section-title .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
 }
 
 .shift-scheduler-section-bar .shift-scheduler-toolbar {
     margin: 0;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.shift-scheduler-section-bar .btn {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8125rem;
+}
+
+.shift-scheduler-section-bar .btn .lucide {
+    width: 1rem;
+    height: 1rem;
+}
+
+.shift-scheduler-section-bar .shift-scheduler-toolbar-title {
+    font-size: 0.8125rem;
+    min-width: 6rem;
+}
+
+.shift-scheduler-section-bar .shift-scheduler-view-select {
+    min-height: 1.75rem;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.8125rem;
 }
 
 .shift-scheduler-sidebar {
@@ -235,6 +344,10 @@ body.shift-scheduler-assignment-change-page .container .container {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 1.25rem;
+}
+
+.shift-scheduler-stats-card {
+    border-left: 3px solid var(--status-info);
 }
 
 .shift-scheduler-sidebar-title {
@@ -326,6 +439,40 @@ body.shift-scheduler-assignment-change-page .container .container {
     color: var(--muted-foreground);
 }
 
+/* Stats as table (label | value) */
+.shift-scheduler-stats-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.shift-scheduler-stats-table th,
+.shift-scheduler-stats-table td {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.shift-scheduler-stats-table th {
+    font-weight: 600;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.shift-scheduler-stats-table td {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.shift-scheduler-stats-table caption {
+    caption-side: bottom;
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+}
+
 .shift-scheduler-stats-loading {
     color: var(--muted-foreground);
     font-size: 0.875rem;
@@ -333,6 +480,26 @@ body.shift-scheduler-assignment-change-page .container .container {
 
 .shift-scheduler-form .form-group {
     margin-bottom: 1.25rem;
+}
+
+.shift-scheduler-form .form-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    cursor: pointer;
+}
+
+.shift-scheduler-form .form-checkbox-label input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+}
+
+.shift-scheduler-form .form-hint {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    margin: 0.35rem 0 0 0;
 }
 
 .shift-scheduler-footer {
@@ -351,12 +518,13 @@ body.shift-scheduler-assignment-change-page .container .container {
     min-height: 2.75rem;
 }
 
-/* Sub-tabs */
+/* Sub-tabs — do not shrink so calendar gets remaining height */
 .shift-scheduler-tabs {
     display: flex;
     gap: 0;
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
 }
 
 .shift-scheduler-tab {
@@ -445,6 +613,21 @@ body.shift-scheduler-assignment-change-page .container .container {
     background: var(--background);
 }
 
+/* Today: clear highlight using design tokens */
+.shift-calendar-el .fc-day-today {
+    background: rgba(59, 130, 246, 0.06);
+}
+
+.shift-calendar-el .fc-day-today .fc-daygrid-day-frame {
+    background: transparent;
+    border-left: 2px solid var(--status-info);
+}
+
+.shift-calendar-el .fc-timegrid-col.fc-day-today {
+    background: rgba(59, 130, 246, 0.06);
+    border-left: 2px solid var(--status-info);
+}
+
 .shift-calendar-el .fc-daygrid-day-number {
     color: var(--muted-foreground);
     font-size: 0.8125rem;
@@ -454,13 +637,14 @@ body.shift-scheduler-assignment-change-page .container .container {
 .shift-calendar-el .fc-event {
     border: none;
     border-radius: var(--radius);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--shadow-sm);
     padding: 0.15rem 0.35rem;
     transition: box-shadow var(--transition), transform var(--transition);
+    background: var(--muted);
 }
 
 .shift-calendar-el .fc-event:hover {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-md);
 }
 
 .shift-calendar-el .fc-daygrid-event {
@@ -472,6 +656,59 @@ body.shift-scheduler-assignment-change-page .container .container {
     font-size: 0.8125rem;
 }
 
+/* Custom event content: time + name + shift indicator */
+.shift-calendar-el .shift-calendar-event-content {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: 0.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.35rem;
+}
+
+.shift-calendar-el .shift-calendar-event-time {
+    color: inherit;
+    opacity: 0.95;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+}
+
+.shift-calendar-el .shift-calendar-event-name {
+    font-weight: 700;
+    font-size: 0.8125rem;
+    color: inherit;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shift-calendar-el .shift-calendar-event-shift {
+    font-size: 0.625rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius);
+    color: rgba(255, 255, 255, 0.95);
+    flex-shrink: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shift-calendar-el .fc-timegrid-event .shift-calendar-event-content {
+    white-space: normal;
+    word-break: break-word;
+}
+
+.shift-calendar-el .fc-timegrid-event .shift-calendar-event-name {
+    width: 100%;
+    line-height: 1.25;
+}
+
 .shift-calendar-el .fc-col-header-cell-cushion {
     color: var(--muted-foreground);
     font-size: 0.8125rem;
@@ -480,52 +717,171 @@ body.shift-scheduler-assignment-change-page .container .container {
     letter-spacing: 0.03em;
 }
 
-/* Calendar */
+.shift-calendar-el .fc-col-header {
+    border-bottom: 1px solid var(--border);
+}
+
+/* TimeGrid view overrides */
+.shift-calendar-el .fc-timegrid-slot,
+.shift-calendar-el .fc-timegrid-axis {
+    border-color: var(--border);
+}
+
+.shift-calendar-el .fc-timegrid-axis-cushion {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+}
+
+.shift-calendar-el .fc-timegrid-divider {
+    border-color: var(--border);
+}
+
+/* FullCalendar: full height, no inner scroll — view and scrollgrid fill container */
+.shift-calendar-el .fc-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.shift-calendar-el .fc-view-harness,
+.shift-calendar-el .fc-view-harness-active {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100% !important;
+}
+
+.shift-calendar-el .fc-timegrid {
+    height: 100% !important;
+}
+
+.shift-calendar-el .fc-scrollgrid-section-body {
+    overflow: hidden !important;
+}
+
+.shift-calendar-el .fc-scrollgrid-section-liquid {
+    height: 100%;
+}
+
+.shift-calendar-el table.fc-scrollgrid {
+    height: 100% !important;
+}
+
+/* Zero tolerance: no inner scroll anywhere in the calendar */
+.shift-calendar-el,
+.shift-calendar-el .fc,
+.shift-calendar-el .fc-main,
+.shift-calendar-el .fc-view-harness,
+.shift-calendar-el .fc-view-harness-active,
+.shift-calendar-el .fc-timegrid,
+.shift-calendar-el .fc-scrollgrid-section,
+.shift-calendar-el .fc-scrollgrid-section-body,
+.shift-calendar-el .fc-scrollgrid-section-liquid,
+.shift-calendar-el .fc-timegrid-body,
+.shift-calendar-el .fc-daygrid-body,
+.shift-calendar-el .fc-scrollgrid-shrink-wrap {
+    overflow: hidden !important;
+}
+
+.shift-calendar-el .fc-scrollgrid,
+.shift-calendar-el .fc-scrollgrid-section-body table,
+.shift-calendar-el .fc-timegrid-body table {
+    overflow: hidden !important;
+}
+
+.shift-calendar-el .fc-scrollgrid-section-body {
+    overflow: hidden !important;
+    overflow-y: hidden !important;
+    overflow-x: hidden !important;
+}
+
+/* Calendar: flex so calendar el gets all remaining height */
 .shift-scheduler-calendar {
-    margin-top: 0.5rem;
+    margin-top: 0.25rem;
     position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+}
+
+body.shift-scheduler-index-page .shift-scheduler-section {
+    display: flex;
+    flex-direction: column;
+    min-height: min(70vh, 520px);
+}
+
+body.shift-scheduler-index-page .shift-scheduler-section .shift-scheduler-calendar {
+    flex: 0 1 auto;
+    min-height: min(70vh, 520px);
 }
 
 .shift-scheduler-toolbar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.75rem;
 }
 
 .shift-scheduler-nav {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem;
 }
 
 .shift-scheduler-toolbar-actions {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
 }
 
 .shift-scheduler-toolbar-title {
-    font-size: 1rem;
+    font-size: 0.875rem;
     font-weight: 600;
-    min-width: 10rem;
+    min-width: 8rem;
     text-align: center;
     padding: 0 0.25rem;
 }
 
 .shift-scheduler-view-select {
     width: auto;
-    min-width: 6rem;
+    min-width: 5.5rem;
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.5rem;
+    min-height: 1.75rem;
 }
 
 .shift-calendar-el {
-    min-height: 400px;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--background);
     overflow: hidden;
     padding: 0.5rem;
+}
+
+body.shift-scheduler-index-page .shift-calendar-el {
+    height: auto;
+    min-height: min(70vh, 520px);
+}
+
+
+.shift-calendar-el.fc {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
 }
 
 .shift-scheduler-calendar-loading {
@@ -564,6 +920,14 @@ body.shift-scheduler-assignment-change-page .container .container {
     color: var(--foreground);
 }
 
+.shift-scheduler-table tbody tr:nth-child(even) {
+    background: var(--muted);
+}
+
+.shift-scheduler-table tbody tr:hover {
+    background: var(--muted);
+}
+
 .shift-scheduler-inline-form {
     display: inline;
     margin-left: 0.5rem;
@@ -593,6 +957,14 @@ body.shift-scheduler-assignment-change-page .container .container {
         position: static;
     }
 
+    body.shift-scheduler-index-page .shift-scheduler-grid {
+        padding: 1rem 1.5rem;
+    }
+
+    body.shift-scheduler-index-page .shift-scheduler-sidebar {
+        max-height: none;
+    }
+
     .shift-scheduler-header {
         flex-direction: column;
         padding: 1.25rem 1.5rem;
@@ -600,6 +972,8 @@ body.shift-scheduler-assignment-change-page .container .container {
 
     .shift-scheduler-header-actions {
         width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
     }
 
     .shift-scheduler-header-tools {
@@ -611,6 +985,7 @@ body.shift-scheduler-assignment-change-page .container .container {
     .shift-scheduler-header-actions .btn {
         flex: 1;
         justify-content: center;
+        min-width: 6rem;
     }
 
     .shift-scheduler-tabs {
@@ -629,6 +1004,7 @@ body.shift-scheduler-assignment-change-page .container .container {
 
     .shift-scheduler-toolbar {
         justify-content: space-between;
+        flex-wrap: wrap;
     }
 
     .shift-scheduler-nav,
@@ -657,4 +1033,110 @@ body.shift-scheduler-assignment-change-page .container .container {
     .shift-scheduler-main-standalone {
         padding: 0 1.5rem 1.25rem;
     }
+}
+
+/* Assign panel (slide-over when clicking a date) */
+.shift-assign-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+}
+
+.shift-assign-panel-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--background);
+    opacity: 0.6;
+    cursor: pointer;
+}
+
+.shift-assign-panel-content {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    background: var(--background);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem;
+}
+
+.shift-assign-fragment-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+}
+
+.shift-assign-fragment-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--foreground);
+}
+
+.shift-assign-fragment-close {
+    min-height: 2.25rem;
+    padding: 0.35rem;
+}
+
+.shift-assign-fragment-form .form-group {
+    margin-bottom: 1.25rem;
+}
+
+.shift-assign-fragment-footer {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.shift-assign-result-message {
+    margin: 0 0 1rem 0;
+    font-size: 0.9375rem;
+}
+
+.shift-assign-result-success {
+    color: var(--success, #0d9488);
+}
+
+.shift-assign-result-error {
+    color: var(--destructive, #dc2626);
+}
+
+/* Auto-assign page */
+.shift-auto-assign-staff-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.shift-auto-assign-staff-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 12rem;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.5rem;
+}
+
+.shift-auto-assign-staff-item {
+    padding: 0.35rem 0;
+}
+
+.shift-auto-assign-staff-item .form-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.shift-auto-assign-result-card {
+    min-height: 2rem;
 }

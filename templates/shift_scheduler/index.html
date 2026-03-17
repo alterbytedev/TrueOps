@@ -4,11 +4,11 @@
 {% block body_class %}content-top shift-scheduler-page shift-scheduler-index-page{% endblock %}
 
 {% block extra_css %}
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet">
+{# FullCalendar 6 injects its own styles via the JS bundle (no separate CSS file). #}
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/fullcalendar/index.global.min.js') }}"></script>
 {% endblock %}
 
 {% block content %}
@@ -44,6 +44,10 @@
                             <span>Templates</span>
                         </a>
                     </div>
+                    <a href="{{ url_for('shift_scheduler.auto_assign') }}" class="btn btn-secondary shift-scheduler-header-btn shift-scheduler-header-btn-tool">
+                        <i data-lucide="users" aria-hidden="true"></i>
+                        <span>Auto-assign</span>
+                    </a>
                     <a href="{{ url_for('shift_scheduler.assign') }}" class="btn btn-primary shift-scheduler-header-btn">
                         <i data-lucide="user-plus" aria-hidden="true"></i>
                         <span>Assign Shift</span>
@@ -83,10 +87,6 @@
                                     </div>
                                     <div class="shift-scheduler-toolbar-actions">
                                         <button type="button" class="btn btn-secondary btn-sm" @click="today()">Today</button>
-                                        <select class="form-control form-select shift-scheduler-view-select" x-model="view" @change="changeView()" aria-label="Calendar view">
-                                            <option value="dayGridWeek">Week</option>
-                                            <option value="dayGridMonth">Month</option>
-                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -102,6 +102,30 @@
                                     </template>
                                 </div>
                             </div>
+                            {% if current_user_can_manage_shifts or current_user.role == 'operator' %}
+                            <div id="shift-assign-panel" class="shift-assign-panel" x-show="assignPanelOpen" x-cloak x-transition
+                                 @keydown.escape.window="assignPanelOpen && closeAssignPanel()">
+                                <div class="shift-assign-panel-backdrop" @click="closeAssignPanel()" aria-hidden="true"></div>
+                                <div class="shift-assign-panel-content" role="dialog" aria-labelledby="shift-assign-panel-title" aria-modal="true">
+                                    <div class="assign-form-container">
+                                        <p class="shift-scheduler-stats-loading">Loading…</p>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            {# Edit/remove panel for existing assignments (loaded via HTMX). #}
+                            {% if current_user_can_manage_shifts or current_user.role == 'operator' %}
+                            <div id="shift-edit-panel" class="shift-assign-panel" x-show="editPanelOpen" x-cloak x-transition
+                                 @keydown.escape.window="editPanelOpen && closeEditPanel()">
+                                <div class="shift-assign-panel-backdrop" @click="closeEditPanel()" aria-hidden="true"></div>
+                                <div class="shift-assign-panel-content" role="dialog" aria-modal="true">
+                                    <div class="edit-form-container">
+                                        <p class="shift-scheduler-stats-loading">Loading…</p>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
                         </div>
                     </section>
                 </div>
@@ -144,7 +168,7 @@
                         </h3>
                         <ul class="shift-scheduler-sidebar-list">
                             <li>Empty/unassigned slots are highlighted on the calendar.</li>
-                            <li>Use <strong>Week</strong> view to assign coverage; use <strong>Month</strong> view to spot gaps.</li>
+                            <li>Click a date to assign a shift (managers). Use <strong>Month</strong> view to spot gaps.</li>
                             {% if current_user_can_manage_shifts %}
                             <li>You can manage shifts with <strong>Assign Shift</strong>, <strong>Templates</strong>, and <strong>Config</strong>.</li>
                             {% else %}
@@ -159,26 +183,98 @@
 </div>
 
 <script>
+function escapeHtml(text) {
+    if (!text) return '';
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
 function shiftSchedulerCalendar() {
     const calendarApiUrl = {{ url_for('shift_scheduler.api_assignments') | tojson }};
     const baseUrl = {{ url_for('shift_scheduler.index') | tojson }};
     const currentUserId = {{ current_user.id if current_user.is_authenticated and current_user.id else 'null' }};
     const assignmentChangeUrlTemplate = {{ assignment_change_url_template | tojson }};
     const canManageShifts = {{ 'true' if current_user_can_manage_shifts else 'false' }};
+    const canSelfAssignShifts = {{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }};
+    const canEditSelfShifts = {{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }};
+    const assignFragmentUrl = {{ url_for('shift_scheduler.fragment_assign') | tojson }};
+    const assignPostUrl = {{ url_for('shift_scheduler.assign') | tojson }};
+    const assignmentChangeFragmentUrl = {{ url_for('shift_scheduler.fragment_assignment_change', assignment_id=0) | tojson }};
+    // assignmentChangeFragmentUrl example:
+    //   /shift-scheduler/fragments/assignment/0/change
+    // Build a template using the known "assignment/0/change" segment.
+    const assignmentChangeFragmentUrlTemplate = assignmentChangeFragmentUrl.replace(
+        /\/fragments\/assignment\/0\/change$/,
+        '/fragments/assignment/__ID__/change'
+    );
     return {
         calendar: null,
-        view: 'dayGridWeek',
         title: '',
         scheduleTab: 'full',
         currentUserId: currentUserId,
+        assignPanelOpen: false,
+        editPanelOpen: false,
+        clickedDate: null,
+        editAssignmentId: null,
         tooltip: { show: false, x: 0, y: 0, timeRange: '', duration: '', templateName: '', assignmentId: null, editUrl: '', canEdit: false },
         init() {
+            const comp = this;
+            document.body.addEventListener('shift-assign-panel-close', function() { comp.closeAssignPanel(); });
+            document.body.addEventListener('shift-assign-edit-panel-close', function() { comp.closeEditPanel(); });
+            this.$watch('assignPanelOpen', function(v) {
+                if (v && typeof htmx !== 'undefined') {
+                    const container = document.querySelector('#shift-assign-panel .assign-form-container');
+                    if (container) {
+                        const url = assignFragmentUrl + (comp.clickedDate ? '?date=' + encodeURIComponent(comp.clickedDate) : '');
+                        htmx.ajax('get', url, { target: container, swap: 'innerHTML' });
+                    }
+                }
+            });
+            this.$watch('editPanelOpen', function(v) {
+                if (!v || typeof htmx === 'undefined' || !comp.editAssignmentId) return;
+                const container = document.querySelector('#shift-edit-panel .edit-form-container');
+                if (!container) return;
+
+                // Build fragment URL using a stable __ID__ placeholder.
+                const idStr = String(comp.editAssignmentId);
+                let url = assignmentChangeFragmentUrlTemplate.replace('__ID__', idStr);
+
+                container.innerHTML = '<p class="shift-scheduler-stats-loading">Loading…</p><p class="shift-scheduler-hint" style="margin-top:0.5rem">HTMX GET: ' + escapeHtml(url) + '</p>';
+                htmx.ajax('get', url, {
+                    target: container,
+                    swap: 'innerHTML'
+                });
+            });
+            document.body.addEventListener('htmx:afterSwap', function(ev) {
+                var t = ev.detail && ev.detail.target;
+                if (t && t.classList && t.classList.contains('assign-form-container') && t.querySelector && t.querySelector('[data-assign-result]')) {
+                    comp.closeAssignPanel();
+                    comp.refetchEvents();
+                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                }
+                if (t && t.classList && t.classList.contains('edit-form-container') && t.querySelector && t.querySelector('[data-assign-edit-result]')) {
+                    comp.closeEditPanel();
+                    comp.refetchEvents();
+                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                }
+            });
+
+            document.body.addEventListener('htmx:responseError', function(ev) {
+                const t = ev.detail && ev.detail.target;
+                const panel = document.getElementById('shift-edit-panel');
+                if (panel) {
+                    const status = ev.detail && ev.detail.xhr && ev.detail.xhr.status ? ev.detail.xhr.status : 'unknown';
+                    panel.querySelector('.edit-form-container').innerHTML =
+                        '<p class="shift-scheduler-stats-loading">Failed to load edit panel.</p>' +
+                        '<p class="shift-scheduler-hint">HTMX error status: ' + escapeHtml(String(status)) + '</p>';
+                }
+            });
             const el = document.getElementById('shift-calendar-el');
             if (!el) return;
             if (typeof FullCalendar === 'undefined') {
                 el.innerHTML = '<p class="shift-scheduler-calendar-loading">Loading calendar…</p>';
                 const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js';
+                script.src = 'https://unpkg.com/fullcalendar@6.1.10/index.global.min.js';
                 script.onload = () => this.renderCalendar();
                 document.head.appendChild(script);
                 return;
@@ -189,9 +285,33 @@ function shiftSchedulerCalendar() {
             const el = document.getElementById('shift-calendar-el');
             if (!el || typeof FullCalendar === 'undefined') return;
             const self = this;
+            function formatEventTime(start, end) {
+                var fmt = function(d) { return d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''; };
+                return fmt(start) + ' – ' + fmt(end);
+            }
             this.calendar = new FullCalendar.Calendar(el, {
-                initialView: this.view,
+                initialView: 'dayGridMonth',
                 headerToolbar: false,
+                height: 'auto',
+                expandRows: true,
+                eventContent: function(arg) {
+                    var props = arg.event.extendedProps || {};
+                    var isAllDay = arg.event.allDay;
+                    var timeStr = isAllDay ? '' : formatEventTime(arg.event.start, arg.event.end);
+                    var title = arg.event.title || '';
+                    var shiftLabel = props.shiftLabel || props.templateName || '';
+                    var contSuffix = props.isContinuation ? ' (cont.)' : '';
+                    var shiftColor = props.shiftColor || 'transparent';
+                    var wrap = document.createElement('div');
+                    wrap.className = 'shift-calendar-event-content';
+                    var stripeStyle = shiftColor !== 'transparent' ? 'border-left: 3px solid ' + escapeHtml(shiftColor) + ';' : '';
+                    var inner = '<span class="shift-calendar-event-time">' + escapeHtml(timeStr) + '</span>';
+                    inner += ' <span class="shift-calendar-event-name">' + escapeHtml(title) + '</span>';
+                    if (shiftLabel) inner += ' <span class="shift-calendar-event-shift" style="background:' + escapeHtml(shiftColor) + ';">' + escapeHtml(shiftLabel) + contSuffix + '</span>';
+                    wrap.setAttribute('style', stripeStyle);
+                    wrap.innerHTML = inner;
+                    return { domNodes: [wrap] };
+                },
                 events: function(info, successCallback, failureCallback) {
                     const start = info.startStr ? info.startStr.slice(0, 10) : '';
                     const end = info.endStr ? info.endStr.slice(0, 10) : '';
@@ -205,11 +325,18 @@ function shiftSchedulerCalendar() {
                     .then(events => successCallback(events))
                     .catch(() => successCallback([]));
                 },
+                dateClick: function(arg) {
+                    if ((canManageShifts || canSelfAssignShifts) && arg.dateStr) {
+                        self.clickedDate = arg.dateStr.slice(0, 10);
+                        self.assignPanelOpen = true;
+                    }
+                },
                 eventClick: function(arg) {
                     const id = arg.event.extendedProps?.assignmentId;
-                    if (id && canManageShifts) {
-                        const url = assignmentChangeUrlTemplate.replace('__ID__', id);
-                        window.location.href = url;
+                    // Managers can edit any assignment; operators can edit/delete only their own (server will enforce ownership).
+                    if (id && (canManageShifts || canEditSelfShifts)) {
+                        self.editAssignmentId = id;
+                        self.editPanelOpen = true;
                     }
                 },
                 eventMouseEnter: function(arg) {
@@ -217,10 +344,11 @@ function shiftSchedulerCalendar() {
                     const props = ev.extendedProps || {};
                     const start = ev.start;
                     const end = ev.end;
+                    const isAllDay = ev.allDay;
                     const fmt = function(d) { return d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''; };
-                    const timeRange = fmt(start) + ' – ' + fmt(end);
-                    const hours = start && end ? Math.round((end - start) / (1000 * 60 * 60) * 10) / 10 : 0;
-                    const duration = hours ? hours + 'h' : '';
+                    const timeRange = isAllDay ? 'All day' : (fmt(start) + ' – ' + fmt(end));
+                    const hours = isAllDay ? 0 : (start && end ? Math.round((end - start) / (1000 * 60 * 60) * 10) / 10 : 0);
+                    const duration = hours ? hours + 'h' : (isAllDay ? '' : '');
                     const rect = arg.el ? arg.el.getBoundingClientRect() : { left: 0, top: 0 };
                     self.tooltip = {
                         show: true,
@@ -228,10 +356,10 @@ function shiftSchedulerCalendar() {
                         y: rect.top - 8,
                         timeRange: timeRange,
                         duration: duration,
-                        templateName: props.templateName || '',
+                        templateName: props.templateName || props.shiftLabel || '',
                         assignmentId: props.assignmentId || null,
                         editUrl: props.assignmentId ? assignmentChangeUrlTemplate.replace('__ID__', props.assignmentId) : '',
-                        canEdit: canManageShifts
+                        canEdit: canManageShifts || canEditSelfShifts
                     };
                 },
                 eventMouseLeave: function() {
@@ -251,7 +379,9 @@ function shiftSchedulerCalendar() {
         prev() { if (this.calendar) this.calendar.prev(); },
         next() { if (this.calendar) this.calendar.next(); },
         today() { if (this.calendar) this.calendar.today(); },
-        changeView() { if (this.calendar) this.calendar.changeView(this.view); }
+        closeAssignPanel() { this.assignPanelOpen = false; this.clickedDate = null; },
+        closeEditPanel() { this.editPanelOpen = false; this.editAssignmentId = null; },
+        refetchEvents() { if (this.calendar) this.calendar.refetchEvents(); }
     };
 }
 </script>

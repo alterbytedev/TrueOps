@@ -1,0 +1,12 @@
+{# Shown after HTMX submission in backdrop panel. #}
+<div class="shift-assign-change-fragment edit-form-container" data-assign-edit-result>
+    <p class="shift-assign-result-message {{ 'shift-assign-result-success' if success else 'shift-assign-result-error' }}">
+        {{ message }}
+    </p>
+    <div class="shift-assign-fragment-footer">
+        <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-edit-panel-close'))">
+            Close
+        </button>
+    </div>
+</div>
+

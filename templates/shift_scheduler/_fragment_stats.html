@@ -1,10 +1,21 @@
 <div class="shift-scheduler-stats-fragment" role="region" aria-label="Schedule stats">
-    <dl class="shift-scheduler-stats-dl">
-        <dt>Shifts</dt>
-        <dd>{{ num_shifts }}</dd>
-        <dt>People scheduled</dt>
-        <dd>{{ num_people }}</dd>
-    </dl>
-    <p class="shift-scheduler-stats-range">
-        {{ start_date.strftime('%d %b') }} – {{ end_date.strftime('%d %b %Y') }}
-    </p>
+    <table class="shift-scheduler-stats-table">
+        <thead>
+            <tr>
+                <th>Metric</th>
+                <th>Value</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Shifts</td>
+                <td>{{ num_shifts }}</td>
+            </tr>
+            <tr>
+                <td>People scheduled</td>
+                <td>{{ num_people }}</td>
+            </tr>
+        </tbody>
+        <caption>{{ start_date.strftime('%d %b') }} – {{ end_date.strftime('%d %b %Y') }}</caption>
+    </table>
+</div>

@@ -1,0 +1,65 @@
+{# Assign form partial for HTMX (loaded into panel when user clicks a date). #}
+<div class="shift-assign-fragment assign-form-container"
+     x-data="{ isOff: false }"
+     x-init="$nextTick(() => typeof lucide !== 'undefined' && lucide.createIcons({ nodes: [$el] }))">
+    <div class="shift-assign-fragment-header">
+        <h3 id="shift-assign-panel-title" class="shift-assign-fragment-title">Assign shift{% if preset_date %} for {{ preset_date }}{% endif %}</h3>
+        <button type="button" class="btn btn-ghost shift-assign-fragment-close" aria-label="Close"
+                onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">
+            <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+    </div>
+    <form class="shift-scheduler-form shift-assign-fragment-form"
+          action="{{ url_for('shift_scheduler.assign') }}"
+          method="POST"
+          hx-post="{{ url_for('shift_scheduler.assign') }}"
+          hx-target="#shift-assign-panel .assign-form-container"
+          hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label class="form-label" for="fragment-user_id">Operator</label>
+            {% if current_user.is_authenticated and current_user.role == 'operator' %}
+                {# Operator self-assign: lock operator to themselves. #}
+                <input type="hidden" name="user_id" value="{{ current_user.id }}">
+                <div class="shift-assign-self-operator">
+                    <span class="form-hint">Assigning to: <strong>{{ current_user.username }}</strong></span>
+                </div>
+            {% else %}
+                <select class="form-control form-select" name="user_id" id="fragment-user_id" required>
+                    <option value="">Select operator</option>
+                    {% for u in assignable_users %}
+                    <option value="{{ u.id }}">{{ u.username }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label class="form-label">Off day</label>
+            <label class="form-checkbox-label">
+                <input type="checkbox" name="is_off" value="1" x-model="isOff" aria-describedby="fragment-off-day-hint">
+                <span>Mark as off day (all-day on calendar)</span>
+            </label>
+            <p id="fragment-off-day-hint" class="form-hint">When checked, operator is shown as off for the selected date.</p>
+        </div>
+        <div class="form-group" x-show="!isOff" x-cloak>
+            <label class="form-label" for="fragment-shift_template_id">Shift template</label>
+            <select class="form-control form-select" name="shift_template_id" id="fragment-shift_template_id"
+                    :required="!isOff" :disabled="isOff">
+                <option value="">Select shift</option>
+                {% for t in templates %}
+                <option value="{{ t.id }}">{{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="fragment-date">Date</label>
+            <input class="form-control" type="date" name="date" id="fragment-date" value="{{ preset_date or '' }}" required>
+        </div>
+        <footer class="shift-assign-fragment-footer">
+            <button type="submit" class="btn btn-primary">Assign</button>
+            <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">
+                Cancel
+            </button>
+        </footer>
+    </form>
+</div>

@@ -1,0 +1,5 @@
+{# Shown in assign panel after successful (or failed) HTMX submit. #}
+<div class="shift-assign-fragment assign-form-container" data-assign-result="{{ 'success' if success else 'error' }}">
+    <p class="shift-assign-result-message {{ 'shift-assign-result-success' if success else 'shift-assign-result-error' }}">{{ message }}</p>
+    <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">Close</button>
+</div>

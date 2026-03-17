@@ -184,6 +184,57 @@ There was no way to plan or visualize operator shifts. Approvers and admins need
 
 ---
 
+## SPEC-Shift-Scheduler-UX-2026-03-18: Shift Scheduler UX upgrades
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-18
+- Related files: `templates/shift_scheduler/index.html`, `templates/shift_scheduler/assign.html`, `templates/shift_scheduler/assignment_change.html`, `static/css/shift_scheduler.css`, `flask_app/routes/shift_scheduler.py`, `app_db/shift_scheduler.py`, `app_db/models.py`
+
+### Problem Statement
+Calendar view selector includes redundant "Week" (day grid); default is not the time-grid week. Event colors do not distinguish operators or shift types clearly. Operator names in time-grid events are hard to read. Calendar area scrolls internally instead of using viewport height. There is no way to mark an operator as "Off" for a day and show it in the all-day row.
+
+### Goals
+- View selector: remove "Week" (dayGridWeek); default to "Week (time)" (timeGridWeek).
+- Hybrid color-coding: operator base color (deterministic) + shift indicator (stripe/badge from template color).
+- Better event label readability in time-grid (typography, wrapping, contrast).
+- Calendar expands to near full viewport height to minimize internal scroll.
+- Off day option: assign "Off" for a date; display as all-day event.
+
+### Non-Goals
+- Recurring off days; email reminders; shift swap.
+
+### Constraints
+- One assignment per user per day; staff view, approver/admin manage. Backward-compatible API and DB (nullable template_id, new is_off column).
+
+### Proposed Design
+- **Template/JS**: Remove dayGridWeek option; default view timeGridWeek; eventContent renders operator color + shift stripe/badge; FullCalendar height/expandRows.
+- **CSS**: Flex layout for calendar container; timeGrid event typography and wrapping.
+- **Data**: `shift_assignments.is_off BOOLEAN NOT NULL DEFAULT FALSE`; `shift_template_id` nullable. Idempotent ALTER in ensure_shift_scheduler_tables.
+- **Assign form**: "Off day" checkbox; when checked, omit template; backend accepts is_off, creates assignment with template_id NULL.
+- **API**: api_assignments returns all-day event for is_off assignments; deterministic operator and shift colors in extendedProps.
+
+### Acceptance Criteria
+- [x] View dropdown shows only "Week (time)" and "Month"; initial view is Week (time).
+- [x] Each operator has stable color; shift type visible via stripe/badge.
+- [x] Time-grid event labels readable (wrap, contrast).
+- [x] Calendar area uses near full viewport height.
+- [x] Off day assignable; appears in all-day row.
+- [x] Permissions unchanged; compile check passes.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual: open /shift-scheduler/, check view options and default; create off day; verify colors and height.
+
+### Verification Evidence
+- Compile: `python3 -m compileall -q app_db flask_app flask_server.py scripts` exits 0.
+- Implemented: view default timeGridWeek and removed dayGridWeek option; deterministic _operator_color() and _shift_color() in route, extendedProps.shiftLabel/shiftColor; eventContent renders stripe + shift badge; CSS for event readability and full-height flex chain; shift_assignments.is_off + nullable shift_template_id in DB and ORM; create_assignment(..., shift_template_id=..., is_off=...); assign form Off day checkbox; assignment_change form Off day checkbox; api_assignments emits all-day event for is_off.
+
+---
+
 ## SPEC-NEW: User Notification System
 
 ### Metadata

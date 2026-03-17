@@ -583,13 +583,14 @@ class ShiftAssignment(db.Model):
 
     id: int = db.Column(db.Integer, primary_key=True)
     user_id: int = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
-    shift_template_id: int = db.Column(
+    shift_template_id: int | None = db.Column(
         db.Integer,
         db.ForeignKey("shift_templates.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     date = db.Column(db.Date, nullable=False, index=True)
+    is_off: bool = db.Column(db.Boolean, nullable=False, default=False)
     created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     created_at = db.Column(
         db.DateTime(timezone=True), server_default=db.func.now(), nullable=False,

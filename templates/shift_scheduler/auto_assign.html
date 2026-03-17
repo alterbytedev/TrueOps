@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Auto-assign Shifts{% endblock %}
+{% block body_class %}content-top shift-scheduler-page shift-scheduler-auto-assign-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="shift-scheduler-wrapper">
+        <nav class="shift-scheduler-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('shift_scheduler.index') }}" class="shift-scheduler-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Shift Scheduler
+            </a>
+            <span class="shift-scheduler-breadcrumb-sep" aria-hidden="true">/</span>
+            <span class="shift-scheduler-breadcrumb-current">Auto-assign</span>
+        </nav>
+
+        <div class="shift-scheduler-card">
+            <header class="shift-scheduler-header">
+                <div class="shift-scheduler-header-icon" aria-hidden="true">
+                    <i data-lucide="users"></i>
+                </div>
+                <div>
+                    <h1 class="shift-scheduler-title">Auto-assign shifts</h1>
+                    <p class="shift-scheduler-subtitle">Assign multiple staff to shifts for a date range with configurable day-off rules.</p>
+                </div>
+            </header>
+
+            <div class="shift-scheduler-grid" x-data="autoAssignForm()">
+                <form action="{{ url_for('shift_scheduler.auto_assign') }}" method="POST" class="shift-scheduler-form"
+                      hx-post="{{ url_for('shift_scheduler.auto_assign') }}"
+                      hx-target="#auto-assign-result"
+                      hx-swap="innerHTML">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="shift-scheduler-grid">
+                        <div class="shift-scheduler-main">
+                            <section class="shift-scheduler-section" role="group" aria-labelledby="section-range">
+                                <h2 class="shift-scheduler-section-title" id="section-range">
+                                    <i data-lucide="calendar-range" aria-hidden="true"></i>
+                                    Date range
+                                </h2>
+                                <div class="form-group">
+                                    <label class="form-label" for="start_date">Start date</label>
+                                    <input class="form-control" type="date" name="start_date" id="start_date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="end_date">End date</label>
+                                    <input class="form-control" type="date" name="end_date" id="end_date" required>
+                                </div>
+                            </section>
+                            <section class="shift-scheduler-section" role="group" aria-labelledby="section-staff">
+                                <h2 class="shift-scheduler-section-title" id="section-staff">
+                                    <i data-lucide="users" aria-hidden="true"></i>
+                                    Staff
+                                </h2>
+                                <div class="form-group">
+                                    <div class="shift-auto-assign-staff-actions">
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="selectAll()">Select all</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="clearAll()">Clear all</button>
+                                    </div>
+                                    <p class="form-hint" x-show="selectedCount >= 0" x-text="selectedCount + ' selected'"></p>
+                                </div>
+                                <ul class="shift-auto-assign-staff-list" role="group" aria-labelledby="section-staff">
+                                    {% for u in assignable_users %}
+                                    <li class="shift-auto-assign-staff-item">
+                                        <label class="form-checkbox-label">
+                                            <input type="checkbox" name="user_ids" value="{{ u.id }}" x-model="selectedIds">
+                                            <span>{{ u.username }}</span>
+                                        </label>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% if not assignable_users %}
+                                <p class="form-hint">No assignable staff.</p>
+                                {% endif %}
+                            </section>
+                            <section class="shift-scheduler-section" role="group" aria-labelledby="section-shift">
+                                <h2 class="shift-scheduler-section-title" id="section-shift">
+                                    <i data-lucide="clock" aria-hidden="true"></i>
+                                    Shift & day-off rules
+                                </h2>
+                                <div class="form-group">
+                                    <label class="form-label" for="shift_template_id">Shift template (working days)</label>
+                                    <select class="form-control form-select" name="shift_template_id" id="shift_template_id" required>
+                                        <option value="">Select template</option>
+                                        {% for t in templates %}
+                                        <option value="{{ t.id }}">{{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="off_days_per_week">Off days per week</label>
+                                    <input class="form-control" type="number" name="off_days_per_week" id="off_days_per_week" min="0" max="7" value="0" aria-describedby="off-days-per-week-hint">
+                                    <p id="off-days-per-week-hint" class="form-hint">Number of rest days in each 7-day week (e.g. 2 for two days off per week).</p>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="week_start">Week starts on</label>
+                                    <select class="form-control form-select" name="week_start" id="week_start">
+                                        <option value="0">Monday</option>
+                                        <option value="sunday">Sunday</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-checkbox-label">
+                                        <input type="checkbox" name="prefer_weekend" value="1">
+                                        <span>Prefer weekend for off days</span>
+                                    </label>
+                                    <p class="form-hint">When choosing which days are off in a week, prefer Saturday and Sunday first.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="off_days_per_month">Off days per month (optional)</label>
+                                    <input class="form-control" type="number" name="off_days_per_month" id="off_days_per_month" min="0" max="31" value="" placeholder="e.g. 8">
+                                    <p class="form-hint">Target total off days in the period. Leave empty to use only the per-week rule.</p>
+                                </div>
+                            </section>
+                        </div>
+                        <aside class="shift-scheduler-sidebar">
+                            <div class="shift-scheduler-sidebar-card">
+                                <h3 class="shift-scheduler-sidebar-title"><i data-lucide="info" aria-hidden="true"></i> Info</h3>
+                                <p class="shift-scheduler-hint">Select a date range and staff. Each selected user will get the chosen shift on working days and off days according to the rules. Existing assignments for those user+dates are replaced.</p>
+                            </div>
+                            <div id="auto-assign-result" class="shift-scheduler-sidebar-card shift-auto-assign-result-card" role="region" aria-live="polite">
+                                {# HTMX swaps result fragment here #}
+                            </div>
+                        </aside>
+                    </div>
+                    <footer class="shift-scheduler-footer">
+                        <div class="shift-scheduler-actions">
+                            <button type="submit" class="btn btn-primary">Auto-assign</button>
+                            <a href="{{ url_for('shift_scheduler.index') }}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </footer>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+function autoAssignForm() {
+    return {
+        selectedIds: [],
+        get selectedCount() {
+            return this.selectedIds.length;
+        },
+        selectAll() {
+            this.selectedIds = Array.from(document.querySelectorAll('input[name="user_ids"]')).map(function(c) { return c.value; });
+        },
+        clearAll() {
+            this.selectedIds = [];
+        }
+    };
+}
+</script>
+{% endblock %}
