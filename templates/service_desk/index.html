@@ -38,6 +38,7 @@
                     type: {{ ticket_type|tojson }},
                     priority: {{ priority|tojson }},
                     status: {{ status|tojson }},
+                    sla: {{ sla|tojson }},
                     perPage: {{ result['per_page']|tojson }},
                     defaultPerPage: 12,
                     resetUrl: {{ (url_for('service_desk.index', unassigned=1) if unassigned else url_for('service_desk.index'))|tojson }},
@@ -46,6 +47,7 @@
                              (this.type !== '') ||
                              (this.priority !== '') ||
                              (this.status !== '') ||
+                             (this.sla !== '') ||
                              (this.perPage !== this.defaultPerPage);
                     }
                   }"
@@ -54,44 +56,43 @@
                 {% if unassigned %}
                 <input type="hidden" name="unassigned" value="1">
                 {% endif %}
+                {% if sla %}
+                <input type="hidden" name="sla" value="{{ sla }}">
+                {% endif %}
                 <div class="service-desk-filters-row">
-                    <div class="service-desk-filter-group service-desk-filter-group--search">
-                        <label for="sd-filter-q" class="service-desk-filter-label">Search</label>
-                        <div class="service-desk-search-wrapper">
-                            <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
-                            <input id="sd-filter-q" name="q" type="search" placeholder="ID, title, category…"
-                                   class="form-control service-desk-search-input"
-                                   x-model="search"
-                                   autocomplete="off">
-                        </div>
+                    <div class="service-desk-search-wrapper">
+                        <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
+                        <input id="sd-filter-q" name="q" type="search" placeholder="Search by ID, title, category…"
+                               class="form-control service-desk-search-input"
+                               x-model="search"
+                               autocomplete="off">
                     </div>
-                    <div class="service-desk-filter-group">
-                        <label for="sd-filter-type" class="service-desk-filter-label">Type</label>
-                        <select id="sd-filter-type" name="type" class="form-control form-select service-desk-filter-select" x-model="type">
-                            <option value="">Any type</option>
-                            {% for value in types %}
-                            <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>
-                                {{ 'Incident' if value == 'incident' else 'Service Request' }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="service-desk-filter-group">
-                        <label for="sd-filter-priority" class="service-desk-filter-label">Priority</label>
-                        <select id="sd-filter-priority" name="priority" class="form-control form-select service-desk-filter-select" x-model="priority">
-                            <option value="">Any priority</option>
-                            {% for value in priorities %}
-                            <option value="{{ value }}" {% if priority == value %}selected{% endif %}>{{ value.title() }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="service-desk-filter-group">
-                        <label for="sd-filter-status" class="service-desk-filter-label">Status</label>
-                        <select id="sd-filter-status" name="status" class="form-control form-select service-desk-filter-select" x-model="status">
-                            <option value="">Any status</option>
-                            <option value="active" {% if status == 'active' %}selected{% endif %}>Active (Open, In Progress, Pending)</option>
-                            {% for value in statuses %}
-                            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                    <select name="type" class="form-control form-select service-desk-filter-select" x-model="type">
+                        <option value="">Any type</option>
+                        {% for value in types %}
+                        <option value="{{ value }}" {% if ticket_type == value %}selected{% endif %}>
+                            {{ 'Incident' if value == 'incident' else 'Service Request' }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <select name="priority" class="form-control form-select service-desk-filter-select" x-model="priority">
+                        <option value="">Any priority</option>
+                        {% for value in priorities %}
+                        <option value="{{ value }}" {% if priority == value %}selected{% endif %}>{{ value.title() }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="status" class="form-control form-select service-desk-filter-select" x-model="status">
+                        <option value="">Any status</option>
+                        <option value="active" {% if status == 'active' %}selected{% endif %}>Active (Open, In Progress, Pending)</option>
+                        {% for value in statuses %}
+                        <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value.replace('_',' ').title() }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="service-desk-per-page-wrapper">
+                        <span class="service-desk-per-page-label">Per page</span>
+                        <select name="per_page" class="form-control form-select service-desk-per-page-select" x-model="perPage">
+                            {% for opt in per_page_options %}
+                            <option value="{{ opt }}" {% if result['per_page'] == opt %}selected{% endif %}>{{ opt }}</option>
                             {% endfor %}
                         </select>
                     </div>

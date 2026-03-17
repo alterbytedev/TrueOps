@@ -69,7 +69,7 @@ ATTACHMENT_MIME_TYPES = {
 VALID_TYPES = ("incident", "request")
 VALID_PRIORITIES = ("critical", "high", "medium", "low")
 VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
-ACTIVE_STATUSES = ("open", "in_progress", "pending")
+ACTIVE_STATUSES = ("open", "in_progress", "pending","resolved")
 ID_SEARCH_PATTERN = re.compile(r"^SD-(\d+)$", re.IGNORECASE)
 
 
@@ -293,6 +293,9 @@ def ensure_service_desk_tables():
             )
 
 
+VALID_SLA_FILTERS = ("on_track", "warning", "breached")
+
+
 def list_tickets(
     search: str | None = None,
     *,
@@ -302,6 +305,7 @@ def list_tickets(
     assignee_id: int | None = None,
     requester_id: int | None = None,
     unassigned: bool = False,
+    sla: str | None = None,
     per_page: int = 12,
     page: int = 1,
 ) -> Dict[str, object]:
@@ -340,15 +344,38 @@ def list_tickets(
     if requester_id:
         q = q.filter(ServiceDeskTicket.requester_id == requester_id)
 
+    # When filtering by SLA bucket, restrict to tickets that have an SLA state and filter in memory
+    if sla and sla in VALID_SLA_FILTERS:
+        q = q.filter(ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES))
+    q = q.order_by(ServiceDeskTicket.updated_at.desc(), ServiceDeskTicket.id.desc())
+
     safe_per_page = max(1, min(100, per_page or 12))
     safe_page = max(1, page or 1)
-    total = q.count()
-    items = (
-        q.order_by(ServiceDeskTicket.updated_at.desc(), ServiceDeskTicket.id.desc())
-        .limit(safe_per_page)
-        .offset((safe_page - 1) * safe_per_page)
-        .all()
-    )
+
+    if sla and sla in VALID_SLA_FILTERS:
+        # Fetch up to 2000 candidates, compute SLA, filter to bucket, then paginate
+        candidates = q.limit(2000).all()
+        filtered = []
+        for ticket in candidates:
+            state = compute_sla_state(ticket)
+            target = state["target_seconds"]
+            elapsed = state["elapsed_seconds"]
+            if sla == "on_track":
+                if not state["breached"] and elapsed < SLA_WARNING_RATIO * target:
+                    filtered.append(ticket)
+            elif sla == "warning":
+                if not state["breached"] and elapsed >= SLA_WARNING_RATIO * target:
+                    filtered.append(ticket)
+            else:  # breached
+                if state["breached"]:
+                    filtered.append(ticket)
+        total = len(filtered)
+        start = (safe_page - 1) * safe_per_page
+        items = filtered[start : start + safe_per_page]
+    else:
+        total = q.count()
+        items = q.limit(safe_per_page).offset((safe_page - 1) * safe_per_page).all()
+
     has_next = safe_page * safe_per_page < total
     has_prev = safe_page > 1
     total_pages = max(1, (total + safe_per_page - 1) // safe_per_page)
@@ -618,6 +645,9 @@ def compute_current_paused_seconds(ticket: ServiceDeskTicket) -> int:
     return base
 
 
+SLA_WARNING_RATIO = 0.9  # 90% of target = warning threshold for dashboard counts
+
+
 def get_sla_target_seconds(priority: str) -> int:
     """Return SLA target in seconds for the given priority."""
     return int(get_sla_target_hours(priority) * 3600)
@@ -648,6 +678,56 @@ def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, obj
         return
     ticket.escalated_at = datetime.now(timezone.utc)
     db.session.commit()
+
+
+_SLA_COUNT_STATUSES = ("open", "in_progress", "pending")
+
+
+def count_sla_on_track() -> int:
+    """Count open/pending tickets with elapsed active time under 90% of SLA target."""
+    tickets = ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+    ).all()
+    count = 0
+    for ticket in tickets:
+        state = compute_sla_state(ticket)
+        if state["breached"]:
+            continue
+        target = state["target_seconds"]
+        elapsed = state["elapsed_seconds"]
+        if elapsed < SLA_WARNING_RATIO * target:
+            count += 1
+    return count
+
+
+def count_sla_warning() -> int:
+    """Count open/pending tickets at or above 90% of SLA target but not yet breached."""
+    tickets = ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+    ).all()
+    count = 0
+    for ticket in tickets:
+        state = compute_sla_state(ticket)
+        if state["breached"]:
+            continue
+        target = state["target_seconds"]
+        elapsed = state["elapsed_seconds"]
+        if elapsed >= SLA_WARNING_RATIO * target:
+            count += 1
+    return count
+
+
+def count_sla_breached() -> int:
+    """Count open/pending tickets over SLA (elapsed >= target)."""
+    tickets = ServiceDeskTicket.query.filter(
+        ServiceDeskTicket.status.in_(_SLA_COUNT_STATUSES)
+    ).all()
+    count = 0
+    for ticket in tickets:
+        state = compute_sla_state(ticket)
+        if state["breached"]:
+            count += 1
+    return count
 
 
 def set_ticket_status(

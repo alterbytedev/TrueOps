@@ -32,13 +32,13 @@
             {% if current_user.is_authenticated %}
             {% if not current_user_is_requestor %}
             <a href="{{ url_for('iframe_app_streamlit.iframe_app_streamlit') }}" @click="menuOpen = false">Analytics</a>
-            <a href="{{ url_for('docs.docs_index') }}" @click="menuOpen = false">Docs</a>
+            <a href="{{ url_for('docs.docs_index') }}" @click="menuOpen = false">Team Knowledge Base</a>
             {% endif %}
             <a href="{{ url_for('service_desk.index') }}" @click="menuOpen = false">Service Desk</a>
             {% if not current_user_is_requestor %}
             <a href="{{ url_for('change_management.index') }}" @click="menuOpen = false">Change Management</a>
             {% endif %}
-            {% if current_user_can_see_example_features %}
+            <!-- {% if current_user_can_see_example_features %}
             <div class="nav-dropdown" :class="{ 'open': openDropdownId === 'example' }" @click.outside="openDropdownId = null">
                 <button class="nav-dropdown-toggle" type="button" @click.stop="openDropdownId = openDropdownId === 'example' ? null : 'example'">
                     Example Features
@@ -50,7 +50,7 @@
                     <a href="{{ url_for('example_api_form.example_api_form') }}" @click="menuOpen = false">Example API Form</a>
                 </div>
             </div>
-            {% endif %}
+            {% endif %} -->
             {% if current_user_can_view_admin %}
             <a href="{{ url_for('admin.admin') }}" @click="menuOpen = false">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</a>
             {% endif %}

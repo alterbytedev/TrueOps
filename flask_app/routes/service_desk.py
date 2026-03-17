@@ -38,6 +38,7 @@ from app_db.service_desk import (
     ATTACHMENT_MIME_TYPES,
     MAX_ATTACHMENT_UPLOAD_BYTES,
     VALID_PRIORITIES,
+    VALID_SLA_FILTERS,
     VALID_STATUSES,
     VALID_TYPES,
     add_attachments,
@@ -232,6 +233,9 @@ def _service_desk_list_context():
     ticket_type = (request.args.get("type") or "").strip().lower()
     priority = (request.args.get("priority") or "").strip().lower()
     status = (request.args.get("status") or "").strip().lower()
+    sla = (request.args.get("sla") or "").strip().lower()
+    if sla not in VALID_SLA_FILTERS:
+        sla = ""
     assignee_id = request.args.get("assignee_id", type=int)
     unassigned = request.args.get("unassigned", type=int) == 1
     page = request.args.get("page", type=int, default=1)
@@ -250,6 +254,7 @@ def _service_desk_list_context():
         assignee_id=assignee_id,
         unassigned=unassigned,
         requester_id=requester_filter,
+        sla=sla or None,
         per_page=per_page,
         page=page,
     )
@@ -297,6 +302,7 @@ def _service_desk_list_context():
         "ticket_type": ticket_type if ticket_type in VALID_TYPES else "",
         "priority": priority if priority in VALID_PRIORITIES else "",
         "status": status if (status in VALID_STATUSES or status == "active") else "",
+        "sla": sla,
         "assignee_id": assignee_id,
         "unassigned": unassigned,
         "users": users,
@@ -331,6 +337,7 @@ def fragment_list():
                 type=request.args.get("type", ""),
                 priority=request.args.get("priority", ""),
                 status=request.args.get("status", ""),
+                sla=request.args.get("sla", ""),
                 per_page=request.args.get("per_page"),
                 page=request.args.get("page"),
                 assignee_id=request.args.get("assignee_id"),

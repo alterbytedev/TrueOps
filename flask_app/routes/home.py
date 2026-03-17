@@ -7,6 +7,9 @@ from app_db import (
     count_my_open_tickets,
     count_open_tickets_assigned_to,
     count_pending_approvals_for,
+    count_sla_breached,
+    count_sla_on_track,
+    count_sla_warning,
     count_unassigned_open_tickets,
     create_notepad,
     delete_notepad,
@@ -38,6 +41,9 @@ def index():
     )
     my_change_requests_count = count_my_change_requests(current_user.id)
     unassigned_open_tickets = count_unassigned_open_tickets()
+    sla_on_track_count = count_sla_on_track()
+    sla_warning_count = count_sla_warning()
+    sla_breached_count = count_sla_breached()
 
     # For requestors (who might not be staff)
     my_requested_tickets = count_my_open_tickets(current_user.id)
@@ -71,6 +77,9 @@ def index():
         my_change_requests_count=my_change_requests_count,
         my_requested_tickets=my_requested_tickets,
         unassigned_open_tickets=unassigned_open_tickets,
+        sla_on_track_count=sla_on_track_count,
+        sla_warning_count=sla_warning_count,
+        sla_breached_count=sla_breached_count,
         todo_active=todo_active,
         todo_completed=todo_completed,
         todo_initial=todo_initial,

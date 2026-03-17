@@ -143,14 +143,13 @@ def _handle_comment_attachment_upload():
     return results
 
 
-@bp.route("/change-management")
-@login_required
-def index():
+def _change_mgmt_list_context():
+    """Parse request args and build list context (result, creators, filter vars). Used by index and fragment_list."""
     search = request.args.get("q", "").strip() or None
     severity = request.args.get("severity", "").strip() or None
     status = request.args.get("status", "").strip() or None
     created_by = request.args.get("created_by", type=int)
-    per_page = request.args.get("per_page", type=int, default=24)
+    per_page = request.args.get("per_page", type=int, default=12)
     after_id = request.args.get("after_id", type=int)
     after_updated_at = request.args.get("after_updated_at", "").strip() or None
     before_id = request.args.get("before_id", type=int)
@@ -167,7 +166,6 @@ def index():
         before_id=before_id,
         before_updated_at=before_updated_at,
     )
-    # For "Showing X–Y of Z": first page has start=1, other pages we omit range
     n = len(result["items"])
     if not result["has_prev"] and n > 0:
         result["page_start"] = 1
@@ -181,21 +179,51 @@ def index():
         if creator_ids
         else {}
     )
-    return render_template(
-        "change_management/index.html",
-        result=result,
-        creators=creators,
-        search=search or "",
-        severity=severity or "",
-        status=status or "",
-        valid_statuses=VALID_STATUSES,
-        status_labels=STATUS_DISPLAY_LABELS,
-        created_by=created_by,
-        per_page_options=(12, 24, 48, 96),
-        current_user=current_user,
-        can_edit_fn=_can_edit,
-        can_mark_complete_fn=_can_mark_complete,
-    )
+    return {
+        "result": result,
+        "creators": creators,
+        "search": search or "",
+        "severity": severity or "",
+        "status": status or "",
+        "valid_statuses": VALID_STATUSES,
+        "status_labels": STATUS_DISPLAY_LABELS,
+        "created_by": created_by,
+        "per_page_options": (12, 24, 48, 96),
+        "current_user": current_user,
+        "can_edit_fn": _can_edit,
+        "can_mark_complete_fn": _can_mark_complete,
+    }
+
+
+@bp.route("/change-management")
+@login_required
+def index():
+    ctx = _change_mgmt_list_context()
+    ctx["current_user_is_admin"] = is_admin(getattr(current_user, "role", "viewer"))
+    return render_template("change_management/index.html", **ctx)
+
+
+@bp.route("/change-management/fragments/list")
+@login_required
+def fragment_list():
+    """Returns HTML partial (table + pagination) for HTMX swap. Same query params as index."""
+    if not request.headers.get("HX-Request"):
+        return redirect(
+            url_for(
+                "change_management.index",
+                q=request.args.get("q", ""),
+                severity=request.args.get("severity", ""),
+                status=request.args.get("status", ""),
+                created_by=request.args.get("created_by"),
+                per_page=request.args.get("per_page"),
+                after_id=request.args.get("after_id"),
+                after_updated_at=request.args.get("after_updated_at"),
+                before_id=request.args.get("before_id"),
+                before_updated_at=request.args.get("before_updated_at"),
+            )
+        )
+    ctx = _change_mgmt_list_context()
+    return render_template("change_management/_list_fragment.html", **ctx)
 
 
 @bp.route("/change-management/create", methods=["GET", "POST"])

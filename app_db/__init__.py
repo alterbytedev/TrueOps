@@ -39,6 +39,11 @@ from app_db.models import (
     UserTodoItem,
     validate_password,
 )
+from app_db.service_desk import (
+    count_sla_breached,
+    count_sla_on_track,
+    count_sla_warning,
+)
 from app_db.notifications import (
     count_unread,
     create_notification,
@@ -147,6 +152,9 @@ __all__ = [
     "count_my_change_requests",
     "count_my_open_tickets",
     "count_unassigned_open_tickets",
+    "count_sla_breached",
+    "count_sla_on_track",
+    "count_sla_warning",
     "ensure_notifications_table",
     "create_notification",
     "create_notifications_for_users",

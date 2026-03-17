@@ -38,19 +38,35 @@
                 </div>
             </header>
 
-            <form method="GET" action="{{ url_for('change_management.index') }}" class="change-mgmt-index-filters">
+            <form method="GET" action="{{ url_for('change_management.index') }}" class="change-mgmt-index-filters"
+                  x-data="{
+                    search: {{ search|tojson }},
+                    severity: {{ severity|tojson }},
+                    status: {{ status|tojson }},
+                    perPage: {{ result['per_page']|tojson }},
+                    defaultPerPage: 12,
+                    get hasActiveFilters() {
+                      return (this.search && this.search.trim() !== '') ||
+                             (this.severity !== '') ||
+                             (this.status !== '') ||
+                             (this.perPage !== this.defaultPerPage);
+                    }
+                  }"
+                  x-ref="filterForm">
                 <div class="change-mgmt-filters-row">
                     <div class="change-mgmt-search-wrapper">
-                        <i data-lucide="search" class="search-icon"></i>
-                        <input type="text" name="q" value="{{ search }}" placeholder="Search by title, description, or ID..." class="form-control change-mgmt-search-input">
+                        <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
+                        <input type="text" name="q" value="{{ search }}" placeholder="Search by title, description, or ID..." class="form-control change-mgmt-search-input"
+                               x-model="search"
+                               autocomplete="off">
                     </div>
-                    <select name="severity" class="form-control form-select change-mgmt-filter-select">
+                    <select name="severity" class="form-control form-select change-mgmt-filter-select" x-model="severity">
                         <option value="">All severities</option>
                         <option value="low" {% if severity == 'low' %}selected{% endif %}>Low</option>
                         <option value="medium" {% if severity == 'medium' %}selected{% endif %}>Medium</option>
                         <option value="high" {% if severity == 'high' %}selected{% endif %}>High</option>
                     </select>
-                    <select name="status" class="form-control form-select change-mgmt-filter-select">
+                    <select name="status" class="form-control form-select change-mgmt-filter-select" x-model="status">
                         <option value="">All statuses</option>
                         {% for s in valid_statuses %}
                         <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
@@ -58,86 +74,38 @@
                     </select>
                     <div class="change-mgmt-per-page-wrapper">
                         <span class="change-mgmt-per-page-label">Per page</span>
-                        <select name="per_page" onchange="this.form.submit()" class="form-control form-select change-mgmt-per-page-select">
+                        <select name="per_page" class="form-control form-select change-mgmt-per-page-select" x-model="perPage">
                             {% for opt in per_page_options %}
                             <option value="{{ opt }}" {% if result['per_page'] == opt %}selected{% endif %}>{{ opt }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-secondary change-mgmt-apply-btn">
-                        Apply Filter
-                    </button>
-                </div>
-            </form>
-
-            <div class="change-mgmt-table-wrapper" x-data="{ go(url) { if (url) location.href = url; } }">
-                <table class="change-mgmt-index-table">
-                    <thead>
-                        <tr>
-                            <th class="cell-id">ID</th>
-                            <th class="cell-title">Title</th>
-                            <th class="cell-severity">Severity</th>
-                            <th class="cell-status">Status</th>
-                            <th class="cell-creator">Created by</th>
-                            <th class="cell-updated">Updated</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in result['items'] %}
-                        <tr class="change-mgmt-table-row" data-href="{{ url_for('change_management.view', request_id=item.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
-                            <td class="cell-id">#{{ item.display_id }}</td>
-                            <td class="cell-title">
-                                <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
-                            </td>
-                            <td class="cell-severity">
-                                <span class="change-mgmt-severity change-mgmt-severity-{{ item.severity }}">{{ item.severity }}</span>
-                            </td>
-                            <td class="cell-status">
-                                <span class="change-mgmt-status change-mgmt-status-{{ item.status }}">{{ status_labels.get(item.status, item.status) }}</span>
-                            </td>
-                            <td class="cell-creator">{{ creators.get(item.created_by, 'Unknown') }}</td>
-                            <td class="cell-updated">{{ item.updated_at.strftime('%b %d, %Y') if item.updated_at else '—' }}</td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="6" class="change-mgmt-empty-state">
-                                <div class="empty-state-content">
-                                    <i data-lucide="file-x"></i>
-                                    <p>No change requests found.</p>
-                                    <span class="text-muted">Try adjusting your filters or search term.</span>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            {% if result['total'] > 0 %}
-            <footer class="change-mgmt-index-footer">
-                <div class="change-mgmt-pagination">
-                    <span class="change-mgmt-pagination-meta">
-                        {% if result['page_start'] %}
-                        Showing <strong>{{ result['page_start'] }}-{{ result['page_end'] }}</strong> of <strong>{{ result['total'] }}</strong>
-                        {% else %}
-                        Showing <strong>{{ result['total'] }}</strong> items
-                        {% endif %}
-                    </span>
-                    <div class="change-mgmt-pagination-links">
-                        {% if result['has_prev'] and result['prev_cursor'] %}
-                        <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, created_by=created_by, per_page=result['per_page'], before_id=result['prev_cursor'][1], before_updated_at=result['prev_cursor'][0]) }}" class="btn btn-secondary btn-small">
-                            <i data-lucide="chevron-left"></i> Previous
+                    <div class="change-mgmt-filter-actions" x-show="hasActiveFilters" x-cloak x-transition>
+                        <a href="{{ url_for('change_management.index') }}" class="btn btn-secondary change-mgmt-reset-btn" title="Clear all filters">
+                            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                            <span>Reset filters</span>
                         </a>
-                        {% endif %}
-                        {% if result['has_next'] and result['next_cursor'] %}
-                        <a href="{{ url_for('change_management.index', q=search, severity=severity, status=status, created_by=created_by, per_page=result['per_page'], after_id=result['next_cursor'][1], after_updated_at=result['next_cursor'][0]) }}" class="btn btn-secondary btn-small">
-                            Next <i data-lucide="chevron-right"></i>
-                        </a>
-                        {% endif %}
                     </div>
                 </div>
-            </footer>
-            {% endif %}
+
+                <div class="change-mgmt-list-htmx change-mgmt-list-outer"
+                     x-data="{ loading: false }"
+                     @htmx:beforeRequest="loading = true"
+                     @htmx:afterSwap="loading = false; lucide.createIcons({ nodes: document.getElementById('change-mgmt-list') }); document.getElementById('change-mgmt-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })">
+                    <div x-show="loading" class="change-mgmt-list-loading" x-cloak aria-hidden="true">
+                        <span class="change-mgmt-list-loading-spinner" aria-hidden="true"></span>
+                        <span>Loading…</span>
+                    </div>
+                    <div id="change-mgmt-list"
+                         hx-get="{{ url_for('change_management.fragment_list') }}"
+                         hx-include="closest form"
+                         hx-trigger="change from:.change-mgmt-index-filters delay:150ms, input from:.change-mgmt-search-input delay:350ms"
+                         hx-swap="innerHTML"
+                         hx-push-url="true">
+                        {% include "change_management/_list_fragment.html" %}
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>

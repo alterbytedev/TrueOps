@@ -1088,6 +1088,10 @@ a.home-news-item:hover {
     background: var(--status-warning);
 }
 
+.home-dashboard-stat-dot.critical {
+    background: var(--status-danger, #ef4444);
+}
+
 .home-dashboard-bar-body {
     display: flex;
     flex-direction: column;
