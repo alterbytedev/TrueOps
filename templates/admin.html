@@ -135,7 +135,7 @@
     <div class="admin-settings-section">
         <div class="crud-panel admin-settings-form">
             <h2 class="crud-panel-title">Service Desk SLA</h2>
-            <p class="text-muted small">Target response time in hours by priority (0.25–720). Used for countdown and breach indicators.</p>
+            <p class="text-muted small">Target response time in hours by priority (0.25–720). Used for countdown and breach indicators. <strong>These targets apply to incidents only.</strong> Service requests use the ticket Due Date; SLA is met when the request is completed on or before that date.</p>
             {% if current_user_is_admin %}
             <form action="{{ url_for('admin.admin_service_desk_sla') }}" method="POST" class="admin-settings-form-inner">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

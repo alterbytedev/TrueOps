@@ -355,13 +355,17 @@ def list_tickets(
         filtered = []
         for ticket in candidates:
             state = compute_sla_state(ticket)
+            if state.get("no_sla"):
+                continue
             target = state["target_seconds"]
             elapsed = state["elapsed_seconds"]
             if sla == "on_track":
-                if not state["breached"] and elapsed < SLA_WARNING_RATIO * target:
+                if state.get("sla_met"):
+                    filtered.append(ticket)
+                elif not state["breached"] and target > 0 and elapsed < SLA_WARNING_RATIO * target:
                     filtered.append(ticket)
             elif sla == "warning":
-                if not state["breached"] and elapsed >= SLA_WARNING_RATIO * target:
+                if not state["breached"] and state.get("at_risk"):
                     filtered.append(ticket)
             else:  # breached
                 if state["breached"]:
@@ -643,6 +647,8 @@ def compute_current_paused_seconds(ticket: ServiceDeskTicket) -> int:
 
 
 SLA_WARNING_RATIO = 0.9  # 90% of target = warning threshold for dashboard counts
+# Service request: at-risk when remaining time <= 25% of (due_at - created_at)
+SLA_REQUEST_AT_RISK_RATIO = 0.25
 
 
 def get_sla_target_seconds(priority: str) -> int:
@@ -650,21 +656,98 @@ def get_sla_target_seconds(priority: str) -> int:
     return int(get_sla_target_hours(priority) * 3600)
 
 
-def compute_sla_state(ticket: ServiceDeskTicket) -> Dict[str, object]:
-    """Return SLA state for a ticket: target_seconds, elapsed_seconds, remaining_seconds, at_risk, breached, escalated."""
+def _compute_sla_state_incident(ticket: ServiceDeskTicket) -> Dict[str, object]:
+    """SLA state for incidents: priority-based target hours, elapsed active time."""
     elapsed = compute_current_active_seconds(ticket)
     target = get_sla_target_seconds(ticket.priority or "medium")
     remaining = target - elapsed
     breached = elapsed >= target
     at_risk = not breached and 0 <= remaining < 0.25 * target
     return {
+        "sla_basis": "priority",
         "target_seconds": target,
         "elapsed_seconds": elapsed,
         "remaining_seconds": remaining,
         "at_risk": at_risk,
         "breached": breached,
         "escalated": ticket.escalated_at is not None,
+        "no_sla": False,
+        "sla_met": None,
     }
+
+
+def _compute_sla_state_request(ticket: ServiceDeskTicket) -> Dict[str, object]:
+    """SLA state for service requests: due-date-based. Achievement = completed on or before due_at."""
+    now = datetime.now(timezone.utc)
+    due_at = ticket.due_at
+    if due_at is None:
+        return {
+            "sla_basis": "due_date",
+            "target_seconds": 0,
+            "elapsed_seconds": 0,
+            "remaining_seconds": 0,
+            "overdue_seconds": 0,
+            "at_risk": False,
+            "breached": False,
+            "escalated": ticket.escalated_at is not None,
+            "no_sla": True,
+            "sla_met": None,
+        }
+    # Normalize to UTC for comparison if naive
+    if due_at.tzinfo is None:
+        due_at = due_at.replace(tzinfo=timezone.utc)
+    created = ticket.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    total_seconds = max(0, int((due_at - created).total_seconds()))
+
+    if ticket.status in ("resolved", "closed"):
+        completion = ticket.closed_at or ticket.resolved_at
+        if completion and completion.tzinfo is None:
+            completion = completion.replace(tzinfo=timezone.utc)
+        sla_met = completion is not None and completion <= due_at
+        breached = completion is not None and completion > due_at
+        return {
+            "sla_basis": "due_date",
+            "target_seconds": total_seconds,
+            "elapsed_seconds": total_seconds,
+            "remaining_seconds": 0,
+            "overdue_seconds": 0,
+            "at_risk": False,
+            "breached": breached,
+            "escalated": ticket.escalated_at is not None,
+            "no_sla": False,
+            "sla_met": sla_met if completion else None,
+        }
+
+    # Open (open / in_progress / pending)
+    elapsed = max(0, int((now - created).total_seconds()))
+    remaining = max(0, int((due_at - now).total_seconds()))
+    breached = now > due_at
+    overdue_seconds = max(0, int((now - due_at).total_seconds())) if breached else 0
+    at_risk = not breached and total_seconds > 0 and remaining <= SLA_REQUEST_AT_RISK_RATIO * total_seconds
+    return {
+        "sla_basis": "due_date",
+        "target_seconds": total_seconds,
+        "elapsed_seconds": elapsed,
+        "remaining_seconds": remaining,
+        "overdue_seconds": overdue_seconds,
+        "at_risk": at_risk,
+        "breached": breached,
+        "escalated": ticket.escalated_at is not None,
+        "no_sla": False,
+        "sla_met": None,
+    }
+
+
+def compute_sla_state(ticket: ServiceDeskTicket) -> Dict[str, object]:
+    """Return SLA state for a ticket: target_seconds, elapsed_seconds, remaining_seconds, at_risk, breached, escalated.
+    Incidents use priority-based target hours and elapsed active time.
+    Service requests use due_at: achievement = completed on or before due date; open tickets use time until due.
+    """
+    if ticket.type == "request":
+        return _compute_sla_state_request(ticket)
+    return _compute_sla_state_incident(ticket)
 
 
 def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, object]) -> None:
@@ -677,53 +760,52 @@ def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, obj
     db.session.commit()
 
 
-# Active-only for SLA: exclude resolved and closed so counters show only open work.
-_SLA_COUNT_STATUSES = ("open", "in_progress", "pending")
-_SLA_EXCLUDED_STATUSES = ("resolved", "closed")
+# SLA counts align with home dashboard links: status=active (ACTIVE_STATUSES) + sla filter.
+# Using ACTIVE_STATUSES so numbers match service_desk.index with status=active and sla=on_track|warning|breached.
 
 
 def count_sla_on_track() -> int:
-    """Count active tickets (open, in progress, pending) with elapsed under 90% of SLA target. Excludes resolved and closed."""
+    """Count active tickets (status in ACTIVE_STATUSES) with elapsed under 90% of SLA target. Skips tickets with no_sla (e.g. request without due_at)."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
-        if state["breached"]:
+        if state.get("no_sla") or state["breached"]:
             continue
         target = state["target_seconds"]
         elapsed = state["elapsed_seconds"]
-        if elapsed < SLA_WARNING_RATIO * target:
+        if target > 0 and elapsed < SLA_WARNING_RATIO * target:
             count += 1
     return count
 
 
 def count_sla_warning() -> int:
-    """Count active tickets at or above 90% of SLA target but not yet breached. Excludes resolved and closed."""
+    """Count active tickets (status in ACTIVE_STATUSES) at or above 90% of SLA target but not yet breached. Skips no_sla."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
-        if state["breached"]:
+        if state.get("no_sla") or state["breached"]:
             continue
-        target = state["target_seconds"]
-        elapsed = state["elapsed_seconds"]
-        if elapsed >= SLA_WARNING_RATIO * target:
+        if state.get("at_risk"):
             count += 1
     return count
 
 
 def count_sla_breached() -> int:
-    """Count active tickets over SLA (elapsed >= target). Excludes resolved and closed."""
+    """Count active tickets (status in ACTIVE_STATUSES) over SLA (elapsed >= target or overdue for requests). Skips no_sla."""
     tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.notin_(_SLA_EXCLUDED_STATUSES)
+        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     ).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
+        if state.get("no_sla"):
+            continue
         if state["breached"]:
             count += 1
     return count

@@ -63,13 +63,15 @@
 
             {% if current_user.is_authenticated %}
             <div class="navbar-notifications" id="navbar-notifications"
-                 x-data="{ open: false }"
-                 @click.outside="open = false">
+                 x-data="{ open: false, optimisticUnreadZero: false }"
+                 @click.outside="open = false"
+                 @notificationsMarkAllComplete.window="optimisticUnreadZero = false">
                 <button class="navbar-notifications-bell" id="notifications-bell" type="button" aria-label="Notifications" aria-haspopup="true"
                         :aria-expanded="open"
                         @click.stop="open = !open; if (open) htmx.trigger($refs.panelList, 'notifications-panel-open')">
                     <i data-lucide="bell" aria-hidden="true" style="width: 1.25rem; height: 1.25rem;"></i>
                     <div id="notifications-badge-wrapper" class="navbar-notifications-badge-wrapper"
+                         x-show="!optimisticUnreadZero"
                          hx-get="{{ url_for('notifications.get_fragment_badge') }}"
                          hx-trigger="load, every 30s"
                          hx-swap="innerHTML">
@@ -83,6 +85,7 @@
                               hx-post="{{ url_for('notifications.mark_all_notifications_read') }}?limit=8"
                               hx-target="#notifications-list-container"
                               hx-swap="innerHTML"
+                              @submit="optimisticUnreadZero = true"
                               class="navbar-notifications-mark-all-form">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="navbar-notifications-mark-all" id="mark-all-read-btn">Mark all as read</button>
@@ -174,6 +177,10 @@
                 var badgeWrapper = document.getElementById('notifications-badge-wrapper');
                 if (badgeWrapper && typeof htmx !== 'undefined') htmx.trigger(badgeWrapper, 'load');
             }
+        });
+        document.body.addEventListener('notificationsMarkAllComplete', function () {
+            var badgeWrapper = document.getElementById('notifications-badge-wrapper');
+            if (badgeWrapper && typeof htmx !== 'undefined') htmx.trigger(badgeWrapper, 'load');
         });
     </script>
     {% block extra_js %}{% endblock %}

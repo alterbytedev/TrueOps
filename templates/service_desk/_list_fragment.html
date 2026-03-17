@@ -29,9 +29,11 @@
                 <td><span class="service-desk-pill service-desk-pill--status service-desk-pill--status-{{ ticket.status }}">{{ ticket.status }}</span></td>
                 <td>
                     {% set s = sla_states.get(ticket.id) %}
-                    {% if s %}
+                    {% if s and s.no_sla %}
+                    —
+                    {% elif s %}
                     <span class="sd-sla-pill sd-sla-pill--{{ 'breached' if s.breached else ('at_risk' if s.at_risk else 'on_track') }}">
-                        {{ 'Breached' if s.breached else ('At risk' if s.at_risk else 'On track') }}{% if s.escalated and (s.breached or s.at_risk) %} <span class="sd-sla-pill-esc">Escalated</span>{% endif %}
+                        {{ 'Breached' if s.breached else ('Met' if s.sla_met else ('At risk' if s.at_risk else 'On track')) }}{% if s.escalated and (s.breached or s.at_risk) %} <span class="sd-sla-pill-esc">Escalated</span>{% endif %}
                     </span>
                     {% else %}
                     —

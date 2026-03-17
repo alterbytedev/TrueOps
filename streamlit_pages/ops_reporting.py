@@ -19,6 +19,13 @@ from app_db.user_roles import ROLES_SERVICE_DESK_STAFF
 # Period names and date range helpers
 PERIOD_OPTIONS = ["Today", "This week", "This month", "This year"]
 
+# Contribution score weights: delivery (do the work) vs engagement vs approvals (review/sign-off)
+SCORE_WEIGHT_OUTCOME = 1.0  # SD resolved + CR completed + Docs created (delivery)
+SCORE_WEIGHT_SD_ENGAGEMENT = 0.2  # SD comments + SD actions
+SCORE_WEIGHT_CR_CREATED = 0.15  # Change requests submitted (authoring)
+SCORE_WEIGHT_CR_APPROVALS = 0.05  # L1 + L2 approvals (review only; lower so approvers don't outrank doers)
+VS_AVG_THRESHOLD_PCT = 5  # Within this % of team avg → "At average"
+
 
 def _utc_now():
     return datetime.now(timezone.utc)
@@ -49,6 +56,36 @@ def get_period_range(period: str, custom_start=None, custom_end=None):
     return start, now
 
 
+def contribution_score(sd_resolved, sd_comments, sd_actions, cr_created, cr_l1, cr_l2, cr_completed, docs_created=0):
+    """Single weighted score for ranking. Delivery (SD/CR/docs) = 1.0; approvals = 0.05 so doers rank fairly."""
+    delivery = (sd_resolved + cr_completed + docs_created) * SCORE_WEIGHT_OUTCOME
+    sd_eng = (sd_comments + sd_actions) * SCORE_WEIGHT_SD_ENGAGEMENT
+    cr_created_term = cr_created * SCORE_WEIGHT_CR_CREATED
+    cr_approvals_term = (cr_l1 + cr_l2) * SCORE_WEIGHT_CR_APPROVALS
+    return delivery + sd_eng + cr_created_term + cr_approvals_term
+
+
+def format_vs_team_avg(score, team_avg):
+    """Return e.g. '+25%', '-10%', 'At avg', or '—' when team_avg is 0."""
+    if team_avg is None or team_avg <= 0:
+        return "—"
+    pct = (score / team_avg - 1) * 100
+    if abs(pct) <= VS_AVG_THRESHOLD_PCT:
+        return "At avg"
+    return f"{pct:+.0f}%"
+
+
+def rank_display(rank):
+    """Display rank with optional medal for top 3."""
+    if rank == 1:
+        return "🥇 #1"
+    if rank == 2:
+        return "🥈 #2"
+    if rank == 3:
+        return "🥉 #3"
+    return f"#{rank}"
+
+
 # ----- Data loading (cached) -----
 
 @st.cache_data(ttl=60)
@@ -65,7 +102,7 @@ def load_sd_tickets():
         df = pd.read_sql(text(q), conn)
     for col in ["created_at", "updated_at", "due_at", "resolved_at", "closed_at", "escalated_at"]:
         if col in df.columns:
-            df[col] = pd.to_datetime(df[col])
+            df[col] = pd.to_datetime(df[col], utc=True)
     return df
 
 
@@ -78,7 +115,7 @@ def load_sd_comments():
     """
     with engine.connect() as conn:
         df = pd.read_sql(text(q), conn)
-    df["created_at"] = pd.to_datetime(df["created_at"])
+    df["created_at"] = pd.to_datetime(df["created_at"], utc=True)
     return df
 
 
@@ -92,7 +129,7 @@ def load_sd_activity():
     """
     with engine.connect() as conn:
         df = pd.read_sql(text(q), conn)
-    df["created_at"] = pd.to_datetime(df["created_at"])
+    df["created_at"] = pd.to_datetime(df["created_at"], utc=True)
     return df
 
 
@@ -108,7 +145,7 @@ def load_change_requests():
         df = pd.read_sql(text(q), conn)
     for col in ["created_at", "updated_at", "rejected_at"]:
         if col in df.columns:
-            df[col] = pd.to_datetime(df[col])
+            df[col] = pd.to_datetime(df[col], utc=True)
     return df
 
 
@@ -121,7 +158,23 @@ def load_cr_activity():
     """
     with engine.connect() as conn:
         df = pd.read_sql(text(q), conn)
-    df["created_at"] = pd.to_datetime(df["created_at"])
+    df["created_at"] = pd.to_datetime(df["created_at"], utc=True)
+    return df
+
+
+@st.cache_data(ttl=60)
+def load_docs_pages():
+    """Documentation pages for docs-created KPI (created_by, created_at in period)."""
+    engine = get_sql_engine()
+    q = """
+        SELECT id, created_by, created_at, updated_at
+        FROM documentation_pages
+    """
+    with engine.connect() as conn:
+        df = pd.read_sql(text(q), conn)
+    for col in ["created_at", "updated_at"]:
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], utc=True)
     return df
 
 
@@ -172,13 +225,37 @@ sd_comments = load_sd_comments()
 sd_activity = load_sd_activity()
 cr_df = load_change_requests()
 cr_activity = load_cr_activity()
+docs_df = load_docs_pages()
 staff_df = load_staff_users()
 
-# SLA for SD
+# SLA for SD: incidents = priority-based hours; service requests = due-date-based (achievement = completed before due_at)
 sla_targets = {p: get_sla_target_hours(p) * 3600 for p in ["critical", "high", "medium", "low"]}
+SLA_REQUEST_AT_RISK_RATIO = 0.25
 
 
 def sd_sla_status(row):
+    if row.get("type") == "request":
+        due = row.get("due_at")
+        if pd.isna(due):
+            return None  # No SLA
+        status = row.get("status", "")
+        if status in ("resolved", "closed"):
+            completion = row["closed_at"] if pd.notna(row.get("closed_at")) else row["resolved_at"]
+            if pd.isna(completion):
+                return None
+            return "Within SLA" if completion <= due else "Breached"
+        # Open request: compare now to due_at
+        now = pd.Timestamp.now(tz="UTC")
+        if now > due:
+            return "Breached"
+        created = row.get("created_at")
+        if pd.notna(created) and pd.notna(due):
+            total_seconds = (due - created).total_seconds()
+            remaining = (due - now).total_seconds()
+            if total_seconds > 0 and remaining <= SLA_REQUEST_AT_RISK_RATIO * total_seconds:
+                return "At Risk"
+        return "Within SLA"
+    # Incident: priority-based target and elapsed active time
     target = sla_targets.get(row["priority"], 24 * 3600)
     elapsed = row.get("accumulated_active_seconds") or 0
     if elapsed >= target:
@@ -213,6 +290,67 @@ cr_activity_period = (
     cr_activity[(cr_activity["created_at"] >= period_start) & (cr_activity["created_at"] <= period_end)]
     if not cr_activity.empty else pd.DataFrame()
 )
+docs_in_period = (
+    docs_df[(docs_df["created_at"] >= period_start) & (docs_df["created_at"] <= period_end)]
+    if not docs_df.empty else pd.DataFrame()
+)
+
+# Build combined per-member metrics once; compute score, rank, vs team avg (for leaderboard + Section 3)
+combined_ranked = []
+if not staff_df.empty:
+    raw_rows = []
+    for _, u in staff_df.iterrows():
+        uid, username = int(u["id"]), u["username"]
+        open_assigned = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & (sd_tickets["status"].isin(["open", "in_progress", "pending"]))]) if not sd_tickets.empty else 0
+        sd_res = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & resolved_mask]) if not sd_tickets.empty else 0
+        comments = len(comments_in_period[comments_in_period["user_id"] == uid]) if not comments_in_period.empty else 0
+        actions = len(activity_in_period[activity_in_period["performed_by_id"] == uid]) if not activity_in_period.empty else 0
+        cr_created = len(cr_created_in_period[cr_created_in_period["created_by"] == uid]) if not cr_created_in_period.empty else 0
+        cr_l1 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval1") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
+        cr_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
+        cr_complete_ev = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
+        cr_completed = len(cr_complete_ev)
+        docs_created = len(docs_in_period[docs_in_period["created_by"] == uid]) if not docs_in_period.empty else 0
+        total_impact = sd_res + cr_completed + docs_created
+        score = contribution_score(sd_res, comments, actions, cr_created, cr_l1, cr_l2, cr_completed, docs_created)
+        raw_rows.append({
+            "Member": username,
+            "SD open": open_assigned,
+            "SD resolved": sd_res,
+            "SD comments": comments,
+            "SD actions": actions,
+            "CR created": cr_created,
+            "CR approved L1": cr_l1,
+            "CR approved L2": cr_l2,
+            "CR completed": cr_completed,
+            "Docs created": docs_created,
+            "Total impact": total_impact,
+            "_score": score,
+            "_sd_resolved": sd_res,
+            "_cr_completed": cr_completed,
+            "_docs_created": docs_created,
+        })
+    # Sort by score desc, tie-break: SD resolved, then CR completed, then docs created
+    raw_rows.sort(key=lambda r: (r["_score"], r["_sd_resolved"], r["_cr_completed"], r["_docs_created"]), reverse=True)
+    team_avg = sum(r["_score"] for r in raw_rows) / len(raw_rows) if raw_rows else None
+    for rank, r in enumerate(raw_rows, start=1):
+        combined_ranked.append({
+            "Rank": rank,
+            "Rank display": rank_display(rank),
+            "Member": r["Member"],
+            "Score": round(r["_score"], 1),
+            "Vs team avg": format_vs_team_avg(r["_score"], team_avg),
+            "SD open": r["SD open"],
+            "SD resolved": r["SD resolved"],
+            "SD comments": r["SD comments"],
+            "SD actions": r["SD actions"],
+            "CR created": r["CR created"],
+            "CR approved L1": r["CR approved L1"],
+            "CR approved L2": r["CR approved L2"],
+            "CR completed": r["CR completed"],
+            "Docs created": r["Docs created"],
+            "Total impact": r["Total impact"],
+        })
 
 # ----- Section 0: Executive summary (combined) -----
 st.subheader("Executive summary")
@@ -275,6 +413,52 @@ ex1.metric("Total open work", total_open_work, help="SD open/active tickets + CM
 ex2.metric("Closed this period", closed_this_period, help="SD resolved/closed + CM completed in selected period")
 ex3.metric("Created this period", created_this_period, help="SD tickets + CM requests created in period")
 ex4.metric("SD open / CM in progress", f"{sd_open} / {cm_open}", help="Service Desk open, Change Management in progress")
+
+st.divider()
+
+# ----- Contributor leaderboard (this period) -----
+st.subheader("Contributor leaderboard")
+st.caption(f"Based on period: **{period}** ({period_start.date()} → {period_end.date()}). Ranked by contribution score (resolved/completed work + engagement).")
+with st.expander("How to read this section"):
+    st.markdown("""
+    **How the scoring works**
+
+    The **contribution score** is a weighted sum of delivery, engagement, and approvals (all counts for the selected period):
+
+    - **Delivery (weight 1.0):** Service Desk tickets resolved + Change requests completed + **Documentation pages created**. This is the main driver so that people who do the work rank fairly.
+    - **SD engagement (weight 0.2):** Comments on tickets + actions (assignments, status changes) on Service Desk.
+    - **CR created (weight 0.15):** Change requests submitted (authoring).
+    - **CR approvals (weight 0.05):** L1 + L2 approvals. Kept lower so that reviewers don't outrank doers — approval is mostly a managerial review step.
+
+    Formula: *Score = (SD resolved + CR completed + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created × 0.15 + (L1 + L2 approvals) × 0.05*
+
+    Rank is by this score (highest = #1). Tie-break: SD resolved, then CR completed, then Docs created.
+
+    **Vs team avg** shows how each member compares to the team average: "+20%" = 20% above average, "-10%" = below average, "At avg" = within 5% of average.
+    """)
+if not combined_ranked:
+    st.caption("No staff users — leaderboard will appear when staff exist.")
+else:
+    team_avg_score = sum(r["Score"] for r in combined_ranked) / len(combined_ranked)
+    st.caption(f"Team average score: **{team_avg_score:.1f}**")
+    top_n = combined_ranked[:5]
+    # Top 3 as metric-style cards
+    if len(top_n) >= 3:
+        lb1, lb2, lb3 = st.columns(3)
+        for col, r in zip([lb1, lb2, lb3], top_n[:3]):
+            with col:
+                st.metric("Rank", r["Rank display"], r["Vs team avg"])
+                st.write(f"**{r['Member']}**")
+                st.caption(f"Score: {r['Score']}")
+    else:
+        for r in top_n:
+            st.write(f"{r['Rank display']} **{r['Member']}** — Score: {r['Score']} ({r['Vs team avg']})")
+    # Ranks 4–5 (or 4 only) as small table if present
+    if len(top_n) > 3:
+        rest = top_n[3:]
+        rest_df = pd.DataFrame([{"Rank": r["Rank display"], "Member": r["Member"], "Score": r["Score"], "Vs team avg": r["Vs team avg"]} for r in rest])
+        st.dataframe(rest_df, use_container_width=True, hide_index=True)
+    st.caption("Full table with all metrics is in **Combined team view** below.")
 
 st.divider()
 
@@ -342,6 +526,7 @@ else:
         else:
             sla_pct = None
 
+        sd_score = resolved + SCORE_WEIGHT_SD_ENGAGEMENT * (comments + actions)
         rows.append({
             "Member": username,
             "Open (assigned)": open_assigned,
@@ -351,11 +536,28 @@ else:
             "Assignments received": assignments_received,
             "Avg res (hrs)": f"{avg_hrs:.1f}" if avg_hrs is not None else "—",
             "SLA %": f"{sla_pct}%" if sla_pct is not None else "—",
+            "_sd_score": sd_score,
         })
 
     if rows:
-        sd_kpi = pd.DataFrame(rows)
-        st.caption("Staff = users with operator/editor/approver/admin roles. All “(period)” columns use the selected period in the sidebar.")
+        rows.sort(key=lambda r: r["_sd_score"], reverse=True)
+        team_avg_sd = sum(r["_sd_score"] for r in rows) / len(rows)
+        sd_kpi_rows = []
+        for rank, r in enumerate(rows, start=1):
+            sd_kpi_rows.append({
+                "Rank": rank_display(rank),
+                "Member": r["Member"],
+                "Open (assigned)": r["Open (assigned)"],
+                "Resolved (period)": r["Resolved (period)"],
+                "Comments (period)": r["Comments (period)"],
+                "Actions (period)": r["Actions (period)"],
+                "Assignments received": r["Assignments received"],
+                "Avg res (hrs)": r["Avg res (hrs)"],
+                "SLA %": r["SLA %"],
+                "Vs avg": format_vs_team_avg(r["_sd_score"], team_avg_sd),
+            })
+        sd_kpi = pd.DataFrame(sd_kpi_rows)
+        st.caption("Staff = users with operator/editor/approver/admin roles. All “(period)” columns use the selected period in the sidebar. Sorted by contribution (Resolved + engagement).")
         st.dataframe(sd_kpi, use_container_width=True, hide_index=True)
         # CSV export
         buf = io.StringIO()
@@ -499,6 +701,7 @@ else:
         completed_count = len(complete_events)
         reject_events = cr_activity_period[(cr_activity_period["event_type"] == "rejection") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         rejected_count = len(reject_events)
+        cm_score = created + completed_count + 0.5 * (approved_l1 + approved_l2)
         cr_per_user.append({
             "Member": username,
             "Created": created,
@@ -506,9 +709,24 @@ else:
             "Approved L2": approved_l2,
             "Completed": completed_count,
             "Rejected": rejected_count,
+            "_cm_score": cm_score,
         })
     if cr_per_user:
-        cr_user_df = pd.DataFrame(cr_per_user)
+        cr_per_user.sort(key=lambda r: r["_cm_score"], reverse=True)
+        team_avg_cm = sum(r["_cm_score"] for r in cr_per_user) / len(cr_per_user)
+        cr_kpi_rows = []
+        for rank, r in enumerate(cr_per_user, start=1):
+            cr_kpi_rows.append({
+                "Rank": rank_display(rank),
+                "Member": r["Member"],
+                "Created": r["Created"],
+                "Approved L1": r["Approved L1"],
+                "Approved L2": r["Approved L2"],
+                "Completed": r["Completed"],
+                "Rejected": r["Rejected"],
+                "Vs avg": format_vs_team_avg(r["_cm_score"], team_avg_cm),
+            })
+        cr_user_df = pd.DataFrame(cr_kpi_rows)
         st.dataframe(cr_user_df, use_container_width=True, hide_index=True)
     else:
         st.caption("No staff users for Change Management KPIs.")
@@ -517,55 +735,31 @@ st.divider()
 
 # ----- Section 3: Combined team KPI table -----
 st.subheader("Combined team view")
-st.caption("Service Desk + Change Management per staff member")
+st.caption("Service Desk + Change Management per staff member. Sorted by contribution rank.")
 with st.expander("How to read this section"):
     st.markdown("""
-    **What this shows:** One table per staff member combining Service Desk and Change Management activity for the selected period. Use it to see who does the most work and who may be underutilized.
+    **What this shows:** One table per staff member combining Service Desk, Change Management, and Documentation activity for the selected period. **Rank** is by contribution score (same as the leaderboard). **Score** and **Vs team avg** let you compare members.
+
+    **How the scoring works:** Score = (SD resolved + CR completed + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created × 0.15 + (L1 + L2 approvals) × 0.05. Approvals have lower weight so doers rank fairly. Tie-break: SD resolved, then CR completed, then Docs created.
 
     **Columns (all for the selected period unless noted):**
+    - **Rank** — Contribution rank (#1 = top contributor).
     - **Member** — Username.
-    - **SD open** — Service Desk tickets currently assigned to them that are open/in progress/pending (current snapshot).
-    - **SD resolved** — Service Desk tickets they resolved or closed in the period.
-    - **SD comments** — Comments they posted on any Service Desk ticket in the period.
-    - **SD actions** — Service Desk actions (assignments + status changes) they performed in the period.
-    - **CR created** — Change requests they submitted in the period.
-    - **CR approved L1** — L1 approvals they performed in the period.
-    - **CR approved L2** — L2 approvals they performed in the period.
-    - **CR completed** — Change requests they marked complete in the period.
-    - **Total impact** — SD resolved + CR completed in the period (closed/completed work).
+    - **Score** — Weighted contribution score (see formula above).
+    - **Vs team avg** — Comparison to team average (e.g. +20%, At avg).
+    - **SD open** — Service Desk tickets currently assigned (current snapshot).
+    - **SD resolved** / **SD comments** / **SD actions** — Service Desk activity in the period.
+    - **CR created** / **CR approved L1** / **CR approved L2** / **CR completed** — Change Management activity in the period.
+    - **Docs created** — Documentation pages created in the period.
+    - **Total impact** — SD resolved + CR completed + Docs created in the period.
     """)
-if staff_df.empty:
+if not combined_ranked:
     st.caption("No staff users.")
 else:
-    combined_rows = []
-    for _, u in staff_df.iterrows():
-        uid, username = int(u["id"]), u["username"]
-        # SD
-        open_assigned = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & (sd_tickets["status"].isin(["open", "in_progress", "pending"]))]) if not sd_tickets.empty else 0
-        sd_res = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & resolved_mask]) if not sd_tickets.empty else 0
-        comments = len(comments_in_period[comments_in_period["user_id"] == uid]) if not comments_in_period.empty else 0
-        actions = len(activity_in_period[activity_in_period["performed_by_id"] == uid]) if not activity_in_period.empty else 0
-        # CR
-        cr_created = len(cr_created_in_period[cr_created_in_period["created_by"] == uid]) if not cr_created_in_period.empty else 0
-        cr_l1 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval1") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
-        cr_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
-        cr_complete_ev = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
-        cr_completed = len(cr_complete_ev)
-        total_impact = sd_res + cr_completed
-        combined_rows.append({
-            "Member": username,
-            "SD open": open_assigned,
-            "SD resolved": sd_res,
-            "SD comments": comments,
-            "SD actions": actions,
-            "CR created": cr_created,
-            "CR approved L1": cr_l1,
-            "CR approved L2": cr_l2,
-            "CR completed": cr_completed,
-            "Total impact": total_impact,
-        })
-    combined_df = pd.DataFrame(combined_rows)
-    st.dataframe(combined_df, use_container_width=True, hide_index=True)
+    combined_df = pd.DataFrame(combined_ranked)
+    display_cols = ["Rank display", "Member", "Score", "Vs team avg", "SD open", "SD resolved", "SD comments", "SD actions", "CR created", "CR approved L1", "CR approved L2", "CR completed", "Docs created", "Total impact"]
+    combined_display = combined_df[display_cols].rename(columns={"Rank display": "Rank"})
+    st.dataframe(combined_display, use_container_width=True, hide_index=True)
     buf2 = io.StringIO()
-    combined_df.to_csv(buf2, index=False)
+    combined_display.to_csv(buf2, index=False)
     st.download_button("Download combined KPIs (CSV)", buf2.getvalue(), file_name="combined_kpis.csv", mime="text/csv", key="dl_combined")

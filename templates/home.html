@@ -152,15 +152,15 @@
         <header class="home-dashboard-bar-header">
             <h2 class="home-dashboard-bar-title">Today</h2>
             <div class="home-dashboard-bar-stats">
-                <a href="{{ url_for('service_desk.index', sla='on_track') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets within SLA (on track)">
+                <a href="{{ url_for('service_desk.index', sla='on_track', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets within SLA (on track)">
                     <span class="home-dashboard-stat-dot" aria-hidden="true"></span>
                     <span>{{ sla_on_track_count }} Tickets on Track</span>
                 </a>
-                <a href="{{ url_for('service_desk.index', sla='warning') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets at 90% of SLA (warning)">
+                <a href="{{ url_for('service_desk.index', sla='warning', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets at 90% of SLA (warning)">
                     <span class="home-dashboard-stat-dot warning" aria-hidden="true"></span>
                     <span>{{ sla_warning_count }} Tickets at 90% of SLA (warning)</span>
                 </a>
-                <a href="{{ url_for('service_desk.index', sla='breached') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets over SLA (breached)">
+                <a href="{{ url_for('service_desk.index', sla='breached', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets over SLA (breached)">
                     <span class="home-dashboard-stat-dot critical" aria-hidden="true"></span>
                     <span>{{ sla_breached_count }} Tickets over SLA (breached)</span>
                 </a>

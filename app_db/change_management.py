@@ -311,7 +311,7 @@ def create_change_request(
     )
     db.session.commit()
     
-    # Notify stage 1 approvers
+    # Notify stage 1 approvers (exclude creator if they are also an approver)
     from app_db.notifications import create_notifications_for_users, get_approver_user_ids
     approver_ids = get_approver_user_ids(stage=1)
     if approver_ids:
@@ -323,8 +323,9 @@ def create_change_request(
             link_url=f"/change-management/{cr.id}",
             source_type="change_request",
             source_id=cr.id,
+            exclude_user_id=created_by,
         )
-    
+
     return cr
 
 
@@ -648,8 +649,8 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     from app_db.base import db
     db.session.commit()
     
-    # Notify stage 2 approvers
-    from app_db.notifications import create_notifications_for_users, get_approver_user_ids
+    # Notify stage 2 approvers (exclude the approver who just approved at stage 1)
+    from app_db.notifications import create_notification, create_notifications_for_users, get_approver_user_ids
     approver_ids = get_approver_user_ids(stage=2)
     if approver_ids:
         create_notifications_for_users(
@@ -660,8 +661,21 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
             link_url=f"/change-management/{cr.id}",
             source_type="change_request",
             source_id=cr.id,
+            exclude_user_id=user_id,
         )
-    
+
+    # Notify creator that their change request passed stage 1 (exclude if they were the approver)
+    if cr.created_by and cr.created_by != user_id:
+        create_notification(
+            cr.created_by,
+            notification_type="status_change_request",
+            title=f"Change request approved (Stage 1): {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+        )
+
     return cr
 
 
@@ -849,6 +863,22 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
     )
     from app_db.base import db
     db.session.commit()
+
+    # Notify involved users of admin status change (exclude admin who performed it)
+    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
+    involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="status_change_request",
+            title=f"Change request status updated: {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+            exclude_user_id=user_id,
+        )
+
     return cr
 
 

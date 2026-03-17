@@ -163,6 +163,50 @@
                                     <span class="sd-timer-status-badge sd-timer-status-badge--{{ timer_state }}">{{ timer_state|title }}</span>
                                 </div>
                                 {% if sla_state %}
+                                {% if ticket.type == 'request' and sla_state.no_sla %}
+                                <div class="sd-sla-inline-metrics">
+                                    <span class="sd-sla-inline-metric">
+                                        <em>Due date</em>
+                                        <strong class="text-muted">Not set</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-metric"><em>SLA</em><strong>—</strong></span>
+                                </div>
+                                {% elif ticket.type == 'request' and ticket.status in ['resolved', 'closed'] and sla_state.sla_met is not none %}
+                                <div class="sd-sla-inline-metrics">
+                                    <span class="sd-sla-inline-metric">
+                                        <em>SLA</em>
+                                        <strong class="{{ 'sd-sla-metric-value--breached' if not sla_state.sla_met else '' }}">{{ 'Met' if sla_state.sla_met else 'Breached' }}</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-metric"><em>Due</em> <strong>{{ ticket.due_at.strftime('%b %d, %Y %H:%M') if ticket.due_at else '—' }}</strong></span>
+                                </div>
+                                {% elif ticket.type == 'request' and sla_state.target_seconds > 0 %}
+                                <div class="sd-sla-inline-bar">
+                                    {% set consumed_percent = ((sla_state.elapsed_seconds / sla_state.target_seconds * 100)|round(0)) if sla_state.target_seconds else 0 %}
+                                    {% set consumed_percent = [consumed_percent, 100]|min %}
+                                    <div class="sd-sla-progress-bar" title="{{ consumed_percent }}% of time to due used">
+                                        <div class="sd-sla-progress-fill sd-sla-progress-fill--{{ 'breached' if sla_state.breached else ('at_risk' if sla_state.at_risk else 'on_track') }}" style="--consumed-width: {{ consumed_percent }}%; width: var(--consumed-width);"></div>
+                                    </div>
+                                </div>
+                                <div class="sd-sla-inline-metrics">
+                                    <span class="sd-sla-inline-metric">
+                                        <em>Due</em>
+                                        <strong>{{ ticket.due_at.strftime('%b %d, %H:%M') if ticket.due_at else '—' }}</strong>
+                                    </span>
+                                    <span class="sd-sla-inline-metric {{ 'sd-sla-metric-value--breached' if sla_state.breached else ('sd-sla-metric-value--at_risk' if sla_state.at_risk else '') }}">
+                                        <em>{{ 'Overdue' if sla_state.breached else 'Remaining' }}</em>
+                                        <strong>
+                                            {% if sla_state.breached and sla_state.get('overdue_seconds') %}
+                                                {{ (sla_state.overdue_seconds / 86400)|int }}d {{ ((sla_state.overdue_seconds % 86400) / 3600)|int }}h
+                                            {% elif not sla_state.breached %}
+                                                {{ (sla_state.remaining_seconds / 86400)|int }}d {{ ((sla_state.remaining_seconds % 86400) / 3600)|int }}h
+                                            {% else %}
+                                                —
+                                            {% endif %}
+                                        </strong>
+                                    </span>
+                                </div>
+                                {% else %}
+                                {# Incident or fallback: priority-based target and remaining #}
                                 <div class="sd-sla-inline-bar">
                                     <div class="sd-sla-progress-bar" title="{{ (active_seconds / sla_state.target_seconds * 100)|round(1) }}% consumed">
                                         {% set consumed_percent = (active_seconds / sla_state.target_seconds * 100)|round(0) %}
@@ -186,6 +230,7 @@
                                         </strong>
                                     </span>
                                 </div>
+                                {% endif %}
                                 {% endif %}
                                 <div class="sd-sla-inline-timer">
                                     <span class="sd-sla-inline-timer-item">

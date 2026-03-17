@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, jsonify, make_response, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app_db import (
@@ -172,11 +172,14 @@ def mark_all_notifications_read():
             )
         _format_notification_dates(notifications)
         total_unread = count_unread(current_user.id)
-        return render_template(
+        html = render_template(
             "notifications/_panel_list.html",
             notifications=notifications,
             total_unread=total_unread,
         )
+        response = make_response(html)
+        response.headers["HX-Trigger"] = "notificationsMarkAllComplete"
+        return response
     next_url = request.form.get("next")
     if next_url and next_url.startswith("/") and not next_url.startswith("//"):
         return redirect(next_url)
