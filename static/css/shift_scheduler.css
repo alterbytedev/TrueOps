@@ -135,11 +135,25 @@ body.shift-scheduler-assignment-change-page .container .container {
     align-items: center;
 }
 
+.shift-scheduler-header-tools {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    padding-right: 0.75rem;
+    margin-right: 0.25rem;
+    border-right: 1px solid var(--border);
+}
+
 .shift-scheduler-header-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
     min-height: 2.75rem;
+}
+
+.shift-scheduler-header-btn-tool {
+    font-size: 0.875rem;
 }
 
 .shift-scheduler-grid {
@@ -283,6 +297,40 @@ body.shift-scheduler-assignment-change-page .container .container {
     font-weight: 600;
 }
 
+/* Stats fragment (HTMX) */
+.shift-scheduler-stats-fragment {
+    font-size: 0.9375rem;
+}
+
+.shift-scheduler-stats-dl {
+    margin: 0;
+    display: grid;
+    gap: 0.25rem 1rem;
+    grid-template-columns: auto 1fr;
+}
+
+.shift-scheduler-stats-dl dt {
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+
+.shift-scheduler-stats-dl dd {
+    margin: 0;
+    color: var(--foreground);
+    font-weight: 600;
+}
+
+.shift-scheduler-stats-range {
+    margin: 0.75rem 0 0 0;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+}
+
+.shift-scheduler-stats-loading {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+}
+
 .shift-scheduler-form .form-group {
     margin-bottom: 1.25rem;
 }
@@ -303,9 +351,139 @@ body.shift-scheduler-assignment-change-page .container .container {
     min-height: 2.75rem;
 }
 
+/* Sub-tabs */
+.shift-scheduler-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.shift-scheduler-tab {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    cursor: pointer;
+    border-radius: 0;
+    transition: color var(--transition), border-color var(--transition);
+}
+
+.shift-scheduler-tab:hover {
+    color: var(--foreground);
+}
+
+.shift-scheduler-tab.is-active {
+    color: var(--foreground);
+    border-bottom-color: var(--foreground);
+}
+
+/* Event hover tooltip */
+.shift-event-tooltip {
+    position: fixed;
+    z-index: 1000;
+    transform: translateY(-100%);
+    pointer-events: none;
+    min-width: 10rem;
+    max-width: 20rem;
+}
+
+.shift-event-tooltip-body {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+}
+
+.shift-event-tooltip-time {
+    font-weight: 600;
+    color: var(--foreground);
+}
+
+.shift-event-tooltip-meta {
+    color: var(--muted-foreground);
+    margin-top: 0.25rem;
+}
+
+.shift-event-tooltip-edit {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-weight: 500;
+    color: var(--primary);
+    text-decoration: none;
+    pointer-events: auto;
+}
+
+.shift-event-tooltip-edit:hover {
+    text-decoration: underline;
+}
+
+/* FullCalendar overrides — design tokens, card-like surface */
+.shift-calendar-el.fc .fc-scrollgrid,
+.shift-calendar-el .fc-scrollgrid {
+    border-color: var(--border);
+}
+
+.shift-calendar-el .fc-col-header-cell,
+.shift-calendar-el .fc-daygrid-day {
+    border-color: var(--border);
+}
+
+.shift-calendar-el .fc-theme-standard td,
+.shift-calendar-el .fc-theme-standard th {
+    border-color: var(--border);
+}
+
+.shift-calendar-el .fc-daygrid-day-frame {
+    min-height: 6rem;
+    background: var(--background);
+}
+
+.shift-calendar-el .fc-daygrid-day-number {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.shift-calendar-el .fc-event {
+    border: none;
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    padding: 0.15rem 0.35rem;
+    transition: box-shadow var(--transition), transform var(--transition);
+}
+
+.shift-calendar-el .fc-event:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.shift-calendar-el .fc-daygrid-event {
+    border-radius: var(--radius);
+}
+
+.shift-calendar-el .fc-event-title {
+    font-weight: 500;
+    font-size: 0.8125rem;
+}
+
+.shift-calendar-el .fc-col-header-cell-cushion {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
 /* Calendar */
 .shift-scheduler-calendar {
     margin-top: 0.5rem;
+    position: relative;
 }
 
 .shift-scheduler-toolbar {
@@ -424,9 +602,23 @@ body.shift-scheduler-assignment-change-page .container .container {
         width: 100%;
     }
 
+    .shift-scheduler-header-tools {
+        border-right: none;
+        margin-right: 0;
+        padding-right: 0;
+    }
+
     .shift-scheduler-header-actions .btn {
         flex: 1;
         justify-content: center;
+    }
+
+    .shift-scheduler-tabs {
+        flex-wrap: wrap;
+    }
+
+    .shift-scheduler-tab {
+        min-height: 2.75rem;
     }
 
     .shift-scheduler-section-bar {

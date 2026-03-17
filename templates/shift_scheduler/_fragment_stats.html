@@ -1,0 +1,10 @@
+<div class="shift-scheduler-stats-fragment" role="region" aria-label="Schedule stats">
+    <dl class="shift-scheduler-stats-dl">
+        <dt>Shifts</dt>
+        <dd>{{ num_shifts }}</dd>
+        <dt>People scheduled</dt>
+        <dd>{{ num_people }}</dd>
+    </dl>
+    <p class="shift-scheduler-stats-range">
+        {{ start_date.strftime('%d %b') }} – {{ end_date.strftime('%d %b %Y') }}
+    </p>

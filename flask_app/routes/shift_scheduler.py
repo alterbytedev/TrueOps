@@ -103,6 +103,11 @@ def index():
     assignment_change_url_template = url_for(
         "shift_scheduler.assignment_change", assignment_id=0
     ).replace("/0/", "/__ID__/")
+    # Initial week for stats fragment (current week if no range)
+    from datetime import timedelta
+    today = date.today()
+    initial_start = (start_date or (today - timedelta(days=today.weekday()))).isoformat()
+    initial_end = (end_date or (today - timedelta(days=today.weekday()) + timedelta(days=6))).isoformat()
     return render_template(
         "shift_scheduler/index.html",
         config=config,
@@ -112,6 +117,8 @@ def index():
         start_date=start_date,
         end_date=end_date,
         assignment_change_url_template=assignment_change_url_template,
+        initial_stats_start=initial_start,
+        initial_stats_end=initial_end,
     )
 
 
@@ -297,10 +304,13 @@ def assignment_delete(assignment_id: int):
 @login_required
 @_staff_required
 def api_assignments():
-    """JSON: assignments in date range for FullCalendar."""
+    """JSON: assignments in date range for FullCalendar. Optional user_id filters to that user (My Schedule)."""
     start_date = _parse_date(request.args.get("start"))
     end_date = _parse_date(request.args.get("end"))
+    user_id_param = request.args.get("user_id", type=int)
     assignments = list_assignments(start_date=start_date, end_date=end_date)
+    if user_id_param is not None:
+        assignments = [a for a in assignments if a.user_id == user_id_param]
     templates = {t.id: t for t in list_shift_templates()}
     users = {u.id: u.username for u in User.query.filter(User.id.in_({a.user_id for a in assignments})).all()}
     events = []
@@ -320,7 +330,35 @@ def api_assignments():
             "start": start_dt.isoformat(),
             "end": end_dt.isoformat(),
             "backgroundColor": t.color or None,
-            "extendedProps": {"assignmentId": a.id, "templateName": t.name},
+            "extendedProps": {
+                "assignmentId": a.id,
+                "userId": a.user_id,
+                "templateName": t.name,
+            },
         })
     from flask import jsonify
     return jsonify(events)
+
+
+@bp.route("/fragments/stats")
+@login_required
+@_staff_required
+def fragment_stats():
+    """HTML fragment: shift stats for date range (for HTMX)."""
+    start_date = _parse_date(request.args.get("start"))
+    end_date = _parse_date(request.args.get("end"))
+    if start_date is None or end_date is None:
+        from datetime import timedelta
+        today = date.today()
+        start_date = today - timedelta(days=today.weekday())
+        end_date = start_date + timedelta(days=6)
+    assignments = list_assignments(start_date=start_date, end_date=end_date)
+    num_shifts = len(assignments)
+    num_people = len({a.user_id for a in assignments})
+    return render_template(
+        "shift_scheduler/_fragment_stats.html",
+        num_shifts=num_shifts,
+        num_people=num_people,
+        start_date=start_date,
+        end_date=end_date,
+    )

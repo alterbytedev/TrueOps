@@ -34,14 +34,16 @@
                 </div>
                 <div class="shift-scheduler-header-actions">
                     {% if current_user_can_manage_shifts %}
-                    <a href="{{ url_for('shift_scheduler.config') }}" class="btn btn-secondary shift-scheduler-header-btn" title="Work hours and timezone">
-                        <i data-lucide="settings" aria-hidden="true"></i>
-                        <span>Config</span>
-                    </a>
-                    <a href="{{ url_for('shift_scheduler.templates_list') }}" class="btn btn-secondary shift-scheduler-header-btn" title="Shift templates">
-                        <i data-lucide="layers" aria-hidden="true"></i>
-                        <span>Templates</span>
-                    </a>
+                    <div class="shift-scheduler-header-tools" role="group" aria-label="Schedule tools">
+                        <a href="{{ url_for('shift_scheduler.config') }}" class="btn btn-secondary shift-scheduler-header-btn shift-scheduler-header-btn-tool" title="Work hours and timezone">
+                            <i data-lucide="settings" aria-hidden="true"></i>
+                            <span>Config</span>
+                        </a>
+                        <a href="{{ url_for('shift_scheduler.templates_list') }}" class="btn btn-secondary shift-scheduler-header-btn shift-scheduler-header-btn-tool" title="Shift templates">
+                            <i data-lucide="layers" aria-hidden="true"></i>
+                            <span>Templates</span>
+                        </a>
+                    </div>
                     <a href="{{ url_for('shift_scheduler.assign') }}" class="btn btn-primary shift-scheduler-header-btn">
                         <i data-lucide="user-plus" aria-hidden="true"></i>
                         <span>Assign Shift</span>
@@ -56,6 +58,14 @@
                         <div id="shift-scheduler-calendar" class="shift-scheduler-calendar"
                              x-data="shiftSchedulerCalendar()"
                              x-init="init()">
+                            <nav class="shift-scheduler-tabs" role="tablist" aria-label="Schedule view">
+                                <button type="button" class="shift-scheduler-tab" role="tab" :aria-selected="scheduleTab === 'full'" aria-controls="shift-calendar-el"
+                                        :class="{ 'is-active': scheduleTab === 'full' }"
+                                        @click="switchTab('full')">Full Schedule</button>
+                                <button type="button" class="shift-scheduler-tab" role="tab" :aria-selected="scheduleTab === 'my'" aria-controls="shift-calendar-el"
+                                        :class="{ 'is-active': scheduleTab === 'my' }"
+                                        @click="switchTab('my')">My Schedule</button>
+                            </nav>
                             <div class="shift-scheduler-section-bar" role="group" aria-label="Calendar controls">
                                 <h2 class="shift-scheduler-section-title" id="shift-calendar-heading">
                                     <i data-lucide="calendar" aria-hidden="true"></i>
@@ -81,6 +91,17 @@
                                 </div>
                             </div>
                             <div id="shift-calendar-el" class="shift-calendar-el"></div>
+                            <div id="shift-event-tooltip" class="shift-event-tooltip" x-cloak
+                                 x-show="tooltip.show" x-transition
+                                 :style="'left: ' + tooltip.x + 'px; top: ' + tooltip.y + 'px;'">
+                                <div class="shift-event-tooltip-body">
+                                    <div class="shift-event-tooltip-time" x-text="tooltip.timeRange"></div>
+                                    <div class="shift-event-tooltip-meta" x-text="tooltip.duration + ' · ' + tooltip.templateName"></div>
+                                    <template x-if="tooltip.canEdit && tooltip.editUrl">
+                                        <a :href="tooltip.editUrl" class="shift-event-tooltip-edit">Edit</a>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </section>
                 </div>
@@ -103,6 +124,18 @@
                         </dl>
                         {% endif %}
                         <p class="shift-scheduler-hint">Tip: click a shift to view details. Managers can change or remove assignments.</p>
+                    </div>
+                    <div class="shift-scheduler-sidebar-card shift-scheduler-stats-card" role="region" aria-labelledby="sidebar-stats-heading">
+                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-stats-heading">
+                            <i data-lucide="bar-chart-2" aria-hidden="true"></i>
+                            Stats
+                        </h3>
+                        <div id="shift-stats-container"
+                             hx-get="{{ url_for('shift_scheduler.fragment_stats') }}?start={{ initial_stats_start }}&end={{ initial_stats_end }}"
+                             hx-trigger="load"
+                             hx-swap="innerHTML">
+                            <span class="shift-scheduler-stats-loading">Loading…</span>
+                        </div>
                     </div>
                     <div class="shift-scheduler-sidebar-card" role="region" aria-labelledby="sidebar-legend-heading">
                         <h3 class="shift-scheduler-sidebar-title" id="sidebar-legend-heading">
@@ -129,10 +162,16 @@
 function shiftSchedulerCalendar() {
     const calendarApiUrl = {{ url_for('shift_scheduler.api_assignments') | tojson }};
     const baseUrl = {{ url_for('shift_scheduler.index') | tojson }};
+    const currentUserId = {{ current_user.id if current_user.is_authenticated and current_user.id else 'null' }};
+    const assignmentChangeUrlTemplate = {{ assignment_change_url_template | tojson }};
+    const canManageShifts = {{ 'true' if current_user_can_manage_shifts else 'false' }};
     return {
         calendar: null,
         view: 'dayGridWeek',
         title: '',
+        scheduleTab: 'full',
+        currentUserId: currentUserId,
+        tooltip: { show: false, x: 0, y: 0, timeRange: '', duration: '', templateName: '', assignmentId: null, editUrl: '', canEdit: false },
         init() {
             const el = document.getElementById('shift-calendar-el');
             if (!el) return;
@@ -156,7 +195,9 @@ function shiftSchedulerCalendar() {
                 events: function(info, successCallback, failureCallback) {
                     const start = info.startStr ? info.startStr.slice(0, 10) : '';
                     const end = info.endStr ? info.endStr.slice(0, 10) : '';
-                    fetch(calendarApiUrl + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end), {
+                    let url = calendarApiUrl + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end);
+                    if (self.scheduleTab === 'my' && self.currentUserId) url += '&user_id=' + self.currentUserId;
+                    fetch(url, {
                         credentials: 'same-origin',
                         headers: { 'Accept': 'application/json' }
                     })
@@ -166,10 +207,35 @@ function shiftSchedulerCalendar() {
                 },
                 eventClick: function(arg) {
                     const id = arg.event.extendedProps?.assignmentId;
-                    if (id && {{ 'true' if current_user_can_manage_shifts else 'false' }}) {
-                        const url = {{ assignment_change_url_template | tojson }}.replace('__ID__', id);
+                    if (id && canManageShifts) {
+                        const url = assignmentChangeUrlTemplate.replace('__ID__', id);
                         window.location.href = url;
                     }
+                },
+                eventMouseEnter: function(arg) {
+                    const ev = arg.event;
+                    const props = ev.extendedProps || {};
+                    const start = ev.start;
+                    const end = ev.end;
+                    const fmt = function(d) { return d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''; };
+                    const timeRange = fmt(start) + ' – ' + fmt(end);
+                    const hours = start && end ? Math.round((end - start) / (1000 * 60 * 60) * 10) / 10 : 0;
+                    const duration = hours ? hours + 'h' : '';
+                    const rect = arg.el ? arg.el.getBoundingClientRect() : { left: 0, top: 0 };
+                    self.tooltip = {
+                        show: true,
+                        x: rect.left,
+                        y: rect.top - 8,
+                        timeRange: timeRange,
+                        duration: duration,
+                        templateName: props.templateName || '',
+                        assignmentId: props.assignmentId || null,
+                        editUrl: props.assignmentId ? assignmentChangeUrlTemplate.replace('__ID__', props.assignmentId) : '',
+                        canEdit: canManageShifts
+                    };
+                },
+                eventMouseLeave: function() {
+                    self.tooltip.show = false;
                 },
                 datesSet: function(arg) {
                     self.title = arg.view.title;
@@ -177,6 +243,10 @@ function shiftSchedulerCalendar() {
             });
             this.calendar.render();
             this.title = this.calendar.view.title;
+        },
+        switchTab(tab) {
+            this.scheduleTab = tab;
+            if (this.calendar) this.calendar.refetchEvents();
         },
         prev() { if (this.calendar) this.calendar.prev(); },
         next() { if (this.calendar) this.calendar.next(); },
