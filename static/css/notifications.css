@@ -23,8 +23,17 @@
   font-size: 1.25rem;
 }
 
+/* Bell lives in dark navbar: use light color for visibility */
+.navbar .navbar-notifications-bell {
+  color: var(--primary-foreground);
+}
+
 .navbar-notifications-bell:hover {
   background-color: var(--muted);
+}
+
+.navbar .navbar-notifications-bell:hover {
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .navbar-notifications-badge {
@@ -202,11 +211,12 @@
   font-size: 0.875rem;
   color: var(--primary);
   text-decoration: none;
-  transition: opacity var(--transition);
+  transition: color var(--transition), opacity var(--transition), text-decoration var(--transition);
 }
 
 .navbar-notifications-footer a:hover {
-  opacity: 0.8;
+  color: var(--primary);
+  text-decoration: underline;
 }
 
 /* Mobile responsiveness */
@@ -243,5 +253,269 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ===== Notifications index page (full page list) ===== */
+body.notifications-index-page .container {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: var(--content-padding) !important;
+  padding-right: var(--content-padding) !important;
+}
+
+body.notifications-index-page .container .container {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  max-width: 100% !important;
+}
+
+body.notifications-index-page .notifications-page-wrapper {
+  width: 100%;
+  max-width: 100% !important;
+  margin: 0;
+  padding: 0 0 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.notifications-page-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+  font-size: 0.875rem;
+  flex-wrap: wrap;
+}
+
+.notifications-page-back {
+  color: var(--text-secondary);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  transition: color var(--transition);
+}
+
+.notifications-page-back:hover {
+  color: var(--text-primary);
+}
+
+.notifications-page-breadcrumb-sep {
+  color: var(--muted-foreground);
+}
+
+.notifications-page-breadcrumb-current {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.notifications-page-card {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.notifications-page-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.75rem 2rem;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.notifications-page-header-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background-color: var(--muted);
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.notifications-page-header-icon i {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.notifications-page-header-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.notifications-page-title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 0.25rem 0;
+}
+
+.notifications-page-subtitle {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.notifications-page-header-actions {
+  flex-shrink: 0;
+}
+
+.notifications-page-mark-all-form {
+  margin: 0;
+}
+
+.notifications-page-mark-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.notifications-page-list {
+  padding: 0;
+}
+
+.notifications-page-list-inner {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notifications-page-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 2rem;
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color var(--transition);
+  min-height: 2.75rem;
+}
+
+.notifications-page-item:hover {
+  background-color: var(--muted);
+}
+
+.notifications-page-item-unread {
+  background-color: rgba(59, 130, 246, 0.05);
+}
+
+.notifications-page-item-icon {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  background-color: var(--muted);
+  color: var(--text-primary);
+}
+
+.notifications-page-item-icon i {
+  width: 1rem;
+  height: 1rem;
+}
+
+.notifications-page-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.notifications-page-item-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 0 0 0.25rem 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notifications-page-item-meta {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.notifications-page-item-unread-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--status-info);
+  flex-shrink: 0;
+}
+
+.notifications-page-item-chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+
+.notifications-page-pagination {
+  padding: 1rem 2rem;
+  border-top: 1px solid var(--border);
+}
+
+.notifications-page-pagination-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.notifications-page-pagination-info {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.notifications-page-pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+
+.notifications-page-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.notifications-page-empty i {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+
+@media (max-width: 960px) {
+  .notifications-page-header {
+    padding: 1.25rem 1.5rem;
+  }
+  .notifications-page-item {
+    padding: 1rem 1.5rem;
+  }
+  .notifications-page-pagination {
+    padding: 1rem 1.5rem;
   }
 }

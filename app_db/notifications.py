@@ -235,6 +235,32 @@ def list_notifications(
     return notifications
 
 
+def get_notification(notification_id: int, user_id: int) -> Optional[dict]:
+    """Get a single notification by id for the given user. Returns None if not found."""
+    engine = get_sql_engine()
+    with engine.connect() as conn:
+        row = conn.execute(text(
+            """
+            SELECT id, user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at
+            FROM user_notifications WHERE id = :id AND user_id = :user_id
+            """
+        ), {"id": notification_id, "user_id": user_id}).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "user_id": row[1],
+        "notification_type": row[2],
+        "title": row[3],
+        "body": row[4],
+        "link_url": row[5],
+        "source_type": row[6],
+        "source_id": row[7],
+        "is_read": bool(row[8]),
+        "created_at": row[9].isoformat() if hasattr(row[9], "isoformat") else str(row[9]),
+    }
+
+
 def mark_as_read(notification_id: int, user_id: int) -> bool:
     """Mark a single notification as read. Returns True if successful."""
     engine = get_sql_engine()

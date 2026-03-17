@@ -1,10 +1,13 @@
-"""User notifications routes: list, count, and mark as read."""
+"""User notifications routes: list, count, mark as read, and index page."""
 
-from flask import Blueprint, jsonify, request
+from datetime import datetime
+
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app_db import (
     count_unread,
+    get_notification,
     list_notifications,
     mark_all_as_read,
     mark_as_read,
@@ -13,6 +16,8 @@ from app_db import (
 )
 
 bp = Blueprint("notifications", __name__, url_prefix="/notifications")
+
+PER_PAGE = 25
 
 
 @bp.route("/count", methods=["GET"])
@@ -93,9 +98,72 @@ def mark_notification_read(notification_id: int):
 def mark_all_notifications_read():
     """
     POST /notifications/read-all
-    
+
     Mark all notifications for current user as read.
-    Returns JSON: { "count": int }
+    Returns JSON: { "count": int } or redirects if form sent "next" (e.g. from index page).
     """
     count = mark_all_as_read(current_user.id)
+    next_url = request.form.get("next")
+    if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+        return redirect(next_url)
     return jsonify({"count": count})
+
+
+@bp.route("/<int:notification_id>/go", methods=["GET"])
+@login_required
+def notification_go(notification_id: int):
+    """
+    GET /notifications/<id>/go
+
+    Mark the notification as read and redirect to its link_url.
+    """
+    notif = get_notification(notification_id, current_user.id)
+    if not notif:
+        return redirect(url_for("home.index"))
+    mark_as_read(notification_id, current_user.id)
+    target = notif.get("link_url") or url_for("home.index")
+    return redirect(target)
+
+
+@bp.route("/", methods=["GET"])
+@login_required
+def index():
+    """
+    GET /notifications/
+
+    Full-page list of all notifications with pagination.
+    """
+    page = request.args.get("page", 1, type=int)
+    page = max(1, page)
+    offset = (page - 1) * PER_PAGE
+    notifications = list_notifications(
+        current_user.id, limit=PER_PAGE + 1, offset=offset, unread_only=False
+    )
+    has_next = len(notifications) > PER_PAGE
+    if has_next:
+        notifications = notifications[:PER_PAGE]
+    has_prev = page > 1
+    for notif in notifications:
+        notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
+        notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
+            notif["notification_type"], notif["notification_type"]
+        )
+        # Format created_at for display (date and time)
+        _dt = notif.get("created_at")
+        if hasattr(_dt, "strftime"):
+            notif["created_at_formatted"] = _dt.strftime("%b %d, %Y at %I:%M %p")
+        else:
+            try:
+                dt = datetime.fromisoformat(str(_dt).replace("Z", "+00:00"))
+                notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
+            except (ValueError, TypeError):
+                notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+    unread_count = count_unread(current_user.id)
+    return render_template(
+        "notifications/index.html",
+        notifications=notifications,
+        page=page,
+        has_next=has_next,
+        has_prev=has_prev,
+        unread_count=unread_count,
+    )

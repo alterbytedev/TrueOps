@@ -47,6 +47,7 @@ from app_db.notifications import (
     get_approver_user_ids,
     get_change_request_involved_user_ids,
     get_ticket_involved_user_ids,
+    get_notification,
     list_notifications,
     mark_all_as_read,
     mark_as_read,
@@ -156,6 +157,7 @@ __all__ = [
     "get_change_request_involved_user_ids",
     "get_ticket_involved_user_ids",
     "get_approver_user_ids",
+    "get_notification",
     "NOTIFICATION_ICONS",
     "NOTIFICATION_TYPE_LABELS",
 ]

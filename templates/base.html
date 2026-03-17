@@ -68,6 +68,7 @@
                  data-mark-all-url="{{ url_for('notifications.mark_all_notifications_read') }}"
                  data-unread-count-url="{{ url_for('notifications.get_unread_count') }}"
                  data-initial-unread="{{ current_user_unread_notifications|default(0) }}"
+                 data-csrf-token="{{ csrf_token() }}"
                  x-data="notificationPanel()"
                  x-init="init()"
                  @click.outside="open = false">
@@ -112,7 +113,7 @@
                         </template>
                     </div>
                     <div class="navbar-notifications-footer">
-                        <a href="/#notifications" id="view-all-notifications-btn">View all notifications</a>
+                        <a href="{{ url_for('notifications.index') }}" id="view-all-notifications-btn">View all notifications</a>
                     </div>
                 </div>
             </div>
@@ -184,6 +185,7 @@
                     this.markReadUrl = el.dataset.markReadUrl || '';
                     this.markAllUrl = el.dataset.markAllUrl || '';
                     this.unreadCountUrl = el.dataset.unreadCountUrl || '';
+                    this.csrfToken = el.dataset.csrfToken || '';
                     var initial = parseInt(el.dataset.initialUnread, 10);
                     if (!isNaN(initial)) this.unreadCount = initial;
                     this.fetchUnreadCount();
@@ -203,16 +205,8 @@
                 },
                 formatTime(isoDateString) {
                     var date = new Date(isoDateString);
-                    var now = new Date();
-                    var diffMs = now - date;
-                    var diffMins = Math.floor(diffMs / 60000);
-                    var diffHours = Math.floor(diffMs / 3600000);
-                    var diffDays = Math.floor(diffMs / 86400000);
-                    if (diffMins < 1) return 'Just now';
-                    if (diffMins < 60) return diffMins + 'm ago';
-                    if (diffHours < 24) return diffHours + 'h ago';
-                    if (diffDays < 7) return diffDays + 'd ago';
-                    return date.toLocaleDateString();
+                    if (isNaN(date.getTime())) return '';
+                    return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
                 },
                 loadList() {
                     var self = this;
@@ -236,14 +230,18 @@
                     var self = this;
                     var url = this.markAllUrl;
                     if (!url) return;
-                    fetch(url, { method: 'POST' }).then(function () { self.loadList(); }).catch(function () {});
+                    var headers = { 'X-CSRFToken': self.csrfToken };
+                    fetch(url, { method: 'POST', headers: headers }).then(function () { self.loadList(); }).catch(function () {});
                 },
                 openNotification(n) {
                     var id = n.id;
                     var href = n.link_url || '#';
                     var url = this.markReadUrl.replace('/0/', '/' + id + '/');
                     var self = this;
-                    fetch(url, { method: 'POST' }).then(function () {
+                    var headers = { 'X-CSRFToken': this.csrfToken };
+                    fetch(url, { method: 'POST', headers: headers }).then(function () {
+                        n.is_read = true;
+                        if (self.unreadCount > 0) self.unreadCount--;
                         window.location.href = href;
                     }).catch(function () {
                         window.location.href = href;

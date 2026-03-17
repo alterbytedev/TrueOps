@@ -27,26 +27,26 @@
                         </div>
 
                      
-                            <div class="change-mgmt-meta-grid">
-                                <div class="change-mgmt-meta-item">
-                                    <span class="change-mgmt-meta-label"><i data-lucide="hash"></i> Current Status</span>
-                                    <span class="change-mgmt-meta-value">{{ status_labels.get(cr.status, cr.status) }}</span>
+                            <div class="change-mgmt-meta-grid" role="list" aria-label="Request details">
+                                <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="activity" aria-hidden="true"></i> Status</span>
+                                    <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ status_labels.get(cr.status, cr.status) }}</span>
                                 </div>
-                                <div class="change-mgmt-meta-item">
-                                    <span class="change-mgmt-meta-label"><i data-lucide="hash"></i> ID</span>
+                                <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="hash" aria-hidden="true"></i> ID</span>
                                     <span class="change-mgmt-meta-value">#{{ cr.display_id }}</span>
                                 </div>
-                                <div class="change-mgmt-meta-item">
-                                    <span class="change-mgmt-meta-label"><i data-lucide="user"></i> Creator</span>
+                                <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="user" aria-hidden="true"></i> Creator</span>
                                     <span class="change-mgmt-meta-value">{{ creator_name }}</span>
                                 </div>
-                                <div class="change-mgmt-meta-item">
-                                    <span class="change-mgmt-meta-label"><i data-lucide="shield"></i> Severity</span>
+                                <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="shield" aria-hidden="true"></i> Severity</span>
                                     <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
                                 </div>
-                                <div class="change-mgmt-meta-item">
-                                    <span class="change-mgmt-meta-label"><i data-lucide="calendar"></i> Updated</span>
-                                    <span class="change-mgmt-meta-value">{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</span>
+                                <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="calendar" aria-hidden="true"></i> Updated</span>
+                                    <time class="change-mgmt-meta-value" {% if cr.updated_at %}datetime="{{ cr.updated_at.isoformat() }}"{% endif %}>{{ cr.updated_at.strftime('%b %d, %Y %H:%M') if cr.updated_at else '—' }}</time>
                                 </div>
                             </div>
                        

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications{% endblock %}
+{% block body_class %}content-top notifications-index-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="notifications-page-wrapper">
+        <nav class="notifications-page-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('home.index') }}" class="notifications-page-back">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Home
+            </a>
+            <span class="notifications-page-breadcrumb-sep">/</span>
+            <span class="notifications-page-breadcrumb-current">Notifications</span>
+        </nav>
+
+        <div class="card notifications-page-card">
+            <header class="notifications-page-header">
+                <div class="notifications-page-header-icon" aria-hidden="true">
+                    <i data-lucide="bell"></i>
+                </div>
+                <div class="notifications-page-header-content">
+                    <h1 class="notifications-page-title">Notifications</h1>
+                    <p class="notifications-page-subtitle">All your in-app notifications. Click one to open it and mark as read.</p>
+                </div>
+                <div class="notifications-page-header-actions">
+                    {% if unread_count and unread_count > 0 %}
+                    <form method="POST" action="{{ url_for('notifications.mark_all_notifications_read') }}" class="notifications-page-mark-all-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ url_for('notifications.index') }}">
+                        <button type="submit" class="btn btn-secondary notifications-page-mark-all-btn">
+                            <i data-lucide="check-all" aria-hidden="true"></i>
+                            <span>Mark all as read</span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </header>
+
+            <div class="notifications-page-list">
+                {% if notifications %}
+                <ul class="notifications-page-list-inner" role="list">
+                    {% for n in notifications %}
+                    <li>
+                        <a href="{{ url_for('notifications.notification_go', notification_id=n.id) }}"
+                           class="notifications-page-item {{ 'notifications-page-item-unread' if not n.is_read else '' }}">
+                            <div class="notifications-page-item-icon">
+                                <i data-lucide="{{ n.icon }}" aria-hidden="true"></i>
+                            </div>
+                            <div class="notifications-page-item-content">
+                                <h3 class="notifications-page-item-title">{{ n.title }}</h3>
+                                <p class="notifications-page-item-meta">{{ n.type_label }} · {{ n.created_at_formatted }}</p>
+                            </div>
+                            {% if not n.is_read %}
+                            <div class="notifications-page-item-unread-dot" aria-hidden="true"></div>
+                            {% endif %}
+                            <i data-lucide="chevron-right" class="notifications-page-item-chevron" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <nav class="notifications-page-pagination" aria-label="Notifications pagination">
+                    {% if has_prev or has_next %}
+                    <div class="notifications-page-pagination-inner">
+                        {% if has_prev %}
+                        <a href="{{ url_for('notifications.index', page=page - 1) }}" class="btn btn-secondary notifications-page-pagination-btn">
+                            <i data-lucide="chevron-left" aria-hidden="true"></i>
+                            Previous
+                        </a>
+                        {% endif %}
+                        <span class="notifications-page-pagination-info">Page {{ page }}</span>
+                        {% if has_next %}
+                        <a href="{{ url_for('notifications.index', page=page + 1) }}" class="btn btn-secondary notifications-page-pagination-btn">
+                            Next
+                            <i data-lucide="chevron-right" aria-hidden="true"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </nav>
+                {% else %}
+                <div class="notifications-page-empty">
+                    <i data-lucide="inbox" aria-hidden="true"></i>
+                    <p>No notifications yet</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
