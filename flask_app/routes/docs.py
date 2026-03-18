@@ -177,6 +177,7 @@ def docs_view(slug: str):
     "change_approver_1",
     "change_approver_2",
     "admin",
+    "operator",
     message="Access denied: You only have view permission for docs.",
 )
 def docs_editor(doc_id: int):
