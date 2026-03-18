@@ -77,47 +77,23 @@
                             <section class="shift-scheduler-section" role="group" aria-labelledby="section-shift">
                                 <h2 class="shift-scheduler-section-title" id="section-shift">
                                     <i data-lucide="clock" aria-hidden="true"></i>
-                                    Shift & day-off rules
+                                    Coverage (shift slots)
                                 </h2>
                                 <div class="form-group">
-                                    <label class="form-label" for="shift_template_id">Shift template (working days)</label>
-                                    <select class="form-control form-select" name="shift_template_id" id="shift_template_id" required>
-                                        <option value="">Select template</option>
+                                    <label class="form-label" for="shift_template_ids">Shift templates used each day</label>
+                                    <select class="form-control form-select" name="shift_template_ids" id="shift_template_ids" multiple size="6" required>
                                         {% for t in templates %}
-                                        <option value="{{ t.id }}">{{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }})</option>
+                                        <option value="{{ t.id }}" selected>{{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }})</option>
                                         {% endfor %}
                                     </select>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="off_days_per_week">Off days per week</label>
-                                    <input class="form-control" type="number" name="off_days_per_week" id="off_days_per_week" min="0" max="7" value="0" aria-describedby="off-days-per-week-hint">
-                                    <p id="off-days-per-week-hint" class="form-hint">Number of rest days in each 7-day week (e.g. 2 for two days off per week).</p>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="week_start">Week starts on</label>
-                                    <select class="form-control form-select" name="week_start" id="week_start">
-                                        <option value="0">Monday</option>
-                                        <option value="sunday">Sunday</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-checkbox-label">
-                                        <input type="checkbox" name="prefer_weekend" value="1">
-                                        <span>Prefer weekend for off days</span>
-                                    </label>
-                                    <p class="form-hint">When choosing which days are off in a week, prefer Saturday and Sunday first.</p>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="off_days_per_month">Off days per month (optional)</label>
-                                    <input class="form-control" type="number" name="off_days_per_month" id="off_days_per_month" min="0" max="31" value="" placeholder="e.g. 8">
-                                    <p class="form-hint">Target total off days in the period. Leave empty to use only the per-week rule.</p>
+                                    <p class="form-hint">Select the shift slots that together cover 24 hours. Auto-assign will distribute operators across these slots and create off days automatically.</p>
                                 </div>
                             </section>
                         </div>
                         <aside class="shift-scheduler-sidebar">
                             <div class="shift-scheduler-sidebar-card">
                                 <h3 class="shift-scheduler-sidebar-title"><i data-lucide="info" aria-hidden="true"></i> Info</h3>
-                                <p class="shift-scheduler-hint">Select a date range and staff. Each selected user will get the chosen shift on working days and off days according to the rules. Existing assignments for those user+dates are replaced.</p>
+                                <p class="shift-scheduler-hint">Select a date range, the operators to schedule, and the shift slots that cover 24 hours. Auto-assign will distribute coverage so each day has every slot filled, and create off days for the remaining operators. Existing assignments in the date range will be replaced.</p>
                             </div>
                             <div id="auto-assign-result" class="shift-scheduler-sidebar-card shift-auto-assign-result-card" role="region" aria-live="polite">
                                 {# HTMX swaps result fragment here #}

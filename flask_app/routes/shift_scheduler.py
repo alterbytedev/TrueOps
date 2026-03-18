@@ -17,6 +17,7 @@ from app_db.shift_scheduler import (
     WORK_MODE_24H,
     WORK_MODE_BUSINESS_HOURS,
     auto_assign_for_period,
+    auto_distribute_for_period,
     create_assignment,
     create_shift_template,
     delete_assignment,
@@ -549,13 +550,7 @@ def auto_assign():
         user_ids = request.form.getlist("user_ids", type=int)
         start_str = request.form.get("start_date", "").strip()
         end_str = request.form.get("end_date", "").strip()
-        template_id = request.form.get("shift_template_id", type=int)
-        off_days_per_week = request.form.get("off_days_per_week", type=int) or 0
-        week_start = request.form.get("week_start", "").strip() or "0"
-        week_start_weekday = 6 if week_start == "sunday" else 0
-        prefer_weekend = request.form.get("prefer_weekend") == "1"
-        off_days_per_month_raw = request.form.get("off_days_per_month", "").strip()
-        off_days_per_month = int(off_days_per_month_raw) if off_days_per_month_raw else None
+        shift_template_ids = request.form.getlist("shift_template_ids", type=int)
 
         start_date = _parse_date(start_str)
         end_date = _parse_date(end_str)
@@ -577,23 +572,19 @@ def auto_assign():
                 return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
-        if not template_id or get_shift_template(template_id) is None:
-            msg = "Select a valid shift template."
+        if not shift_template_ids:
+            msg = "Select at least one shift template slot."
             if request.headers.get("HX-Request"):
                 return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
 
-        result = auto_assign_for_period(
+        result = auto_distribute_for_period(
             user_ids=user_ids,
             start_date=start_date,
             end_date=end_date,
-            shift_template_id=template_id,
+            shift_template_ids=shift_template_ids,
             created_by=current_user.id,
-            off_days_per_week=min(7, max(0, off_days_per_week)),
-            week_start_weekday=week_start_weekday,
-            prefer_weekend=prefer_weekend,
-            off_days_per_month=off_days_per_month,
         )
         if result["errors"]:
             msg = "Created {} assignments for {} users. Errors: {}".format(
