@@ -8,16 +8,40 @@ from app_db.docs import (
     get_document_by_slug,
     list_documents,
 )
-from app_db.home import (
-    get_upcoming_events,
-    count_open_tickets_assigned_to,
-    count_pending_approvals_for,
-    count_my_change_requests,
-    count_my_open_tickets,
-    count_unassigned_open_tickets,
-)
 from app_db.engine import get_sql_engine
 from app_db.example_crud import ensure_example_crud_table
+from app_db.home import (
+    count_my_change_requests,
+    count_my_open_tickets,
+    count_open_tickets_assigned_to,
+    count_pending_approvals_for,
+    count_unassigned_open_tickets,
+    get_upcoming_events,
+)
+from app_db.models import (
+    ChangeRequest,
+    DocumentationPage,
+    User,
+    UserNotepad,
+    UserNotification,
+    UserTodoItem,
+    validate_password,
+)
+from app_db.notifications import (
+    NOTIFICATION_ICONS,
+    NOTIFICATION_TYPE_LABELS,
+    count_unread,
+    create_notification,
+    create_notifications_for_users,
+    ensure_notifications_table,
+    get_approver_user_ids,
+    get_change_request_involved_user_ids,
+    get_notification,
+    get_ticket_involved_user_ids,
+    list_notifications,
+    mark_all_as_read,
+    mark_as_read,
+)
 from app_db.personal_notes import (
     add_todo_item,
     create_notepad,
@@ -30,35 +54,12 @@ from app_db.personal_notes import (
     toggle_todo_item,
     update_notepad,
 )
-from app_db.models import (
-    ChangeRequest,
-    DocumentationPage,
-    User,
-    UserNotepad,
-    UserNotification,
-    UserTodoItem,
-    validate_password,
-)
 from app_db.service_desk import (
     count_sla_breached,
     count_sla_on_track,
     count_sla_warning,
 )
-from app_db.notifications import (
-    count_unread,
-    create_notification,
-    create_notifications_for_users,
-    ensure_notifications_table,
-    get_approver_user_ids,
-    get_change_request_involved_user_ids,
-    get_ticket_involved_user_ids,
-    get_notification,
-    list_notifications,
-    mark_all_as_read,
-    mark_as_read,
-    NOTIFICATION_ICONS,
-    NOTIFICATION_TYPE_LABELS,
-)
+from app_db.user_contacts import ensure_user_contact_columns
 from app_db.user_roles import (
     ROLE_CHOICES,
     ROLES_ADMIN,
@@ -69,9 +70,9 @@ from app_db.user_roles import (
     ROLES_CHANGE_APPROVER_1,
     ROLES_CHANGE_APPROVER_2,
     ROLES_CHANGE_FULL_CRUD,
+    ROLES_REQUESTOR,
     ROLES_SEE_EXAMPLE_FEATURES,
     ROLES_SERVICE_DESK_STAFF,
-    ROLES_REQUESTOR,
     ROLES_SHIFT_MANAGE,
     can_approve_change_stage1,
     can_approve_change_stage2,
@@ -142,6 +143,7 @@ __all__ = [
     "can_view_admin",
     "can_view_shifts",
     "ensure_user_role_column",
+    "ensure_user_contact_columns",
     "get_role_display_name",
     "is_admin",
     "is_auditor",

@@ -8,144 +8,6 @@
 <div class="container page-content-full">
 <div class="home-page">
     <h1 class="visually-hidden">Home</h1>
-
-    <!-- Personal Toolkit — Todo and Notepad -->
-    <section class="home-hero home-hero-tools" aria-label="Personal productivity tools">
-        <header class="home-hero-tools-section-header">
-            <div class="home-hero-tools-section-header-icon" aria-hidden="true">
-                <i data-lucide="layout-grid" aria-hidden="true"></i>
-            </div>
-            <div class="home-hero-tools-section-header-text">
-                <h2 class="home-hero-tools-section-title">Personal Toolkit</h2>
-                <p class="home-hero-tools-section-subtitle">Tasks and notes at a glance</p>
-            </div>
-        </header>
-        <div class="home-hero-inner">
-            <!-- Left: Todo List -->
-            <div class="home-hero-todo" x-data="homeTodo()" x-init="init()">
-                <header class="home-hero-tool-header">
-                    <h2 class="home-hero-tool-title">
-                        <i data-lucide="list-todo" aria-hidden="true"></i>
-                        My Tasks
-                        <span class="todo-count-badge" id="todo-count-badge" x-show="activeItems.length > 0" x-text="activeItems.length" x-cloak></span>
-                    </h2>
-                </header>
-                <div class="home-hero-todo-body"
-                    data-toggle-url-base="{{ url_for('home.todo_toggle', item_id=0)|replace('/0', '/') }}"
-                    data-delete-url-base="{{ url_for('home.todo_delete', item_id=0)|replace('/0', '/') }}"
-                    data-add-url="{{ url_for('home.todo_add') }}">
-                    <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add" id="todo-add-form" @submit.prevent="addTodo()">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="text" name="text" placeholder="Add task…" class="form-control" autocomplete="off" id="todo-input" x-model="addText">
-                    </form>
-                    <div class="home-hero-todo-list scrollbar-thin">
-                        <template x-if="activeItems.length === 0 && archivedItems.length === 0">
-                            <div class="home-hero-todo-empty">
-                                <i data-lucide="clipboard-check" aria-hidden="true"></i>
-                                <p>All active tasks complete!</p>
-                            </div>
-                        </template>
-                        <template x-for="item in activeItems" :key="'active-' + item.id">
-                            <div class="home-hero-todo-item" :data-item-id="item.id">
-                                <form class="home-hero-todo-toggle" @submit.prevent="toggleItem(item)">
-                                    <input type="hidden" name="csrf_token" :value="csrf">
-                                    <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
-                                        <i data-lucide="circle" aria-hidden="true"></i>
-                                    </button>
-                                </form>
-                                <span class="todo-text" x-text="item.text"></span>
-                                <form class="home-hero-todo-delete" @submit.prevent="deleteItem(item, false)">
-                                    <input type="hidden" name="csrf_token" :value="csrf">
-                                    <button type="submit" class="btn-todo-delete" title="Delete task">
-                                        <i data-lucide="trash-2" aria-hidden="true"></i>
-                                    </button>
-                                </form>
-                            </div>
-                        </template>
-                        <div class="home-hero-todo-archived-container" x-show="archivedItems.length > 0" x-cloak>
-                            <button type="button" class="home-hero-todo-archived-header" id="archived-toggle" :aria-expanded="archivedOpen" @click="archivedOpen = !archivedOpen" :class="{ 'is-expanded': archivedOpen }">
-                                <i data-lucide="chevron-right" class="archived-chevron" aria-hidden="true"></i>
-                                <span x-text="'Archived (' + archivedItems.length + ')'"></span>
-                            </button>
-                            <div class="home-hero-todo-archived-list" id="archived-list" x-show="archivedOpen" x-cloak>
-                                <template x-for="item in archivedItems" :key="'archived-' + item.id">
-                                    <div class="home-hero-todo-item completed" :data-item-id="item.id">
-                                        <form class="home-hero-todo-toggle" @submit.prevent="toggleItem(item)">
-                                            <input type="hidden" name="csrf_token" :value="csrf">
-                                            <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
-                                                <i data-lucide="check-circle-2" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
-                                        <span class="todo-text" x-text="item.text"></span>
-                                        <form class="home-hero-todo-delete" @submit.prevent="deleteItem(item, true)">
-                                            <input type="hidden" name="csrf_token" :value="csrf">
-                                            <button type="submit" class="btn-todo-delete" title="Delete task">
-                                                <i data-lucide="trash-2" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right: Notepad -->
-            <div class="home-hero-notepad">
-                <div class="home-hero-notepad-layout">
-                    <!-- Notepad Sidebar -->
-                    <aside class="home-hero-notepad-sidebar">
-                        <header class="home-hero-tool-header home-hero-notepad-sidebar-header">
-                            <button type="button" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}">
-                                <i data-lucide="plus" aria-hidden="true"></i>
-                                <span>New Note</span>
-                            </button>
-                        </header>
-                        <div class="home-hero-notepad-tabs scrollbar-thin">
-                            {% for notepad in notepads %}
-                            <a href="{{ url_for('home.index', note=notepad.id) }}" class="notepad-tab {% if active_notepad and active_notepad.id == notepad.id %}active{% endif %}" title="{{ notepad.title }}" data-note-id="{{ notepad.id }}">
-                                <span class="notepad-tab-title">{{ notepad.title }}</span>
-                            </a>
-                            {% endfor %}
-                        </div>
-                    </aside>
-
-                    <!-- Notepad Main Content -->
-                    <main class="home-hero-notepad-main">
-                        <div class="home-hero-notepad-body">
-                            {% if active_notepad %}
-                            <form id="notepad-form" action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form" data-notepad-id="{{ active_notepad.id }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="notepad-title-row">
-                                    <input type="text" name="title" value="{{ active_notepad.title if active_notepad.title and active_notepad.title != 'New Note' else '' }}" class="notepad-title-input" placeholder="Note title...">
-                                    <div class="notepad-actions">
-                                        <button type="button" id="btn-notepad-expand" class="btn-notepad-expand" title="Open in larger view" aria-label="Open in larger view">
-                                            <i data-lucide="maximize-2" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note" aria-label="Delete note">
-                                            <i data-lucide="trash-2" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
-                            </form>
-                            <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            </form>
-                            <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
-                            {% else %}
-                            <div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
-                                <p>Select or create a note</p>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </main>
-                </div>
-            </div>
-        </div>
-    </section>
-
     <!-- Unified Today Overview + Quick actions -->
     {% if not current_user_is_requestor %}
     <section class="home-dashboard-bar" aria-label="Today's overview and quick actions">
@@ -369,17 +231,16 @@
                 </header>
                 <div class="home-apps-scroll scrollbar-thin">
                 <div class="home-apps-grid">
-                    {% if current_user_can_view_admin %}
+                    {% if current_user_is_admin %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Admin tools</div>
                     <a href="/admin" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="shield-x"></i></div>
                         <div class="home-app-card-text">
-                            <span class="home-app-card-title">{% if current_user_is_auditor %}Admin Panel (view only){% else %}Admin Panel{% endif %}</span>
+                            <span class="home-app-card-title">Admin Panel</span>
                             <p class="home-app-card-desc">Manage users, roles, and permissions</p>
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    {% if current_user_is_admin %}
                     <a href="/admin" class="home-app-card">
                         <div class="home-app-card-icon" aria-hidden="true"><i data-lucide="circle-plus"></i></div>
                         <div class="home-app-card-text">
@@ -396,7 +257,6 @@
                         </div>
                         <span class="home-app-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
                     </a>
-                    {% endif %}
                     {% endif %}
                     <div class="home-apps-category" style="grid-column: 1 / -1;">Service delivery, infra &amp; ops</div>
                     <a href="{{ url_for('service_desk.index') }}" class="home-app-card">
@@ -621,6 +481,143 @@
             </section>
         </div>
     </div>
+
+        <!-- Personal Toolkit — Todo and Notepad -->
+        <section class="home-hero home-hero-tools" aria-label="Personal productivity tools">
+            <header class="home-hero-tools-section-header">
+                <div class="home-hero-tools-section-header-icon" aria-hidden="true">
+                    <i data-lucide="layout-grid" aria-hidden="true"></i>
+                </div>
+                <div class="home-hero-tools-section-header-text">
+                    <h2 class="home-hero-tools-section-title">Personal Toolkit</h2>
+                    <p class="home-hero-tools-section-subtitle">Tasks and notes at a glance</p>
+                </div>
+            </header>
+            <div class="home-hero-inner">
+                <!-- Left: Todo List -->
+                <div class="home-hero-todo" x-data="homeTodo()" x-init="init()">
+                    <header class="home-hero-tool-header">
+                        <h2 class="home-hero-tool-title">
+                            <i data-lucide="list-todo" aria-hidden="true"></i>
+                            My Tasks
+                            <span class="todo-count-badge" id="todo-count-badge" x-show="activeItems.length > 0" x-text="activeItems.length" x-cloak></span>
+                        </h2>
+                    </header>
+                    <div class="home-hero-todo-body"
+                        data-toggle-url-base="{{ url_for('home.todo_toggle', item_id=0)|replace('/0', '/') }}"
+                        data-delete-url-base="{{ url_for('home.todo_delete', item_id=0)|replace('/0', '/') }}"
+                        data-add-url="{{ url_for('home.todo_add') }}">
+                        <form action="{{ url_for('home.todo_add') }}" method="POST" class="home-hero-todo-add" id="todo-add-form" @submit.prevent="addTodo()">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="text" name="text" placeholder="Add task…" class="form-control" autocomplete="off" id="todo-input" x-model="addText">
+                        </form>
+                        <div class="home-hero-todo-list scrollbar-thin">
+                            <template x-if="activeItems.length === 0 && archivedItems.length === 0">
+                                <div class="home-hero-todo-empty">
+                                    <i data-lucide="clipboard-check" aria-hidden="true"></i>
+                                    <p>All active tasks complete!</p>
+                                </div>
+                            </template>
+                            <template x-for="item in activeItems" :key="'active-' + item.id">
+                                <div class="home-hero-todo-item" :data-item-id="item.id">
+                                    <form class="home-hero-todo-toggle" @submit.prevent="toggleItem(item)">
+                                        <input type="hidden" name="csrf_token" :value="csrf">
+                                        <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
+                                            <i data-lucide="circle" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                    <span class="todo-text" x-text="item.text"></span>
+                                    <form class="home-hero-todo-delete" @submit.prevent="deleteItem(item, false)">
+                                        <input type="hidden" name="csrf_token" :value="csrf">
+                                        <button type="submit" class="btn-todo-delete" title="Delete task">
+                                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </template>
+                            <div class="home-hero-todo-archived-container" x-show="archivedItems.length > 0" x-cloak>
+                                <button type="button" class="home-hero-todo-archived-header" id="archived-toggle" :aria-expanded="archivedOpen" @click="archivedOpen = !archivedOpen" :class="{ 'is-expanded': archivedOpen }">
+                                    <i data-lucide="chevron-right" class="archived-chevron" aria-hidden="true"></i>
+                                    <span x-text="'Archived (' + archivedItems.length + ')'"></span>
+                                </button>
+                                <div class="home-hero-todo-archived-list" id="archived-list" x-show="archivedOpen" x-cloak>
+                                    <template x-for="item in archivedItems" :key="'archived-' + item.id">
+                                        <div class="home-hero-todo-item completed" :data-item-id="item.id">
+                                            <form class="home-hero-todo-toggle" @submit.prevent="toggleItem(item)">
+                                                <input type="hidden" name="csrf_token" :value="csrf">
+                                                <button type="submit" class="todo-checkbox" aria-label="Toggle completed">
+                                                    <i data-lucide="check-circle-2" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                            <span class="todo-text" x-text="item.text"></span>
+                                            <form class="home-hero-todo-delete" @submit.prevent="deleteItem(item, true)">
+                                                <input type="hidden" name="csrf_token" :value="csrf">
+                                                <button type="submit" class="btn-todo-delete" title="Delete task">
+                                                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+    
+                <!-- Right: Notepad -->
+                <div class="home-hero-notepad">
+                    <div class="home-hero-notepad-layout">
+                        <!-- Notepad Sidebar -->
+                        <aside class="home-hero-notepad-sidebar">
+                            <header class="home-hero-tool-header home-hero-notepad-sidebar-header">
+                                <button type="button" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}">
+                                    <i data-lucide="plus" aria-hidden="true"></i>
+                                    <span>New Note</span>
+                                </button>
+                            </header>
+                            <div class="home-hero-notepad-tabs scrollbar-thin">
+                                {% for notepad in notepads %}
+                                <a href="{{ url_for('home.index', note=notepad.id) }}" class="notepad-tab {% if active_notepad and active_notepad.id == notepad.id %}active{% endif %}" title="{{ notepad.title }}" data-note-id="{{ notepad.id }}">
+                                    <span class="notepad-tab-title">{{ notepad.title }}</span>
+                                </a>
+                                {% endfor %}
+                            </div>
+                        </aside>
+    
+                        <!-- Notepad Main Content -->
+                        <main class="home-hero-notepad-main">
+                            <div class="home-hero-notepad-body">
+                                {% if active_notepad %}
+                                <form id="notepad-form" action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form" data-notepad-id="{{ active_notepad.id }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <div class="notepad-title-row">
+                                        <input type="text" name="title" value="{{ active_notepad.title if active_notepad.title and active_notepad.title != 'New Note' else '' }}" class="notepad-title-input" placeholder="Note title...">
+                                        <div class="notepad-actions">
+                                            <button type="button" id="btn-notepad-expand" class="btn-notepad-expand" title="Open in larger view" aria-label="Open in larger view">
+                                                <i data-lucide="maximize-2" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note" aria-label="Delete note">
+                                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
+                                </form>
+                                <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                </form>
+                                <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
+                                {% else %}
+                                <div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
+                                    <p>Select or create a note</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </main>
+                    </div>
+                </div>
+            </div>
+        </section>
 
 
     <section class="home-section mt-5">

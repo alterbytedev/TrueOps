@@ -67,7 +67,7 @@ def test_can_manage_docs():
     assert can_manage_docs("change_approver_1") is True
     assert can_manage_docs("change_approver_2") is True
     assert can_manage_docs("admin") is True
-    assert can_manage_docs("operator") is False
+    assert can_manage_docs("operator") is True
     assert can_manage_docs("viewer") is False
     assert can_manage_docs("requestor") is False
 

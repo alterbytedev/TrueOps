@@ -1,3 +1,5 @@
+import re
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -20,7 +22,7 @@ MIN_PASSWORD_LENGTH = 8
 
 @bp.route("/admin")
 @login_required
-@role_required("admin", "auditor", message="Access denied: Admin or Auditor only.")
+@role_required("admin", message="Access denied: Admins only.")
 def admin():
     users = User.query.all()
     audit_logs = get_recent_audit_logs(limit=100)
@@ -185,6 +187,52 @@ def admin_edit_user(user_id):
         details=f"Admin updated user '{user.username}' — role='{role}'",
     )
     flash(f"User {user.username} updated with role '{role}'")
+    return redirect(url_for("admin.admin"))
+
+
+@bp.route("/admin/edit-contact/<int:user_id>", methods=["POST"])
+@login_required
+@role_required("admin", message="Access denied: Admins only.")
+def admin_edit_contact(user_id: int):
+    """Update optional user contact details for a user (admin-only)."""
+
+    user = User.query.get_or_404(user_id)
+
+    def _blank_to_none(value: str | None) -> str | None:
+        cleaned = (value or "").strip()
+        return cleaned if cleaned else None
+
+    phone_whatsapp = _blank_to_none(request.form.get("phone_whatsapp"))
+    teams_url = _blank_to_none(request.form.get("teams_url"))
+    zoom_url = _blank_to_none(request.form.get("zoom_url"))
+    other_url = _blank_to_none(request.form.get("other_url"))
+
+    def _validate_http_url(value: str | None, field_name: str) -> bool:
+        if value is None:
+            return True
+        if not re.match(r"^https?://", value, flags=re.IGNORECASE):
+            flash(f"Invalid URL for {field_name}. Only http(s) links are allowed.")
+            return False
+        return True
+
+    if not _validate_http_url(teams_url, "Ms Teams") or not _validate_http_url(
+        zoom_url, "Zoom"
+    ) or not _validate_http_url(other_url, "Other"):
+        return redirect(url_for("admin.admin"))
+
+    user.phone_whatsapp = phone_whatsapp
+    user.teams_url = teams_url
+    user.zoom_url = zoom_url
+    user.other_url = other_url
+
+    db.session.commit()
+    log_audit(
+        action="user.edit_contact",
+        resource_type="user",
+        resource_id=user.id,
+        details=f"Updated contact details for '{user.username}'",
+    )
+    flash("Contact details updated.")
     return redirect(url_for("admin.admin"))
 
 

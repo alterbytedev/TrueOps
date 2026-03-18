@@ -1,7 +1,5 @@
 """Integration tests for role_required and admin_required decorators."""
 
-import pytest
-
 
 def test_admin_route_allowed_for_admin(logged_in_admin_client):
     """Admin user can access /admin."""
@@ -10,14 +8,14 @@ def test_admin_route_allowed_for_admin(logged_in_admin_client):
 
 
 def test_admin_route_denied_for_viewer(logged_in_viewer_client):
-    """Viewer user is redirected from /admin with flash message."""
+    """Viewer user is denied /admin."""
     response = logged_in_viewer_client.get("/admin", follow_redirects=False)
     assert response.status_code == 302
     assert response.location and ("home" in response.location or "/" in response.location)
 
 
 def test_admin_route_denied_for_operator(logged_in_operator_client):
-    """Operator role can access staff routes but is denied /admin."""
+    """Operator role is denied /admin."""
     response = logged_in_operator_client.get("/admin", follow_redirects=False)
     assert response.status_code == 302
     assert response.location and ("home" in response.location or "/" in response.location)

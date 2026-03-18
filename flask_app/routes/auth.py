@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Optional
+import re
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app_db import User, db
 from app_db.audit import log_audit
-from app_db.models import MIN_PASSWORD_LENGTH, validate_password
+from app_db.models import validate_password
 from flask_app.extensions import limiter, login_manager
 
 bp = Blueprint("auth", __name__)
 
 
 @login_manager.user_loader
-def load_user(user_id: str) -> Optional[User]:
+def load_user(user_id: str) -> User | None:
     """Load a user by session ID for Flask-Login."""
     try:
         user_pk = int(user_id)
@@ -48,7 +48,7 @@ def login():
                 if not user.is_active:
                     flash("Your account has been suspended. Please contact the administrator.")
                     return render_template("login.html")
-                
+
                 login_user(user)
                 log_audit(
                     action="auth.login.success",
@@ -190,6 +190,62 @@ def change_password():
             flash("Invalid new password.")
 
     return render_template("change_password.html")
+
+
+@bp.route("/profile", methods=["GET", "POST"])
+@login_required
+@limiter.limit("5 per minute")
+def profile():
+    """Allow logged-in users to update optional contact/social details."""
+
+    user = db.session.get(User, current_user.id)
+    if not user:
+        flash("Profile not found.")
+        return redirect(url_for("home.index"))
+
+    if request.method == "POST":
+        def _blank_to_none(value: str | None) -> str | None:
+            cleaned = (value or "").strip()
+            return cleaned if cleaned else None
+
+        phone_whatsapp = (request.form.get("phone_whatsapp") or "").strip()
+        phone_whatsapp = phone_whatsapp if phone_whatsapp else None
+
+        teams_url = _blank_to_none(request.form.get("teams_url"))
+        zoom_url = _blank_to_none(request.form.get("zoom_url"))
+        other_url = _blank_to_none(request.form.get("other_url"))
+
+        def _validate_http_url(value: str | None, field_name: str) -> bool:
+            if value is None:
+                return True
+            if not re.match(r"^https?://", value, flags=re.IGNORECASE):
+                flash(f"Invalid URL for {field_name}. Only http(s) links are allowed.")
+                return False
+            return True
+
+        if not _validate_http_url(teams_url, "Ms Teams"):
+            return render_template("profile.html", user=user)
+        if not _validate_http_url(zoom_url, "Zoom"):
+            return render_template("profile.html", user=user)
+        if not _validate_http_url(other_url, "Other"):
+            return render_template("profile.html", user=user)
+
+        user.phone_whatsapp = phone_whatsapp
+        user.teams_url = teams_url
+        user.zoom_url = zoom_url
+        user.other_url = other_url
+        db.session.commit()
+
+        log_audit(
+            action="user.edit_contact",
+            resource_type="user",
+            resource_id=user.id,
+            details=f"User '{user.username}' updated their profile contact details",
+        )
+        flash("Profile updated.")
+        return redirect(url_for("home.index"))
+
+    return render_template("profile.html", user=user)
 
 
 @bp.route("/auth-check")

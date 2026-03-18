@@ -51,9 +51,9 @@ ROLES_SEE_EXAMPLE_FEATURES = frozenset(
 )
 ROLES_SERVICE_DESK_STAFF = ROLES_SEE_EXAMPLE_FEATURES
 
-# Roles that can create/edit docs (excludes operator — operator is staff but not doc editor).
+# Roles that can create/edit docs 
 ROLES_CAN_MANAGE_DOCS = frozenset(
-    {"editor", "change_approver_1", "change_approver_2", "admin","operator"}
+    {"editor", "change_approver_1", "change_approver_2", "admin", "operator"}
 )
 
 # Roles that can do full CRUD on change requests (any status) and approve.

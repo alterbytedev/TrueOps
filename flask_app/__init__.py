@@ -36,6 +36,7 @@ from app_db import (
     count_unread,
     db,
     ensure_notifications_table,
+    ensure_user_contact_columns,
     ensure_user_role_column,
     get_role_display_name,
     is_admin,
@@ -56,7 +57,7 @@ from app_db.change_management import (
 )
 from app_db.personal_notes import ensure_personal_notes_tables
 from app_db.service_desk import ensure_service_desk_tables
-from app_db.shift_scheduler import ensure_shift_scheduler_tables, _ensure_config_row
+from app_db.shift_scheduler import _ensure_config_row, ensure_shift_scheduler_tables
 from flask_app.extensions import csrf, limiter, login_manager
 from flask_app.logging_config import configure_logging
 from flask_app.routes.admin import bp as admin_bp
@@ -109,6 +110,8 @@ def create_app() -> Flask:
     # ── Session security ─────────────────────────────────────────────────────
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # Note: we may override per-request below to avoid login redirect loops
+    # when the app is accessed over HTTP locally (e.g. prod mode without TLS).
     app.config["SESSION_COOKIE_SECURE"] = not is_debug  # HTTPS only in production
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
@@ -120,7 +123,7 @@ def create_app() -> Flask:
     Migrate(app, db)
     csrf.init_app(app)
     limiter.init_app(app)
-    setattr(login_manager, "login_view", "auth.login")
+    login_manager.login_view = "auth.login"
     login_manager.init_app(app)
 
     # ── Context processors ────────────────────────────────────────────────────
@@ -178,6 +181,18 @@ def create_app() -> Flask:
     @app.before_request
     def _start_timer():
         request._start_time = time.monotonic()  # type: ignore[attr-defined]
+        # Dynamically adjust secure cookie attribute based on request scheme.
+        # This prevents session cookies being dropped on HTTP (which otherwise
+        # causes login redirect loops when running with prod-like settings).
+        explicit_secure = os.environ.get("SESSION_COOKIE_SECURE")
+        if explicit_secure is not None:
+            explicit = explicit_secure.strip().lower() in ("1", "true", "yes", "on")
+            app.config["SESSION_COOKIE_SECURE"] = explicit
+            return
+
+        forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        req_secure = forwarded_proto == "https" if forwarded_proto else request.is_secure
+        app.config["SESSION_COOKIE_SECURE"] = req_secure
 
     @app.after_request
     def _log_request(response):
@@ -253,6 +268,7 @@ def create_app() -> Flask:
     with app.app_context():
         db.create_all()
         ensure_user_role_column()
+        ensure_user_contact_columns()
         migrate_legacy_role_values()
         ensure_app_settings_table()
         ensure_change_request_rejection_columns()

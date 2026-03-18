@@ -863,3 +863,96 @@ Heavy inline JavaScript in base and home templates hurt readability and maintain
 - Local vendor files present: `static/js/vendor/alpine-3.14.3.min.js`, `lucide-0.460.0.min.js`, `quill-1.3.7.min.js`; `static/css/vendor/quill.snow-1.3.7.css`; `static/fonts/` (Inter, Aref Ruqaa, Roboto, Mirza).
 - `variables.css` uses `@font-face` with `../fonts/`; no `@import` from fonts.googleapis.com.
 - Manual: Nav, notifications, home todo and undo toast exercised; modals and docs editor/view load.
+
+---
+## SPEC-009: Optional User Contact Details (WhatsApp / Teams / Zoom)
+
+### Metadata
+- Owner: agent
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-19
+- Related files: `app_db/models.py`, `app_db/user_contacts.py`, `flask_app/__init__.py`, `flask_app/routes/admin.py`, `flask_app/routes/auth.py`, `templates/admin.html`, `templates/profile.html`, `tests/integration/test_admin.py`, `tests/integration/test_profile.py`, `tests/integration/test_permissions.py`
+
+### Problem Statement
+Users and staff need optional per-account contact details (WhatsApp phone, Ms Teams, Zoom, and an “other” manual link) so the admin team can manage them centrally, while each user can also update their own contact details when needed.
+
+### Goals
+- Admin can fully control (create/update) contact details for any user from the Admin Panel.
+- Non-admin users can edit only their own contact details via `/profile`.
+- All contact fields are optional (empty submission should not store empty strings).
+- Keep authorization enforced server-side (not just UI hiding).
+
+### Non-Goals
+- Real-time presence, messaging, or delivery of notifications through these links.
+- None (non-admin edits are handled via `/profile`).
+
+### Constraints
+- Forms must remain CSRF-protected in production (`csrf_token()` hidden input).
+- Schema changes must be applied at runtime using repo’s `ensure_*` pattern (no checked-in Alembic migration directory).
+
+### Current State Notes
+- `User` model stored only auth-related attributes (username/email/password/role/is_active).
+- `templates/admin.html` had a user table but no place to edit contact details.
+- `/admin` is admin-only (auditor and other roles are denied).
+
+### Proposed Design
+#### API / Route changes
+- `GET /admin`:
+  - `@login_required`
+  - `role_required("admin")` — only admins can access the admin panel.
+- `POST /admin/edit-contact/<int:user_id>`:
+  - Admin can update any user.
+  - Non-admin roles are denied.
+  - Accepts optional fields: `phone_whatsapp`, `teams_url`, `zoom_url`, `other_url`.
+  - Blank inputs persist as `NULL`.
+  - `teams_url`, `zoom_url`, `other_url` must be `http(s)://` URLs when provided.
+- `GET/POST /profile`:
+  - `@login_required`
+  - Updates only `current_user` contact fields.
+  - Same input rules (optional, blank -> `NULL`, URL validation).
+
+#### Data model / SQL changes
+- Add nullable columns to `User`:
+  - `phone_whatsapp` (VARCHAR)
+  - `teams_url` (VARCHAR)
+  - `zoom_url` (VARCHAR)
+  - `other_url` (VARCHAR)
+- Add runtime schema guard `ensure_user_contact_columns()` using `ALTER TABLE "user" ADD COLUMN IF NOT EXISTS ...`.
+
+#### UI / Template changes
+- Update `templates/admin.html`:
+  - Add new columns in the user table for the optional contact fields.
+  - Add “Edit Contact” button per row:
+    - Admin: for all users.
+  - Add an “Edit Contact” modal and wire inputs via the existing inline JS modal pattern.
+ - Add `templates/profile.html`:
+   - Self-service edit form for `phone_whatsapp`, `teams_url`, `zoom_url`, `other_url`.
+
+### Implementation Plan
+1. Add contact columns to `app_db/models.py::User`.
+2. Add runtime guard in `app_db/user_contacts.py` and call from `flask_app/__init__.py`.
+3. Extend `flask_app/routes/admin.py` with:
+   - `POST /admin/edit-contact/<int:user_id>` endpoint (admin-only)
+4. Update `templates/admin.html` (table columns + modal + JS wiring).
+5. Update tests:
+   - Adjust `/admin` access expectations (viewer/operator denied).
+   - Add authorization/persistence tests for non-admin `/profile` edits.
+
+### Acceptance Criteria
+- [x] Optional contact fields are persisted on the `User` record and blank values become `NULL`.
+- [x] Admin can update any user’s contact details via the Admin Panel UI.
+- [x] Non-admin can update only their own contact details via `/profile`.
+- [x] Non-admin /viewer/operator cannot access `/admin` endpoints (including contact edit).
+- [x] Unauthorized edits to another user’s contact details are rejected server-side.
+
+### Verification Plan
+- `ruff check .`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- `pytest -q`
+
+### Verification Evidence
+- `ruff check` passed.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- `pytest -q` passed (84 tests).

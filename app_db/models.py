@@ -48,6 +48,13 @@ class User(UserMixin, db.Model):
     role: str = db.Column(db.String(32), nullable=False, default="viewer")
     is_active: bool = db.Column(db.Boolean, nullable=False, default=True)
 
+    # Optional contact details (visible/editable in the admin panel).
+    # Store empty form submissions as NULL (see admin route handlers).
+    phone_whatsapp: str | None = db.Column(db.String(64), nullable=True)
+    teams_url: str | None = db.Column(db.String(512), nullable=True)
+    zoom_url: str | None = db.Column(db.String(512), nullable=True)
+    other_url: str | None = db.Column(db.String(512), nullable=True)
+
     def set_password(self, password: str) -> None:
         """Hash and store the password. Raises ValueError for blank input."""
         if password is None or not isinstance(password, str) or not password.strip():
