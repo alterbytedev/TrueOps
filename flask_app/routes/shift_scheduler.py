@@ -37,6 +37,7 @@ from app_db.shift_scheduler import (
 from app_db.shift_scheduler_rules import (
     can_add_day_off,
     check_rule_violations,
+    find_hourly_coverage_gaps,
     get_iso_week_bounds,
     is_night_shift,
     NIGHT_SHIFT_THRESHOLD,
@@ -820,17 +821,12 @@ def fragment_analytics():
     if user_id_param:
         assignable_users = [u for u in assignable_users if u.id == user_id_param]
 
-    # Aggregate weekly violations across the displayed month, but skip weeks with no assignments
-    # for the user to avoid noisy "0.0h/week" warnings on unscheduled weeks.
+    # Aggregate weekly violations across the displayed month.
     month_assignments = list_assignments(start_date=month_start, end_date=month_end)
     templates_by_id = {t.id: t for t in list_shift_templates()}
 
     def week_key_monday(d: date) -> date:
         return d - timedelta(days=d.weekday())
-
-    has_any_assignment_in_week: set[tuple[int, date]] = set()
-    for a in month_assignments:
-        has_any_assignment_in_week.add((a.user_id, week_key_monday(a.date)))
 
     weeks_in_month: list[date] = []
     cursor = week_key_monday(month_start)
@@ -844,8 +840,6 @@ def fragment_analytics():
     for u in assignable_users:
         combined: list[dict] = []
         for wk in weeks_in_month:
-            if (u.id, wk) not in has_any_assignment_in_week:
-                continue
             wk_start, wk_end = get_iso_week_bounds(wk)
             # Evaluate rules using the week end (Sunday) as the reference_date so
             # end-of-week chains (e.g., night shift streaks) are detected reliably.
@@ -904,10 +898,38 @@ def fragment_analytics():
         if combined:
             violations_by_user[u.id] = {"username": u.username, "violations": combined}
 
+    # Coverage gaps (hourly buckets) across the displayed month.
+    cfg = get_shift_config()
+    work_mode = getattr(cfg, "work_mode", WORK_MODE_24H) if cfg else WORK_MODE_24H
+    business_start_time = getattr(cfg, "business_start_time", None) if cfg else None
+    business_end_time = getattr(cfg, "business_end_time", None) if cfg else None
+    operator_ids = [u.id for u in assignable_users]
+    coverage_gaps = find_hourly_coverage_gaps(
+        start_date=month_start,
+        end_date=month_end,
+        work_mode=work_mode,
+        business_start_time=business_start_time,
+        business_end_time=business_end_time,
+        operator_user_ids=operator_ids,
+    )
+    # Keep the fragment compact; show only first N dates.
+    coverage_gaps_limit = 10
+    coverage_gaps_truncated = coverage_gaps[:coverage_gaps_limit]
+    coverage_gaps_more_count = max(0, len(coverage_gaps) - len(coverage_gaps_truncated))
+    total_missing_hour_buckets = sum(len(g.get("missing_hours") or []) for g in coverage_gaps)
+    total_coverage_gap_days = len(coverage_gaps)
+
     return render_template(
         "shift_scheduler/_fragment_analytics.html",
         violations_by_user=violations_by_user,
-        total_violations=sum(len(d["violations"]) for d in violations_by_user.values()),
+        coverage_gaps=coverage_gaps_truncated,
+        coverage_gaps_more_count=coverage_gaps_more_count,
+        total_missing_hour_buckets=total_missing_hour_buckets,
+        total_coverage_gap_days=total_coverage_gap_days,
+        total_violations=(
+            sum(len(d["violations"]) for d in violations_by_user.values())
+            + int(total_coverage_gap_days or 0)
+        ),
         start_date=month_start,
         end_date=month_end,
     )

@@ -1,10 +1,14 @@
 """Shift scheduler analytics and rules engine. Pure read-only operations on shift assignments."""
 
 from datetime import date, datetime, time, timedelta
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Sequence, Tuple
 
 from app_db.models import ShiftAssignment, ShiftTemplate, User
-from app_db.shift_scheduler import list_assignments
+from app_db.shift_scheduler import (
+    WORK_MODE_24H,
+    WORK_MODE_BUSINESS_HOURS,
+    list_assignments,
+)
 
 # Rule thresholds (tuned for our schedules)
 # Treat shifts starting at/after 19:00 as "night" so evening rotations are included.
@@ -235,3 +239,192 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
         })
 
     return violations
+
+
+def _merge_hour_ranges(hours: Sequence[int]) -> List[str]:
+    """
+    Convert sorted unique hour integers (0-23) into merged ranges like:
+    - [9,10,11] -> ["09:00–12:00"]
+    - [9,11] -> ["09:00–10:00", "11:00–12:00"]
+    """
+    if not hours:
+        return []
+    hrs = sorted({h for h in hours if 0 <= int(h) <= 23})
+    if not hrs:
+        return []
+    ranges: List[Tuple[int, int]] = []
+    start = prev = hrs[0]
+    for h in hrs[1:]:
+        if h == prev + 1:
+            prev = h
+            continue
+        ranges.append((start, prev + 1))
+        start = prev = h
+    ranges.append((start, prev + 1))
+    out: List[str] = []
+    for a, b in ranges:
+        out.append(f"{a:02d}:00–{b:02d}:00")
+    return out
+
+
+def _required_hours_for_date(
+    *,
+    day: date,
+    work_mode: str,
+    business_start_time: Optional[time],
+    business_end_time: Optional[time],
+) -> List[int]:
+    if work_mode == WORK_MODE_24H:
+        return list(range(24))
+    # Business hours mode
+    if not business_start_time or not business_end_time:
+        # Defensive fallback: if config incomplete, treat as 24h so we still surface gaps.
+        return list(range(24))
+
+    start_mins = business_start_time.hour * 60 + business_start_time.minute
+    end_mins = business_end_time.hour * 60 + business_end_time.minute
+
+    def hour_overlaps_window(hour_start_mins: int, win_start_mins: int, win_end_mins: int) -> bool:
+        # hour block: [h, h+60)
+        hs = hour_start_mins
+        he = hour_start_mins + 60
+        return max(hs, win_start_mins) < min(he, win_end_mins)
+
+    required: set[int] = set()
+    for h in range(24):
+        h_start = h * 60
+        if end_mins > start_mins:
+            # Same-day window
+            if hour_overlaps_window(h_start, start_mins, end_mins):
+                required.add(h)
+        else:
+            # Overnight business window: union of late hours [start, 24h) and early hours [0, end)
+            if hour_overlaps_window(h_start, start_mins, 24 * 60) or hour_overlaps_window(h_start, 0, end_mins):
+                required.add(h)
+    return sorted(required)
+
+
+def _covered_hours_for_assignment_on_date(
+    *,
+    assignment_date: date,
+    template: ShiftTemplate,
+    day: date,
+) -> List[int]:
+    """
+    Return list of hour buckets (0-23) on `day` that are overlapped by the shift
+    that starts on `assignment_date` with `template`.
+    """
+    start_dt = datetime.combine(assignment_date, template.start_time)
+    end_dt = datetime.combine(assignment_date, template.end_time)
+    if template.end_time <= template.start_time:
+        end_dt += timedelta(days=1)
+
+    day_start = datetime.combine(day, time(0, 0))
+    day_end = day_start + timedelta(days=1)
+    overlap_start = max(start_dt, day_start)
+    overlap_end = min(end_dt, day_end)
+    if overlap_end <= overlap_start:
+        return []
+
+    # Iterate hour blocks that overlap [overlap_start, overlap_end)
+    cursor = overlap_start.replace(minute=0, second=0, microsecond=0)
+    # Ensure we start at the first hour block that intersects overlap.
+    if cursor + timedelta(hours=1) <= overlap_start:
+        cursor += timedelta(hours=1)
+    hours: List[int] = []
+    while cursor < overlap_end:
+        hours.append(cursor.hour)
+        cursor += timedelta(hours=1)
+    return hours
+
+
+def find_hourly_coverage_gaps(
+    *,
+    start_date: date,
+    end_date: date,
+    work_mode: str,
+    business_start_time: Optional[time] = None,
+    business_end_time: Optional[time] = None,
+    operator_user_ids: Optional[Iterable[int]] = None,
+) -> List[dict]:
+    """
+    Find days within [start_date, end_date] where any required hour bucket has no operator coverage.
+
+    Returns list of dicts:
+      {
+        "date": date,
+        "missing_hours": [int...],
+        "missing_ranges": ["HH:00–HH:00", ...],
+      }
+
+    Notes:
+    - Includes assignments from (start_date - 1) to end_date so overnight shifts from the prior day
+      can cover early hours on start_date.
+    - Off days (is_off=True) do not count as coverage.
+    """
+    if start_date > end_date:
+        return []
+
+    if work_mode not in (WORK_MODE_24H, WORK_MODE_BUSINESS_HOURS):
+        work_mode = WORK_MODE_24H
+
+    operator_ids = set(int(x) for x in operator_user_ids) if operator_user_ids is not None else None
+
+    assignments = list_assignments(start_date=start_date - timedelta(days=1), end_date=end_date)
+    # Collect templates we need (avoid lazy relationship queries).
+    template_ids = {a.shift_template_id for a in assignments if getattr(a, "shift_template_id", None)}
+    templates_by_id: dict[int, ShiftTemplate] = {}
+    if template_ids:
+        templates = ShiftTemplate.query.filter(ShiftTemplate.id.in_(template_ids)).all()
+        templates_by_id = {t.id: t for t in templates}
+
+    # Pre-filter candidate assignments to those that can contribute to coverage.
+    candidate_assignments: List[ShiftAssignment] = []
+    for a in assignments:
+        if operator_ids is not None and int(a.user_id) not in operator_ids:
+            continue
+        if getattr(a, "is_off", False):
+            continue
+        if not getattr(a, "shift_template_id", None):
+            continue
+        if int(a.shift_template_id) not in templates_by_id:
+            continue
+        candidate_assignments.append(a)
+
+    gaps: List[dict] = []
+    day = start_date
+    while day <= end_date:
+        required_hours = set(
+            _required_hours_for_date(
+                day=day,
+                work_mode=work_mode,
+                business_start_time=business_start_time,
+                business_end_time=business_end_time,
+            )
+        )
+        if not required_hours:
+            day += timedelta(days=1)
+            continue
+
+        covered: set[int] = set()
+        # A shift starting on day-1 can cover early hours of day; and shifts on day cover day hours.
+        for a in candidate_assignments:
+            if a.date not in (day - timedelta(days=1), day):
+                continue
+            t = templates_by_id.get(int(a.shift_template_id))
+            if not t:
+                continue
+            covered.update(_covered_hours_for_assignment_on_date(assignment_date=a.date, template=t, day=day))
+
+        missing = sorted(required_hours - covered)
+        if missing:
+            gaps.append(
+                {
+                    "date": day,
+                    "missing_hours": missing,
+                    "missing_ranges": _merge_hour_ranges(missing),
+                }
+            )
+        day += timedelta(days=1)
+
+    return gaps

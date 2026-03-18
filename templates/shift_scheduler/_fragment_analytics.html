@@ -20,6 +20,38 @@
         </button>
     </div>
     <div id="shift-analytics-body-inner" class="shift-analytics-body shift-analytics-body--collapsed">
+        {% if coverage_gaps and (coverage_gaps|length) > 0 %}
+        <div class="shift-analytics-user-block">
+            <span class="shift-analytics-username">
+                <i data-lucide="users" aria-hidden="true"></i>
+                Coverage gaps
+            </span>
+            <ul class="shift-analytics-violation-list" role="list">
+                {% for g in coverage_gaps %}
+                <li class="shift-analytics-violation-item">
+                    <span class="shift-analytics-violation-icon" aria-hidden="true">
+                        <i data-lucide="calendar-x"></i>
+                    </span>
+                    <span class="shift-analytics-violation-msg">
+                        {{ g.date.strftime('%d %b') }}: no operator coverage for
+                        {{ (g.missing_ranges or [])|join(', ') }}
+                    </span>
+                </li>
+                {% endfor %}
+                {% if coverage_gaps_more_count and coverage_gaps_more_count > 0 %}
+                <li class="shift-analytics-violation-item">
+                    <span class="shift-analytics-violation-icon" aria-hidden="true">
+                        <i data-lucide="more-horizontal"></i>
+                    </span>
+                    <span class="shift-analytics-violation-msg">
+                        +{{ coverage_gaps_more_count }} more day{{ 's' if coverage_gaps_more_count != 1 else '' }} with gaps
+                    </span>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+
         {% for user_id, data in violations_by_user.items() %}
         <div class="shift-analytics-user-block">
             <span class="shift-analytics-username">
