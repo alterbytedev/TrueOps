@@ -32,6 +32,15 @@ SD_PRIORITY_WEIGHT = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 # Change Management: low/medium/high
 CR_SEVERITY_WEIGHT = {"high": 3, "medium": 2, "low": 1}
 
+# Service Desk hybrid delivery apportionment (staff only)
+# For each ticket completed in period, distribute its priority-weighted points across contributors
+# based on period actions/comments, with a closer bonus for the user who set status to resolved/closed.
+SD_HYBRID_CLOSER_BONUS = 3.0
+SD_HYBRID_ACTION_WEIGHT = 1.0
+SD_HYBRID_ACTION_CAP = 10
+SD_HYBRID_COMMENT_WEIGHT = 0.5
+SD_HYBRID_COMMENT_CAP = 4
+
 
 def _utc_now():
     return datetime.now(timezone.utc)
@@ -320,6 +329,108 @@ docs_in_period = (
     if not docs_df.empty else pd.DataFrame()
 )
 
+# ----- Service Desk hybrid delivery points (staff only) -----
+# For each ticket completed in the selected period, split its priority-weighted points across staff
+# based on (period actions + period comments) with a closer bonus for the user who set status to resolved/closed.
+sd_points_by_user: dict[int, float] = {}
+sd_resolved_tickets_by_user: dict[int, int] = {}
+if not staff_df.empty:
+    staff_user_ids = {int(x) for x in staff_df["id"].tolist()}
+else:
+    staff_user_ids = set()
+
+if staff_user_ids and not sd_tickets.empty and resolved_mask is not None and bool(getattr(resolved_mask, "any", lambda: False)()):
+    tickets_completed = sd_tickets[resolved_mask].copy()
+
+    # Pre-group period signals for quick per-ticket lookup
+    if not activity_in_period.empty:
+        act_period = activity_in_period[activity_in_period["performed_by_id"].notna()].copy()
+        act_period["performed_by_id"] = act_period["performed_by_id"].astype(int)
+        act_period = act_period[act_period["performed_by_id"].isin(staff_user_ids)]
+    else:
+        act_period = pd.DataFrame()
+
+    if not comments_in_period.empty:
+        com_period = comments_in_period[comments_in_period["user_id"].notna()].copy()
+        com_period["user_id"] = com_period["user_id"].astype(int)
+        com_period = com_period[com_period["user_id"].isin(staff_user_ids)]
+    else:
+        com_period = pd.DataFrame()
+
+    # Use full activity log to identify the closer (status change to resolved/closed), not just period events.
+    if not sd_activity.empty:
+        act_all = sd_activity[sd_activity["performed_by_id"].notna()].copy()
+        act_all["performed_by_id"] = act_all["performed_by_id"].astype(int)
+        act_all = act_all[act_all["performed_by_id"].isin(staff_user_ids)]
+    else:
+        act_all = pd.DataFrame()
+
+    for _, t in tickets_completed.iterrows():
+        ticket_id = int(t["id"])
+        resolved_at_any = t.get("resolved_at_any")
+        ticket_points = float(_sd_priority_weight(t.get("priority")))
+
+        # Closer = most recent status_change to resolved/closed (prefer <= resolved_at_any when available)
+        closer_id: int | None = None
+        if not act_all.empty:
+            ev = act_all[act_all["ticket_id"] == ticket_id]
+            if not ev.empty:
+                ev = ev[(ev["event_type"] == "status_change") & (ev["new_status"].isin(["resolved", "closed"]))]
+                if pd.notna(resolved_at_any):
+                    ev = ev[ev["created_at"] <= resolved_at_any]
+                if not ev.empty:
+                    ev = ev.sort_values(["created_at", "id"], ascending=[True, True])
+                    closer_id = int(ev.iloc[-1]["performed_by_id"])
+
+        # Period contribution signals (capped)
+        action_counts: dict[int, int] = {}
+        if not act_period.empty:
+            a = act_period[act_period["ticket_id"] == ticket_id]
+            if not a.empty:
+                vc = a["performed_by_id"].value_counts()
+                action_counts = {int(uid): int(min(cnt, SD_HYBRID_ACTION_CAP)) for uid, cnt in vc.items()}
+
+        comment_counts: dict[int, int] = {}
+        if not com_period.empty:
+            c = com_period[com_period["ticket_id"] == ticket_id]
+            if not c.empty:
+                vc = c["user_id"].value_counts()
+                comment_counts = {int(uid): int(min(cnt, SD_HYBRID_COMMENT_CAP)) for uid, cnt in vc.items()}
+
+        contributor_ids = set(action_counts.keys()) | set(comment_counts.keys())
+        if closer_id is not None:
+            contributor_ids.add(closer_id)
+
+        scores: dict[int, float] = {}
+        for uid in contributor_ids:
+            if uid not in staff_user_ids:
+                continue
+            s = 0.0
+            s += SD_HYBRID_ACTION_WEIGHT * float(action_counts.get(uid, 0))
+            s += SD_HYBRID_COMMENT_WEIGHT * float(comment_counts.get(uid, 0))
+            if closer_id is not None and uid == closer_id:
+                s += SD_HYBRID_CLOSER_BONUS
+            if s > 0:
+                scores[uid] = s
+
+        total = sum(scores.values())
+        if total > 0:
+            for uid, s in scores.items():
+                sd_points_by_user[uid] = sd_points_by_user.get(uid, 0.0) + (ticket_points * (s / total))
+                sd_resolved_tickets_by_user[uid] = sd_resolved_tickets_by_user.get(uid, 0) + 1
+        else:
+            # Fallback: if there is a staff closer, credit them; else credit staff assignee; else skip.
+            if closer_id is not None and closer_id in staff_user_ids:
+                sd_points_by_user[closer_id] = sd_points_by_user.get(closer_id, 0.0) + ticket_points
+                sd_resolved_tickets_by_user[closer_id] = sd_resolved_tickets_by_user.get(closer_id, 0) + 1
+            else:
+                assignee_id = t.get("assignee_id")
+                if pd.notna(assignee_id):
+                    aid = int(assignee_id)
+                    if aid in staff_user_ids:
+                        sd_points_by_user[aid] = sd_points_by_user.get(aid, 0.0) + ticket_points
+                        sd_resolved_tickets_by_user[aid] = sd_resolved_tickets_by_user.get(aid, 0) + 1
+
 # CR id -> severity for weighting completed/created (fair KPI)
 cr_severity_map = cr_df.set_index("id")["severity"].to_dict() if not cr_df.empty and "severity" in cr_df.columns else {}
 
@@ -330,9 +441,8 @@ if not staff_df.empty:
     for _, u in staff_df.iterrows():
         uid, username = int(u["id"]), u["username"]
         open_assigned = len(sd_tickets[(sd_tickets["assignee_id"] == uid) & (sd_tickets["status"].isin(["open", "in_progress", "pending"]))]) if not sd_tickets.empty else 0
-        my_resolved_sd = sd_tickets[(sd_tickets["assignee_id"] == uid) & resolved_mask] if not sd_tickets.empty else pd.DataFrame()
-        sd_res = len(my_resolved_sd)
-        sd_resolved_weighted = my_resolved_sd["priority"].map(_sd_priority_weight).sum() if not my_resolved_sd.empty else 0.0
+        sd_resolved_weighted = float(sd_points_by_user.get(uid, 0.0))
+        sd_res = int(sd_resolved_tickets_by_user.get(uid, 0))
         comments = len(comments_in_period[comments_in_period["user_id"] == uid]) if not comments_in_period.empty else 0
         actions = len(activity_in_period[activity_in_period["performed_by_id"] == uid]) if not activity_in_period.empty else 0
         my_cr_created = cr_created_in_period[cr_created_in_period["created_by"] == uid] if not cr_created_in_period.empty else pd.DataFrame()
@@ -458,7 +568,14 @@ with st.expander("How to read this section"):
 
     The **contribution score** uses **priority/severity-weighted** delivery for fair KPI appraisal (higher priority work counts more):
 
-    - **Delivery (weight 1.0):** **Service Desk** resolved tickets × priority weight (low=1, medium=2, high=3, critical=4) + **Change requests** completed × severity weight (low=1, medium=2, high=3) + **Documentation pages created** (count × 1).
+    - **Delivery (weight 1.0):**
+      - **Service Desk**: for each ticket **resolved/closed in the selected period**, its priority weight (low=1, medium=2, high=3, critical=4) is **split among staff** who contributed **in the period**:
+        - **Closer bonus:** the staff user who performed the status change to `resolved`/`closed` gets a **+3.0** score bonus.
+        - **Actions:** +1.0 per action from the activity log (cap **10** per ticket per user).
+        - **Comments:** +0.5 per comment (cap **4** per ticket per user).
+        - Ticket points are apportioned proportional to each user’s (bonus+actions+comments) score on that ticket.
+      - **Change requests** completed × severity weight (low=1, medium=2, high=3)
+      - **Documentation pages created** (count × 1)
     - **SD engagement (weight 0.2):** Comments on tickets + actions (assignments, status changes) on Service Desk.
     - **CR created (weight 0.15):** Change requests submitted × severity weight (low=1, medium=2, high=3).
     - **CR approvals (weight 0.05):** L1 + L2 approvals. Kept lower so that reviewers don't outrank doers.
@@ -510,7 +627,8 @@ with st.expander("How to read this section"):
 
     **Team KPI table (all columns are for the selected period unless noted):**
     - **Open (assigned)** — Number of open/active tickets currently assigned to this person (current snapshot, not period).
-    - **Resolved (period)** — Tickets they resolved or closed in the period (as assignee). **Ranking** uses priority-weighted count (low=1, medium=2, high=3, critical=4) for fair appraisal.
+    - **Resolved (period)** — Count of completed tickets in the period where they received **any apportioned delivery credit** (staff only).
+      **Ranking** uses **priority-weighted delivery points** apportioned per ticket using the hybrid method (closer bonus + capped actions + capped comments within the selected period).
     - **Comments (period)** — Count of comments they posted on any ticket in the period (engagement).
     - **Actions (period)** — Count of actions they performed: assigning tickets or changing ticket status (from the activity log).
     - **Assignments received** — How many tickets were assigned to them in the period.
