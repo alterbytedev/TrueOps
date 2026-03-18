@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 from functools import wraps
 from typing import Optional
+import json
+from pathlib import Path
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -32,6 +34,19 @@ from app_db.shift_scheduler import (
 from flask_app.routes.permissions import role_required
 
 bp = Blueprint("shift_scheduler", __name__, url_prefix="/shift-scheduler")
+
+def _debug_append_ndjson(log_path: str, payload: dict) -> None:
+    """
+    Append a single NDJSON line to log_path for runtime debug evidence.
+    Keep this extremely small to avoid impacting request latency.
+    """
+    try:
+        Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except Exception:
+        # Never break shift scheduler due to debug logging.
+        pass
 
 
 def _staff_required(fn):
@@ -178,6 +193,18 @@ def _shift_color(template_id: int, template_color: Optional[str]) -> str:
 @_staff_required
 def index():
     """Shift scheduler index: calendar and list."""
+    _debug_append_ndjson(
+        "/Users/ramadlana/Developer/JagoanSoft/TrueOps/.cursor/debug-d70a49.log",
+        {
+            "sessionId": "d70a49",
+            "runId": "debug",
+            "hypothesisId": "H1_mountOrInitNotRunning",
+            "location": "shift_scheduler.index",
+            "message": "index route hit",
+            "data": {"userAuthenticated": bool(current_user and getattr(current_user, "is_authenticated", False))},
+            "timestamp": datetime.utcnow().timestamp() * 1000,
+        },
+    )
     config = get_shift_config()
     templates = list_shift_templates()
     assignable_users = get_assignable_users() if current_user and getattr(current_user, "id", None) else []
@@ -566,6 +593,22 @@ def auto_assign():
 @_staff_required
 def api_assignments():
     """JSON: assignments in date range for FullCalendar. Optional user_id filters to that user (My Schedule)."""
+    _debug_append_ndjson(
+        "/Users/ramadlana/Developer/JagoanSoft/TrueOps/.cursor/debug-d70a49.log",
+        {
+            "sessionId": "d70a49",
+            "runId": "debug",
+            "hypothesisId": "H5_elMissingOrFullCalendarUndefined",
+            "location": "shift_scheduler.api_assignments",
+            "message": "api_assignments route hit",
+            "data": {
+                "start": request.args.get("start"),
+                "end": request.args.get("end"),
+                "user_id": request.args.get("user_id"),
+            },
+            "timestamp": datetime.utcnow().timestamp() * 1000,
+        },
+    )
     start_date = _parse_date(request.args.get("start"))
     end_date = _parse_date(request.args.get("end"))
     user_id_param = request.args.get("user_id", type=int)
@@ -665,3 +708,68 @@ def fragment_stats():
         start_date=start_date,
         end_date=end_date,
     )
+
+
+@bp.route("/fragments/operator-week-summary")
+@login_required
+@_staff_required
+def fragment_operator_week_summary():
+    """
+    HTML fragment: per-operator summary grouped by week for the current month.
+
+    For each week in the current month:
+    - shift_count: count of non-off assignments
+    - dayoff_count: count of off-day assignments
+    """
+    today = date.today()
+    month_start = date(today.year, today.month, 1)
+    if today.month == 12:
+        month_end = date(today.year + 1, 1, 1) - timedelta(days=1)
+    else:
+        month_end = date(today.year, today.month + 1, 1) - timedelta(days=1)
+
+    # Week starts on Monday.
+    def week_start_for(d: date) -> date:
+        return d - timedelta(days=d.weekday())
+
+    # Fetch all assignments that intersect the month to avoid N+1 queries.
+    assignments = list_assignments(start_date=month_start, end_date=month_end)
+
+    # Resolve usernames for display.
+    user_ids = {a.user_id for a in assignments}
+    from app_db.models import User as UserModel
+    users = UserModel.query.filter(UserModel.id.in_(user_ids)).all() if user_ids else []
+    usernames = {u.id: u.username for u in users}
+
+    weeks = []
+    # Iterate week windows that overlap the month.
+    cursor = week_start_for(month_start)
+    while cursor <= month_end:
+        w_start = cursor
+        w_end = min(cursor + timedelta(days=6), month_end)
+
+        counts_by_user = {}
+        for a in assignments:
+            if a.date < w_start or a.date > w_end:
+                continue
+            counts_by_user.setdefault(a.user_id, {"shift_count": 0, "dayoff_count": 0})
+            if getattr(a, "is_off", False):
+                counts_by_user[a.user_id]["dayoff_count"] += 1
+            else:
+                counts_by_user[a.user_id]["shift_count"] += 1
+
+        rows = []
+        for uid, counts in sorted(counts_by_user.items(), key=lambda kv: usernames.get(kv[0], "")):
+            rows.append(
+                {
+                    "user_id": uid,
+                    "username": usernames.get(uid, f"User {uid}"),
+                    "shift_count": counts["shift_count"],
+                    "dayoff_count": counts["dayoff_count"],
+                }
+            )
+
+        weeks.append({"start_date": w_start, "end_date": w_end, "rows": rows})
+        cursor = cursor + timedelta(days=7)
+
+    return render_template("shift_scheduler/_fragment_operator_week_summary.html", weeks=weeks, month_start=month_start, month_end=month_end)

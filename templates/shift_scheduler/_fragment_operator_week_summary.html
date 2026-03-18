@@ -1,0 +1,36 @@
+<div class="shift-scheduler-operator-week-summary" role="region" aria-label="Operator month week summary">
+    {% if weeks %}
+        {% for w in weeks %}
+            <div class="shift-scheduler-operator-week-block" aria-label="Week summary">
+                <h4 class="shift-scheduler-operator-week-heading">
+                    Week: {{ w.start_date.strftime('%d %b') }} – {{ w.end_date.strftime('%d %b') }}
+                </h4>
+                {% if w.rows %}
+                    <table class="shift-scheduler-stats-table shift-scheduler-operator-week-table">
+                        <thead>
+                            <tr>
+                                <th>Operator</th>
+                                <th>Shifts</th>
+                                <th>Day off</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in w.rows %}
+                                <tr>
+                                    <td>{{ r.username }}</td>
+                                    <td>{{ r.shift_count }}</td>
+                                    <td>{{ r.dayoff_count }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="shift-scheduler-hint shift-scheduler-operator-week-empty">No assignments for this week.</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    {% else %}
+        <p class="shift-scheduler-hint shift-scheduler-operator-week-empty">No assignments found for this month.</p>
+    {% endif %}
+</div>
+
