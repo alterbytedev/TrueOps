@@ -3,6 +3,9 @@
 {% block title %}Shift Scheduler{% endblock %}
 {% block body_class %}content-top shift-scheduler-page shift-scheduler-index-page{% endblock %}
 
+{# This page uses HTMX/JS for many actions; avoid generic Flask flash alerts. #}
+{% block flash_messages %}{% endblock %}
+
 {% block extra_css %}
 {# FullCalendar 6 injects its own styles via the JS bundle (no separate CSS file). #}
 {% endblock %}
