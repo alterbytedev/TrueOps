@@ -308,7 +308,7 @@ function shiftSchedulerCalendar() {
                     var timeStr = isAllDay ? '' : formatEventTime(arg.event.start, arg.event.end);
                     var title = arg.event.title || '';
                     var shiftLabel = props.shiftLabel || props.templateName || '';
-                    var contSuffix = props.isContinuation ? ' (cont.)' : '';
+                    var contSuffix = '';
                     var shiftColor = props.shiftColor || 'transparent';
                     var wrap = document.createElement('div');
                     wrap.className = 'shift-calendar-event-content';
@@ -319,6 +319,12 @@ function shiftSchedulerCalendar() {
                     wrap.setAttribute('style', stripeStyle);
                     wrap.innerHTML = inner;
                     return { domNodes: [wrap] };
+                },
+                eventClassNames: function(arg) {
+                    if (arg.event.extendedProps && arg.event.extendedProps.isOff === true) {
+                        return ['fc-event-off'];
+                    }
+                    return [];
                 },
                 events: function(info, successCallback, failureCallback) {
                     const start = info.startStr ? info.startStr.slice(0, 10) : '';

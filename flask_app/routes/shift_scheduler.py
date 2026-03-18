@@ -627,7 +627,8 @@ def api_assignments():
                 "allDay": True,
                 "start": a.date.isoformat(),
                 "end": (a.date + timedelta(days=1)).isoformat(),
-                "backgroundColor": _operator_color(a.user_id),
+                "backgroundColor": "#f4f4f5",
+                "classNames": ["fc-event-off"],
                 "extendedProps": {
                     "assignmentId": a.id,
                     "userId": a.user_id,

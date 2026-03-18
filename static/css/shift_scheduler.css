@@ -697,6 +697,23 @@ body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
     font-size: 0.8rem;
 }
 
+/* Day-off events: muted, professional styling (override FullCalendar inline background) */
+.shift-calendar-el .fc-event.fc-event-off {
+    background-color: var(--muted) !important;
+    border-left: 3px solid var(--muted-foreground);
+    color: var(--muted-foreground);
+}
+
+.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-name,
+.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-time {
+    color: var(--muted-foreground);
+}
+
+.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-shift {
+    background-color: var(--muted-foreground) !important;
+    color: var(--background);
+}
+
 /* Custom event content: time + name + shift indicator */
 
 /* Day-cell "add shift" button */
@@ -779,6 +796,17 @@ body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Consistent length: cap width; small font so long text fits, ellipsis if still over */
+    max-width: 5rem;
+    white-space: nowrap;
+    display: inline-block;
+    box-sizing: border-box;
+}
+
+/* Daygrid: smaller badge font so long labels (e.g. "SHIFT 3 (CONT.)") fit in same width */
+.shift-calendar-el .fc-daygrid-event .shift-calendar-event-shift {
+    font-size: 0.5rem;
+    padding: 0.06rem 0.25rem;
 }
 
 .shift-calendar-el .fc-timegrid-event .shift-calendar-event-content {
