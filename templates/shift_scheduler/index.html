@@ -13,7 +13,17 @@
 
 {% block content %}
 <div class="container page-content-full">
-    <div class="shift-scheduler-wrapper">
+    <div class="shift-scheduler-wrapper"
+         data-calendar-api-url="{{ url_for('shift_scheduler.api_assignments') }}"
+         data-base-url="{{ url_for('shift_scheduler.index') }}"
+         data-current-user-id="{{ current_user.id if current_user.is_authenticated and current_user.id else '' }}"
+         data-can-manage-shifts="{{ 'true' if current_user_can_manage_shifts else 'false' }}"
+         data-can-self-assign-shifts="{{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }}"
+         data-can-edit-self-shifts="{{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }}"
+         data-assignment-change-url-template="{{ assignment_change_url_template }}"
+         data-assign-fragment-url="{{ url_for('shift_scheduler.fragment_assign') }}"
+         data-assign-post-url="{{ url_for('shift_scheduler.assign') }}"
+         data-assignment-change-fragment-url="{{ url_for('shift_scheduler.fragment_assignment_change', assignment_id=0) }}">
         <nav class="shift-scheduler-breadcrumb" aria-label="Breadcrumb">
             <a href="{{ url_for('home.index') }}" class="shift-scheduler-back">
                 <i data-lucide="arrow-left" aria-hidden="true"></i>
@@ -175,16 +185,17 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 function shiftSchedulerCalendar() {
-    const calendarApiUrl = {{ url_for('shift_scheduler.api_assignments') | tojson }};
-    const baseUrl = {{ url_for('shift_scheduler.index') | tojson }};
-    const currentUserId = {{ current_user.id if current_user.is_authenticated and current_user.id else 'null' }};
-    const assignmentChangeUrlTemplate = {{ assignment_change_url_template | tojson }};
-    const canManageShifts = {{ 'true' if current_user_can_manage_shifts else 'false' }};
-    const canSelfAssignShifts = {{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }};
-    const canEditSelfShifts = {{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }};
-    const assignFragmentUrl = {{ url_for('shift_scheduler.fragment_assign') | tojson }};
-    const assignPostUrl = {{ url_for('shift_scheduler.assign') | tojson }};
-    const assignmentChangeFragmentUrl = {{ url_for('shift_scheduler.fragment_assignment_change', assignment_id=0) | tojson }};
+    const wrapper = document.querySelector('.shift-scheduler-wrapper');
+    const calendarApiUrl = wrapper?.dataset.calendarApiUrl || '';
+    const baseUrl = wrapper?.dataset.baseUrl || '';
+    const currentUserId = wrapper?.dataset.currentUserId ? Number(wrapper.dataset.currentUserId) : null;
+    const assignmentChangeUrlTemplate = wrapper?.dataset.assignmentChangeUrlTemplate || '';
+    const canManageShifts = wrapper?.dataset.canManageShifts === 'true';
+    const canSelfAssignShifts = wrapper?.dataset.canSelfAssignShifts === 'true';
+    const canEditSelfShifts = wrapper?.dataset.canEditSelfShifts === 'true';
+    const assignFragmentUrl = wrapper?.dataset.assignFragmentUrl || '';
+    const assignPostUrl = wrapper?.dataset.assignPostUrl || '';
+    const assignmentChangeFragmentUrl = wrapper?.dataset.assignmentChangeFragmentUrl || '';
     // assignmentChangeFragmentUrl example:
     //   /shift-scheduler/fragments/assignment/0/change
     // Build a template using the known "assignment/0/change" segment.
@@ -256,14 +267,21 @@ function shiftSchedulerCalendar() {
             });
             const el = document.getElementById('shift-calendar-el');
             if (!el) return;
+            // Guard against multiple script injections during partial rerenders/navigation.
+            // FullCalendar can throw "Cannot redeclare block-scoped variable ..." when loaded twice.
+            window.__shiftSchedulerFullCalendarLoading = window.__shiftSchedulerFullCalendarLoading || false;
             if (typeof FullCalendar === 'undefined') {
+                if (window.__shiftSchedulerFullCalendarLoading) return;
+                window.__shiftSchedulerFullCalendarLoading = true;
                 el.innerHTML = '<p class="shift-scheduler-calendar-loading">Loading calendar…</p>';
                 const script = document.createElement('script');
                 script.src = 'https://unpkg.com/fullcalendar@6.1.10/index.global.min.js';
                 script.onload = () => this.renderCalendar();
+                script.onerror = () => { window.__shiftSchedulerFullCalendarLoading = false; };
                 document.head.appendChild(script);
                 return;
             }
+            window.__shiftSchedulerFullCalendarLoading = false;
             this.renderCalendar();
         },
         renderCalendar() {
