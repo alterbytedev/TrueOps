@@ -1316,3 +1316,249 @@ body.shift-scheduler-index-page .shift-calendar-el {
 .shift-scheduler-toast-info {
     border-left: 4px solid var(--status-info);
 }
+
+/* ===== Analytics & suggestions box ===== */
+
+.shift-analytics-box {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--status-warning);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.shift-analytics-box--ok {
+    border-left-color: var(--status-success);
+}
+
+.shift-analytics-ok {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--status-success-dark);
+    font-weight: 500;
+}
+
+.shift-analytics-ok .lucide {
+    width: 1rem;
+    height: 1rem;
+    color: var(--status-success);
+    flex-shrink: 0;
+}
+
+.shift-analytics-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.shift-analytics-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--status-warning-dark);
+}
+
+.shift-analytics-summary .lucide {
+    width: 1rem;
+    height: 1rem;
+    color: var(--status-warning);
+    flex-shrink: 0;
+}
+
+.shift-analytics-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted-foreground);
+    min-height: 1.75rem;
+    transition: color var(--transition), border-color var(--transition);
+}
+
+.shift-analytics-toggle:hover {
+    color: var(--foreground);
+    border-color: var(--foreground);
+}
+
+.shift-analytics-toggle .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    transition: transform var(--transition);
+}
+
+.shift-analytics-toggle[aria-expanded="false"] .lucide {
+    transform: rotate(180deg);
+}
+
+.shift-analytics-body {
+    margin-top: 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.shift-analytics-body--collapsed {
+    display: none;
+}
+
+.shift-analytics-user-block {
+    background: var(--muted);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.75rem;
+}
+
+.shift-analytics-username {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    color: var(--foreground);
+    margin-bottom: 0.4rem;
+}
+
+.shift-analytics-username .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.shift-analytics-violation-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.shift-analytics-violation-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--status-warning-dark);
+    line-height: 1.35;
+}
+
+.shift-analytics-violation-icon {
+    flex-shrink: 0;
+    margin-top: 0.05rem;
+}
+
+.shift-analytics-violation-icon .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--status-warning);
+}
+
+.shift-analytics-violation-msg {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.shift-analytics-period {
+    margin: 0.4rem 0 0 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    text-align: right;
+}
+
+.shift-analytics-loading {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    padding: 0.25rem 0;
+}
+
+/* ===== Compact bulk-delete bar ===== */
+
+.shift-bulk-delete-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 0.75rem;
+}
+
+.shift-bulk-delete-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    align-self: flex-start;
+    transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.shift-bulk-delete-toggle:hover {
+    color: var(--destructive);
+    border-color: var(--destructive);
+    background: color-mix(in srgb, var(--destructive) 6%, transparent);
+}
+
+.shift-bulk-delete-toggle .lucide {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
+.shift-bulk-delete-toggle-caret {
+    width: 0.875rem !important;
+    height: 0.875rem !important;
+    transition: transform var(--transition);
+}
+
+.shift-bulk-delete-toggle-caret.is-open {
+    transform: rotate(180deg);
+}
+
+.shift-bulk-delete-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    background: color-mix(in srgb, var(--destructive) 4%, var(--background));
+    border: 1px solid color-mix(in srgb, var(--destructive) 20%, var(--border));
+    border-radius: var(--radius);
+}
+
+.shift-bulk-delete-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+}
+
+.shift-bulk-delete-input {
+    width: 9rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8125rem;
+    height: auto;
+}
+
+@media (max-width: 640px) {
+    .shift-bulk-delete-input {
+        width: 100%;
+    }
+    .shift-bulk-delete-form {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

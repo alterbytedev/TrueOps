@@ -1,0 +1,49 @@
+{% if total_violations == 0 %}
+<div class="shift-analytics-box shift-analytics-box--ok">
+    <div class="shift-analytics-ok">
+        <i data-lucide="check-circle-2" aria-hidden="true"></i>
+        <span>All schedules look good for this period.</span>
+    </div>
+</div>
+{% else %}
+<div class="shift-analytics-box" role="region" aria-label="Schedule warnings">
+    <div class="shift-analytics-header">
+        <div class="shift-analytics-summary">
+            <i data-lucide="triangle-alert" aria-hidden="true"></i>
+            <span>{{ total_violations }} warning{{ 's' if total_violations != 1 else '' }} this period</span>
+        </div>
+        <button type="button" class="shift-analytics-toggle"
+                aria-expanded="true"
+                aria-controls="shift-analytics-body-inner"
+                onclick="var b=document.getElementById('shift-analytics-body-inner');b.classList.toggle('shift-analytics-body--collapsed');this.setAttribute('aria-expanded',b.classList.contains('shift-analytics-body--collapsed')?'false':'true');">
+            <i data-lucide="chevron-up" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div id="shift-analytics-body-inner" class="shift-analytics-body">
+        {% for user_id, data in violations_by_user.items() %}
+        <div class="shift-analytics-user-block">
+            <span class="shift-analytics-username">
+                <i data-lucide="user" aria-hidden="true"></i>
+                {{ data.username }}
+            </span>
+            <ul class="shift-analytics-violation-list" role="list">
+                {% for v in data.violations %}
+                <li class="shift-analytics-violation-item">
+                    <span class="shift-analytics-violation-icon" aria-hidden="true">
+                        {% if v.type == 'max_weekly_hours' %}<i data-lucide="clock-alert"></i>
+                        {% elif v.type == 'low_weekly_hours' %}<i data-lucide="clock"></i>
+                        {% elif v.type == 'rest_between_shifts' %}<i data-lucide="moon"></i>
+                        {% elif v.type == 'max_consecutive_days' %}<i data-lucide="calendar-x"></i>
+                        {% elif v.type == 'night_shift_limit' %}<i data-lucide="sunset"></i>
+                        {% else %}<i data-lucide="alert-circle"></i>{% endif %}
+                    </span>
+                    <span class="shift-analytics-violation-msg">{{ v.message }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+        <p class="shift-analytics-period">{{ start_date.strftime('%d %b') }} – {{ end_date.strftime('%d %b %Y') }}</p>
+    </div>
+</div>
+{% endif %}

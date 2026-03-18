@@ -23,6 +23,7 @@
          data-can-manage-shifts="{{ 'true' if current_user_can_manage_shifts else 'false' }}"
          data-can-self-assign-shifts="{{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }}"
          data-can-edit-self-shifts="{{ 'true' if current_user.is_authenticated and current_user.role == 'operator' else 'false' }}"
+         data-analytics-url="{{ url_for('shift_scheduler.fragment_analytics') }}"
          data-assignment-change-url-template="{{ assignment_change_url_template }}"
          data-assign-fragment-url="{{ url_for('shift_scheduler.fragment_assign') }}"
          data-assign-post-url="{{ url_for('shift_scheduler.assign') }}"
@@ -71,6 +72,45 @@
 
             <div class="shift-scheduler-grid">
                 <div class="shift-scheduler-main">
+                    {# Real-time schedule analytics & warnings — refreshed on calendar navigation and shift changes #}
+                    <div id="shift-analytics-container"
+                         hx-get="{{ url_for('shift_scheduler.fragment_analytics') }}"
+                         hx-trigger="load"
+                         hx-swap="innerHTML">
+                        <p class="shift-analytics-loading">Checking schedule…</p>
+                    </div>
+
+                    {% if current_user_can_manage_shifts %}
+                    <div class="shift-bulk-delete-bar" x-data="{ open: false }">
+                        <button type="button" class="shift-bulk-delete-toggle"
+                                @click="open = !open"
+                                :aria-expanded="open"
+                                aria-controls="shift-bulk-delete-form">
+                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                            <span>Bulk delete range</span>
+                            <i data-lucide="chevron-down" class="shift-bulk-delete-toggle-caret" :class="{ 'is-open': open }" aria-hidden="true"></i>
+                        </button>
+                        <form id="shift-bulk-delete-form"
+                              method="POST"
+                              action="{{ url_for('shift_scheduler.delete_range') }}"
+                              class="shift-bulk-delete-form"
+                              x-show="open"
+                              x-transition
+                              x-cloak
+                              onsubmit="return confirm('Delete ALL shift assignments in this range? This cannot be undone.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="shift-bulk-delete-label" for="bulk-delete-start">From</label>
+                            <input id="bulk-delete-start" class="form-control shift-bulk-delete-input" type="date" name="start_date" required>
+                            <label class="shift-bulk-delete-label" for="bulk-delete-end">to</label>
+                            <input id="bulk-delete-end" class="form-control shift-bulk-delete-input" type="date" name="end_date" required>
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i data-lucide="trash-2" aria-hidden="true"></i>
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+
                     <section class="shift-scheduler-section" role="region" aria-labelledby="shift-calendar-heading">
                         <div id="shift-scheduler-calendar" class="shift-scheduler-calendar"
                              x-data="shiftSchedulerCalendar()"
@@ -182,6 +222,8 @@ function shiftSchedulerCalendar() {
         editPanelOpen: false,
         clickedDate: null,
         editAssignmentId: null,
+        viewStart: null,
+        viewEnd: null,
         tooltip: { show: false, x: 0, y: 0, timeRange: '', duration: '', templateName: '', assignmentId: null, editUrl: '', canEdit: false },
         init() {
             const comp = this;
@@ -216,11 +258,16 @@ function shiftSchedulerCalendar() {
                 if (t && t.classList && t.classList.contains('assign-form-container') && t.querySelector && t.querySelector('[data-assign-result]')) {
                     comp.closeAssignPanel();
                     comp.refetchEvents();
+                    comp.refreshAnalytics();
                     if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
                 }
                 if (t && t.classList && t.classList.contains('edit-form-container') && t.querySelector && t.querySelector('[data-assign-edit-result]')) {
                     comp.closeEditPanel();
                     comp.refetchEvents();
+                    comp.refreshAnalytics();
+                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                }
+                if (t && t.id === 'shift-analytics-container') {
                     if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
                 }
             });
@@ -358,6 +405,9 @@ function shiftSchedulerCalendar() {
                 },
                 datesSet: function(arg) {
                     self.title = arg.view.title;
+                    self.viewStart = arg.startStr ? arg.startStr.slice(0, 10) : null;
+                    self.viewEnd = arg.endStr ? arg.endStr.slice(0, 10) : null;
+                    self.refreshAnalytics();
                 }
             });
             this.calendar.render();
@@ -366,13 +416,27 @@ function shiftSchedulerCalendar() {
         switchTab(tab) {
             this.scheduleTab = tab;
             if (this.calendar) this.calendar.refetchEvents();
+            this.refreshAnalytics();
         },
         prev() { if (this.calendar) this.calendar.prev(); },
         next() { if (this.calendar) this.calendar.next(); },
         today() { if (this.calendar) this.calendar.today(); },
         closeAssignPanel() { this.assignPanelOpen = false; this.clickedDate = null; },
         closeEditPanel() { this.editPanelOpen = false; this.editAssignmentId = null; },
-        refetchEvents() { if (this.calendar) this.calendar.refetchEvents(); }
+        refetchEvents() { if (this.calendar) this.calendar.refetchEvents(); },
+        refreshAnalytics() {
+            if (typeof htmx === 'undefined') return;
+            const wrapper = document.querySelector('.shift-scheduler-wrapper');
+            const analyticsUrl = wrapper?.dataset.analyticsUrl || '';
+            const container = document.getElementById('shift-analytics-container');
+            if (!analyticsUrl || !container) return;
+            const params = new URLSearchParams();
+            if (this.viewStart) params.set('start', this.viewStart);
+            if (this.viewEnd) params.set('end', this.viewEnd);
+            if (this.scheduleTab === 'my' && this.currentUserId) params.set('user_id', this.currentUserId);
+            const qs = params.toString();
+            htmx.ajax('get', analyticsUrl + (qs ? '?' + qs : ''), { target: container, swap: 'innerHTML' });
+        }
     };
 }
 </script>

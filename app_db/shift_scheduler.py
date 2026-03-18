@@ -266,6 +266,21 @@ def delete_assignment(assignment_id: int) -> bool:
     return True
 
 
+def delete_assignments_in_range(*, start_date: date, end_date: date) -> int:
+    """
+    Delete all assignments with date in [start_date, end_date] (inclusive).
+    Returns the number of rows deleted.
+    """
+    if start_date > end_date:
+        raise ValueError("start_date must be <= end_date")
+    deleted = (
+        ShiftAssignment.query.filter(ShiftAssignment.date >= start_date, ShiftAssignment.date <= end_date)
+        .delete(synchronize_session=False)
+    )
+    db.session.commit()
+    return int(deleted or 0)
+
+
 def get_assignable_users() -> List[User]:
     """Return active users whose role is in ROLES_SERVICE_DESK_STAFF (assignable to shifts)."""
     return (

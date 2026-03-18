@@ -20,6 +20,7 @@ from app_db.shift_scheduler import (
     create_assignment,
     create_shift_template,
     delete_assignment,
+    delete_assignments_in_range,
     delete_shift_template,
     get_assignable_users,
     get_assignment,
@@ -30,6 +31,11 @@ from app_db.shift_scheduler import (
     update_assignment,
     update_shift_config,
     update_shift_template,
+)
+from app_db.shift_scheduler_rules import (
+    can_add_day_off,
+    check_rule_violations,
+    get_iso_week_bounds,
 )
 from flask_app.routes.permissions import role_required
 
@@ -397,6 +403,10 @@ def assign():
         if not is_off and get_shift_template(template_id) is None:
             flash("Invalid shift template.")
             return redirect(url_for("shift_scheduler.assign"))
+        # Allow day-off even when prior-day overnight shift extends into this date.
+        # Uses ignore_overnight=True so the overnight record is preserved.
+        if is_off:
+            can_add_day_off(user_id, assignment_date, ignore_overnight=True)
         try:
             create_assignment(
                 user_id=user_id,
@@ -458,6 +468,7 @@ def assignment_change(assignment_id: int):
         is_off = request.form.get("is_off") == "1"
         template_id = request.form.get("shift_template_id", type=int) or None
         if is_off:
+            can_add_day_off(a.user_id, a.date, ignore_overnight=True)
             update_assignment(assignment_id, is_off=True)
             msg = "Assignment set to off day."
         elif template_id and get_shift_template(template_id):
@@ -506,6 +517,25 @@ def assignment_delete(assignment_id: int):
     else:
         flash("Assignment not found.")
     return redirect(request.referrer or url_for("shift_scheduler.index"))
+
+
+@bp.route("/delete-range", methods=["POST"])
+@login_required
+@_manage_required
+def delete_range():
+    """Delete all assignments in an inclusive date range (manager-only)."""
+    start_date = _parse_date(request.form.get("start_date"))
+    end_date = _parse_date(request.form.get("end_date"))
+    if start_date is None or end_date is None:
+        flash("Start and end date are required.")
+        return redirect(url_for("shift_scheduler.index"))
+    if start_date > end_date:
+        flash("Start date must be before end date.")
+        return redirect(url_for("shift_scheduler.index"))
+
+    deleted = delete_assignments_in_range(start_date=start_date, end_date=end_date)
+    flash(f"Deleted {deleted} assignment{'s' if deleted != 1 else ''} from {start_date.isoformat()} to {end_date.isoformat()}.")
+    return redirect(url_for("shift_scheduler.index"))
 
 
 @bp.route("/auto-assign", methods=["GET", "POST"])
@@ -706,6 +736,53 @@ def fragment_stats():
         "shift_scheduler/_fragment_stats.html",
         num_shifts=num_shifts,
         num_people=num_people,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+@bp.route("/fragments/analytics")
+@login_required
+@_staff_required
+def fragment_analytics():
+    """HTML fragment: per-user schedule violation warnings for the viewed date range."""
+    start_date = _parse_date(request.args.get("start"))
+    end_date = _parse_date(request.args.get("end"))
+    if start_date is None or end_date is None:
+        today = date.today()
+        start_date = today - timedelta(days=today.weekday())
+        end_date = start_date + timedelta(days=6)
+    user_id_param = request.args.get("user_id", type=int)
+    assignable_users = get_assignable_users()
+    # Show violations only for operator roles
+    assignable_users = [u for u in assignable_users if u.role == "operator"]
+    if user_id_param:
+        assignable_users = [u for u in assignable_users if u.id == user_id_param]
+
+    # Collect all ISO week Mondays in the view range.
+    weeks: set[date] = set()
+    cursor = start_date
+    while cursor <= end_date:
+        week_mon, _ = get_iso_week_bounds(cursor)
+        weeks.add(week_mon)
+        cursor += timedelta(days=7)
+
+    violations_by_user: dict = {}
+    for u in assignable_users:
+        seen: set[str] = set()
+        user_violations = []
+        for week_start in sorted(weeks):
+            for v in check_rule_violations(u.id, week_start):
+                if v["type"] not in seen:
+                    seen.add(v["type"])
+                    user_violations.append(v)
+        if user_violations:
+            violations_by_user[u.id] = {"username": u.username, "violations": user_violations}
+
+    return render_template(
+        "shift_scheduler/_fragment_analytics.html",
+        violations_by_user=violations_by_user,
+        total_violations=sum(len(d["violations"]) for d in violations_by_user.values()),
         start_date=start_date,
         end_date=end_date,
     )
