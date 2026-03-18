@@ -201,7 +201,7 @@ body.shift-scheduler-index-page .shift-scheduler-card {
 
 /* Index page: two-column layout; row sizes to calendar content so full calendar is visible */
 body.shift-scheduler-index-page .shift-scheduler-grid {
-    grid-template-columns: 1fr minmax(260px, 300px);
+    grid-template-columns: 1fr;
     grid-template-rows: auto;
     gap: 0.75rem;
     flex: 1 1 auto;
@@ -690,29 +690,15 @@ body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
 
 .shift-calendar-el .fc-daygrid-event {
     border-radius: var(--radius);
+    min-height: 2.5rem;
 }
 
 .shift-calendar-el .fc-event-title {
-    font-weight: 500;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
 }
 
-/* Day-off events: muted, professional styling (override FullCalendar inline background) */
-.shift-calendar-el .fc-event.fc-event-off {
-    background-color: var(--muted) !important;
-    border-left: 3px solid var(--muted-foreground);
-    color: var(--muted-foreground);
-}
-
-.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-name,
-.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-time {
-    color: var(--muted-foreground);
-}
-
-.shift-calendar-el .fc-event.fc-event-off .shift-calendar-event-shift {
-    background-color: var(--muted-foreground) !important;
-    color: var(--background);
-}
+/* Day-off: same style as shift; only the left stripe is grey (set in template). No overrides. */
 
 /* Custom event content: time + name + shift indicator */
 
@@ -753,60 +739,88 @@ body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
     outline: 2px solid var(--status-info);
     outline-offset: 2px;
 }
+/* Two-line layout: line1 = time + shift badge, line2 = name — stable on resize. Typography aligned to design system. */
 .shift-calendar-el .shift-calendar-event-content {
-    font-size: 0.72rem;
-    line-height: 1.35;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow: hidden;
+    padding-left: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    width: 100%;
+}
+
+.shift-calendar-el .shift-calendar-event-line1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    flex-wrap: nowrap;
+    min-width: 0;
+    width: 100%;
+}
+
+.shift-calendar-el .shift-calendar-event-line1 .shift-calendar-event-shift {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.shift-calendar-el .shift-calendar-event-line2 {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding-left: 0.15rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.2rem 0.25rem;
 }
 
 .shift-calendar-el .shift-calendar-event-time {
-    color: inherit;
-    opacity: 0.95;
-    font-size: 0.67rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
     flex-shrink: 0;
 }
 
 .shift-calendar-el .shift-calendar-event-name {
-    font-weight: 700;
-    font-size: 0.79rem;
-    color: inherit;
-    flex: 1 1 auto;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    display: block;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .shift-calendar-el .shift-calendar-event-shift {
-    font-size: 0.6rem;
+    font-size: 0.5625rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 0.08rem 0.3rem;
+    letter-spacing: 0.04em;
+    padding: 0.06rem 0.25rem;
     border-radius: var(--radius);
-    color: rgba(255, 255, 255, 0.96);
-    /* Inline style sets background from server-provided shiftColor; keep a readable fallback too. */
+    color: var(--primary-foreground);
     background-color: var(--primary);
-    opacity: 0.95;
     flex-shrink: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* Consistent length: cap width; small font so long text fits, ellipsis if still over */
-    max-width: 5rem;
+    max-width: 4rem;
     white-space: nowrap;
     display: inline-block;
     box-sizing: border-box;
 }
 
-/* Daygrid: smaller badge font so long labels (e.g. "SHIFT 3 (CONT.)") fit in same width */
+/* Daygrid: smaller badge so labels fit in compact cells */
 .shift-calendar-el .fc-daygrid-event .shift-calendar-event-shift {
     font-size: 0.5rem;
-    padding: 0.06rem 0.25rem;
+    padding: 0.04rem 0.2rem;
+}
+
+/* Daygrid (block + dot): ensure content fills event so badge aligns right */
+.shift-calendar-el .fc-daygrid-event .shift-calendar-event-content,
+.shift-calendar-el .fc-daygrid-event .shift-calendar-event-line1 {
+    width: 100%;
 }
 
 .shift-calendar-el .fc-timegrid-event .shift-calendar-event-content {
@@ -816,7 +830,7 @@ body.shift-scheduler-index-page .shift-scheduler-breadcrumb {
 
 .shift-calendar-el .fc-timegrid-event .shift-calendar-event-name {
     width: 100%;
-    line-height: 1.25;
+    line-height: 1.4;
 }
 
 .shift-calendar-el .fc-col-header-cell-cushion {

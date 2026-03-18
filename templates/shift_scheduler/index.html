@@ -142,39 +142,6 @@
                         </div>
                     </section>
                 </div>
-                <aside class="shift-scheduler-sidebar">
-                    <div class="shift-scheduler-sidebar-card" role="region" aria-labelledby="sidebar-shifts-heading">
-                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-shifts-heading">
-                            <i data-lucide="info" aria-hidden="true"></i>
-                            Info
-                        </h3>
-                        {% if config %}
-                        <dl class="shift-scheduler-dl">
-                            <dt>Work mode</dt>
-                            <dd>{{ config.work_mode }}</dd>
-                            {% if config.work_mode == 'business_hours' and config.business_start_time and config.business_end_time %}
-                            <dt>Business hours</dt>
-                            <dd>{{ config.business_start_time.strftime('%H:%M') }} – {{ config.business_end_time.strftime('%H:%M') }}</dd>
-                            {% endif %}
-                            <dt>Timezone</dt>
-                            <dd>{{ config.timezone }}</dd>
-                        </dl>
-                        {% endif %}
-                        <p class="shift-scheduler-hint">Tip: click a shift to view details. Managers can change or remove assignments.</p>
-                    </div>
-                    <div class="shift-scheduler-sidebar-card shift-scheduler-stats-card" role="region" aria-labelledby="sidebar-stats-heading">
-                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-stats-heading">
-                            <i data-lucide="bar-chart-2" aria-hidden="true"></i>
-                            Stats
-                        </h3>
-                        <div id="shift-stats-container"
-                             hx-get="{{ url_for('shift_scheduler.fragment_stats') }}?start={{ initial_stats_start }}&end={{ initial_stats_end }}"
-                             hx-trigger="load"
-                             hx-swap="innerHTML">
-                            <span class="shift-scheduler-stats-loading">Loading…</span>
-                        </div>
-                    </div>
-                </aside>
             </div>
         </div>
     </div>
@@ -304,20 +271,24 @@ function shiftSchedulerCalendar() {
                 expandRows: true,
                 eventContent: function(arg) {
                     var props = arg.event.extendedProps || {};
+                    var isOff = props.isOff === true;
                     var isAllDay = arg.event.allDay;
-                    var timeStr = isAllDay ? '' : formatEventTime(arg.event.start, arg.event.end);
+                    var timeStr = isAllDay ? 'All day' : formatEventTime(arg.event.start, arg.event.end);
                     var title = arg.event.title || '';
                     var shiftLabel = props.shiftLabel || props.templateName || '';
                     var contSuffix = '';
                     var shiftColor = props.shiftColor || 'transparent';
                     var wrap = document.createElement('div');
                     wrap.className = 'shift-calendar-event-content';
-                    var stripeStyle = shiftColor !== 'transparent' ? 'border-left: 3px solid ' + escapeHtml(shiftColor) + ';' : '';
-                    var inner = '<span class="shift-calendar-event-time">' + escapeHtml(timeStr) + '</span>';
-                    inner += ' <span class="shift-calendar-event-name">' + escapeHtml(title) + '</span>';
-                    if (shiftLabel) inner += ' <span class="shift-calendar-event-shift" style="background:' + escapeHtml(shiftColor) + ';">' + escapeHtml(shiftLabel) + contSuffix + '</span>';
+                    var stripeColor = isOff ? '#71717a' : shiftColor;
+                    var stripeStyle = stripeColor !== 'transparent' ? 'border-left: 3px solid ' + escapeHtml(stripeColor) + ';' : '';
                     wrap.setAttribute('style', stripeStyle);
-                    wrap.innerHTML = inner;
+                    var line1 = '<div class="shift-calendar-event-line1">';
+                    line1 += '<span class="shift-calendar-event-time">' + escapeHtml(timeStr) + '</span>';
+                    if (shiftLabel) line1 += ' <span class="shift-calendar-event-shift" style="background:' + escapeHtml(shiftColor) + ';">' + escapeHtml(shiftLabel) + contSuffix + '</span>';
+                    line1 += '</div>';
+                    var line2 = '<div class="shift-calendar-event-line2"><span class="shift-calendar-event-name">' + escapeHtml(title) + '</span></div>';
+                    wrap.innerHTML = line1 + line2;
                     return { domNodes: [wrap] };
                 },
                 eventClassNames: function(arg) {
