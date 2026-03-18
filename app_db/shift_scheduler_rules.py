@@ -34,12 +34,12 @@ def is_overnight_shift(template: ShiftTemplate) -> bool:
     return template.end_time < template.start_time
 
 
-def get_shift_duration_hours(start: time, end: time, is_overnight: bool) -> float:
-    """Compute shift duration in hours. Adds 24h if overnight."""
+def get_shift_duration_minutes(start: time, end: time, is_overnight: bool) -> int:
+    """Compute shift duration in whole minutes. Adds 24h if overnight."""
     start_mins = start.hour * 60 + start.minute
     end_mins = end.hour * 60 + end.minute
     duration_mins = (end_mins - start_mins) if not is_overnight else (1440 - start_mins + end_mins)
-    return round(duration_mins / 60, 1)
+    return int(max(0, duration_mins))
 
 
 def get_schedule_metrics(user_id: int, reference_date: date) -> dict:
@@ -57,7 +57,7 @@ def get_schedule_metrics(user_id: int, reference_date: date) -> dict:
     user_assignments = [a for a in assignments if a.user_id == user_id]
     user_assignments.sort(key=lambda a: a.date)
 
-    total_hours = 0.0
+    total_minutes = 0
     night_shift_count = 0
     last_off_day = None
     max_consecutive = 0
@@ -73,7 +73,11 @@ def get_schedule_metrics(user_id: int, reference_date: date) -> dict:
             current_consecutive += 1
             if a.shift_template:
                 is_overnight = is_overnight_shift(a.shift_template)
-                total_hours += get_shift_duration_hours(a.shift_template.start_time, a.shift_template.end_time, is_overnight)
+                total_minutes += get_shift_duration_minutes(
+                    a.shift_template.start_time,
+                    a.shift_template.end_time,
+                    is_overnight,
+                )
                 if is_night_shift(a.shift_template.start_time, a.shift_template.end_time):
                     night_shift_count += 1
 
@@ -81,7 +85,7 @@ def get_schedule_metrics(user_id: int, reference_date: date) -> dict:
         max_consecutive = current_consecutive
 
     return {
-        "total_hours": total_hours,
+        "total_hours": round(total_minutes / 60, 1),
         "consecutive_days_worked": max_consecutive,
         "night_shift_count": night_shift_count,
         "last_off_day": last_off_day,
@@ -146,6 +150,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
     else:
         user_obj = User.query.get(user_id)
 
+    # Template already renders the username; keep rule messages username-free.
     username = user_obj.username if user_obj else f"User {user_id}"
 
     # Rule 1: max_weekly_hours (>48)
@@ -153,7 +158,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
         violations.append({
             "type": "max_weekly_hours",
             "severity": "warning",
-            "message": f"{username} exceeds {MAX_WEEKLY_HOURS}h/week: {metrics['total_hours']}h scheduled.",
+            "message": f"Exceeds {MAX_WEEKLY_HOURS}h/week: {metrics['total_hours']:.1f}h scheduled.",
             "affected_dates": [a.date for a in metrics["assignments"] if not a.is_off],
             "details": {"total_hours": metrics["total_hours"], "max": MAX_WEEKLY_HOURS},
         })
@@ -163,7 +168,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
         violations.append({
             "type": "low_weekly_hours",
             "severity": "warning",
-            "message": f"{username} scheduled for only {metrics['total_hours']}h/week (target ≈ {TARGET_WEEKLY_HOURS}h).",
+            "message": f"Scheduled for only {metrics['total_hours']:.1f}h/week (target ≈ {TARGET_WEEKLY_HOURS}h).",
             "affected_dates": [],
             "details": {"total_hours": metrics["total_hours"], "target": TARGET_WEEKLY_HOURS},
         })
@@ -202,7 +207,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
                 violations.append({
                     "type": "rest_between_shifts",
                     "severity": "warning",
-                    "message": f"{username} has only {rest_hours:.1f}h rest between {a1.date} {rest_start_time.strftime('%H:%M')} and {a2.date} {start2.strftime('%H:%M')} (min {MIN_REST_BETWEEN_SHIFTS_HOURS}h).",
+                    "message": f"Only {rest_hours:.1f}h rest between {a1.date} {rest_start_time.strftime('%H:%M')} and {a2.date} {start2.strftime('%H:%M')} (min {MIN_REST_BETWEEN_SHIFTS_HOURS}h).",
                     "affected_dates": [a1.date, a2.date],
                     "details": {"rest_hours": rest_hours, "min": MIN_REST_BETWEEN_SHIFTS_HOURS},
                 })
@@ -212,7 +217,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
         violations.append({
             "type": "max_consecutive_days",
             "severity": "warning",
-            "message": f"{username} has {metrics['consecutive_days_worked']} consecutive work days (max {MAX_CONSECUTIVE_WORK_DAYS}).",
+            "message": f"{metrics['consecutive_days_worked']} consecutive work days (max {MAX_CONSECUTIVE_WORK_DAYS}).",
             "affected_dates": [a.date for a in assignments if not a.is_off],
             "details": {"consecutive_days": metrics["consecutive_days_worked"], "max": MAX_CONSECUTIVE_WORK_DAYS},
         })
@@ -223,7 +228,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
         violations.append({
             "type": "night_shift_limit",
             "severity": "warning",
-            "message": f"{username} has {nights} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
+            "message": f"{nights} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
             "affected_dates": [reference_date - timedelta(days=i) for i in range(nights)],
             "details": {"consecutive_nights": nights, "threshold": NIGHT_SHIFT_THRESHOLD},
         })

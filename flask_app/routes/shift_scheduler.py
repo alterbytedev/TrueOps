@@ -759,23 +759,15 @@ def fragment_analytics():
     if user_id_param:
         assignable_users = [u for u in assignable_users if u.id == user_id_param]
 
-    # Collect all ISO week Mondays in the view range.
-    weeks: set[date] = set()
-    cursor = start_date
-    while cursor <= end_date:
-        week_mon, _ = get_iso_week_bounds(cursor)
-        weeks.add(week_mon)
-        cursor += timedelta(days=7)
+    # Pick a single "focus" week to avoid month-view ranges causing persistent 0.0h warnings
+    # for future/unscheduled weeks. Use today's week when today is within the viewed range;
+    # otherwise use the range start.
+    today = date.today()
+    focus_date = today if (start_date <= today <= end_date) else start_date
 
     violations_by_user: dict = {}
     for u in assignable_users:
-        seen: set[str] = set()
-        user_violations = []
-        for week_start in sorted(weeks):
-            for v in check_rule_violations(u.id, week_start):
-                if v["type"] not in seen:
-                    seen.add(v["type"])
-                    user_violations.append(v)
+        user_violations = check_rule_violations(u.id, focus_date)
         if user_violations:
             violations_by_user[u.id] = {"username": u.username, "violations": user_violations}
 
