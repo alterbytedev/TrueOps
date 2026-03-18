@@ -18,6 +18,7 @@ from app_db.shift_scheduler import (
     WORK_MODE_BUSINESS_HOURS,
     auto_assign_for_period,
     auto_distribute_for_period,
+    copy_assignments_range,
     create_assignment,
     create_shift_template,
     delete_assignment,
@@ -37,6 +38,8 @@ from app_db.shift_scheduler_rules import (
     can_add_day_off,
     check_rule_violations,
     get_iso_week_bounds,
+    is_night_shift,
+    NIGHT_SHIFT_THRESHOLD,
 )
 from flask_app.routes.permissions import role_required
 
@@ -539,6 +542,47 @@ def delete_range():
     return redirect(url_for("shift_scheduler.index"))
 
 
+@bp.route("/copy-range", methods=["POST"])
+@login_required
+@_manage_required
+def copy_range():
+    """Copy assignments from one date range to another (manager-only)."""
+    source_start = _parse_date(request.form.get("source_start_date"))
+    source_end = _parse_date(request.form.get("source_end_date"))
+    target_start = _parse_date(request.form.get("target_start_date"))
+    target_end = _parse_date(request.form.get("target_end_date"))
+
+    if source_start is None or source_end is None or target_start is None or target_end is None:
+        flash("Source and target start/end dates are required.")
+        return redirect(url_for("shift_scheduler.index"))
+    if source_start > source_end:
+        flash("Source start date must be before source end date.")
+        return redirect(url_for("shift_scheduler.index"))
+    if target_start > target_end:
+        flash("Target start date must be before target end date.")
+        return redirect(url_for("shift_scheduler.index"))
+
+    try:
+        result = copy_assignments_range(
+            source_start=source_start,
+            source_end=source_end,
+            target_start=target_start,
+            target_end=target_end,
+            created_by=current_user.id,
+        )
+    except ValueError as e:
+        flash(str(e))
+        return redirect(url_for("shift_scheduler.index"))
+
+    copied = int(result.get("copied_count") or 0)
+    s0 = result["source_effective_start"].isoformat()
+    s1 = result["source_effective_end"].isoformat()
+    t0 = result["target_effective_start"].isoformat()
+    t1 = result["target_effective_end"].isoformat()
+    flash(f"Copied {copied} assignment{'s' if copied != 1 else ''} from {s0}–{s1} to {t0}–{t1}.")
+    return redirect(url_for("shift_scheduler.index"))
+
+
 @bp.route("/auto-assign", methods=["GET", "POST"])
 @login_required
 @_manage_required
@@ -753,10 +797,22 @@ def fragment_analytics():
     """HTML fragment: per-user schedule violation warnings for the viewed date range."""
     start_date = _parse_date(request.args.get("start"))
     end_date = _parse_date(request.args.get("end"))
+
+    today = date.today()
     if start_date is None or end_date is None:
-        today = date.today()
         start_date = today - timedelta(days=today.weekday())
         end_date = start_date + timedelta(days=6)
+
+    # Convert the calendar's visible range into the *displayed month* boundaries.
+    # FullCalendar month view ranges often include trailing days from adjacent months; choose
+    # the midpoint date so we land inside the intended displayed month.
+    range_days = max(0, (end_date - start_date).days)
+    reference_month_date = start_date + timedelta(days=range_days // 2)
+    month_start = date(reference_month_date.year, reference_month_date.month, 1)
+    if reference_month_date.month == 12:
+        month_end = date(reference_month_date.year + 1, 1, 1) - timedelta(days=1)
+    else:
+        month_end = date(reference_month_date.year, reference_month_date.month + 1, 1) - timedelta(days=1)
     user_id_param = request.args.get("user_id", type=int)
     assignable_users = get_assignable_users()
     # Show violations only for operator roles
@@ -764,24 +820,96 @@ def fragment_analytics():
     if user_id_param:
         assignable_users = [u for u in assignable_users if u.id == user_id_param]
 
-    # Pick a single "focus" week to avoid month-view ranges causing persistent 0.0h warnings
-    # for future/unscheduled weeks. Use today's week when today is within the viewed range;
-    # otherwise use the range start.
-    today = date.today()
-    focus_date = today if (start_date <= today <= end_date) else start_date
+    # Aggregate weekly violations across the displayed month, but skip weeks with no assignments
+    # for the user to avoid noisy "0.0h/week" warnings on unscheduled weeks.
+    month_assignments = list_assignments(start_date=month_start, end_date=month_end)
+    templates_by_id = {t.id: t for t in list_shift_templates()}
+
+    def week_key_monday(d: date) -> date:
+        return d - timedelta(days=d.weekday())
+
+    has_any_assignment_in_week: set[tuple[int, date]] = set()
+    for a in month_assignments:
+        has_any_assignment_in_week.add((a.user_id, week_key_monday(a.date)))
+
+    weeks_in_month: list[date] = []
+    cursor = week_key_monday(month_start)
+    while cursor <= month_end:
+        weeks_in_month.append(cursor)
+        cursor += timedelta(days=7)
+
+    weekly_summary_types = {"max_weekly_hours", "low_weekly_hours", "max_consecutive_days"}
 
     violations_by_user: dict = {}
     for u in assignable_users:
-        user_violations = check_rule_violations(u.id, focus_date)
-        if user_violations:
-            violations_by_user[u.id] = {"username": u.username, "violations": user_violations}
+        combined: list[dict] = []
+        for wk in weeks_in_month:
+            if (u.id, wk) not in has_any_assignment_in_week:
+                continue
+            wk_start, wk_end = get_iso_week_bounds(wk)
+            # Evaluate rules using the week end (Sunday) as the reference_date so
+            # end-of-week chains (e.g., night shift streaks) are detected reliably.
+            user_violations = check_rule_violations(u.id, wk_end)
+            if not user_violations:
+                user_violations = []
+
+            # Fix-up: night_shift_limit should trigger if a streak reaches the threshold
+            # anywhere within the week, not only when it ends on wk_end.
+            # Compute max consecutive-night streak in [wk_start, wk_end] using the month assignments
+            # we already loaded (avoid N queries).
+            max_streak = 0
+            streak_end_date: date | None = None
+            current_streak = 0
+            day_cursor = wk_start
+            # Build a quick lookup for this user's assignments by date within the month.
+            user_assignments_by_date = {a.date: a for a in month_assignments if a.user_id == u.id}
+            while day_cursor <= wk_end:
+                a = user_assignments_by_date.get(day_cursor)
+                if a and not getattr(a, "is_off", False) and getattr(a, "shift_template_id", None):
+                    t = templates_by_id.get(a.shift_template_id)
+                    if t and is_night_shift(t.start_time, t.end_time):
+                        current_streak += 1
+                    else:
+                        current_streak = 0
+                else:
+                    current_streak = 0
+                if current_streak > max_streak:
+                    max_streak = current_streak
+                    streak_end_date = day_cursor
+                day_cursor += timedelta(days=1)
+
+            # Remove any existing night_shift_limit from weekly rules (may be missed/incorrect),
+            # then add our computed one if applicable.
+            user_violations = [v for v in user_violations if v.get("type") != "night_shift_limit"]
+            if max_streak >= NIGHT_SHIFT_THRESHOLD and streak_end_date is not None:
+                user_violations.append(
+                    {
+                        "type": "night_shift_limit",
+                        "severity": "warning",
+                        "message": f"{max_streak} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
+                        "affected_dates": [streak_end_date - timedelta(days=i) for i in range(max_streak)],
+                        "details": {"consecutive_nights": max_streak, "threshold": NIGHT_SHIFT_THRESHOLD},
+                    }
+                )
+
+            if not user_violations:
+                continue
+            for v in user_violations:
+                v2 = dict(v)
+                v2["week_start"] = wk_start
+                v2["week_end"] = wk_end
+                if v2.get("type") in weekly_summary_types:
+                    v2["message"] = f"Week of {wk_start.strftime('%d %b')}: {v2.get('message', '')}"
+                combined.append(v2)
+        if combined:
+            violations_by_user[u.id] = {"username": u.username, "violations": combined}
 
     return render_template(
         "shift_scheduler/_fragment_analytics.html",
         violations_by_user=violations_by_user,
         total_violations=sum(len(d["violations"]) for d in violations_by_user.values()),
-        start_date=start_date,
-        end_date=end_date,
+        start_date=month_start,
+        end_date=month_end,
     )
 
 

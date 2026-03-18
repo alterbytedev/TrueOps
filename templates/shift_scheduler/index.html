@@ -108,6 +108,38 @@
                             </button>
                         </form>
                     </div>
+                    <div class="shift-bulk-delete-bar" x-data="{ open: false }">
+                        <button type="button" class="shift-bulk-delete-toggle"
+                                @click="open = !open"
+                                :aria-expanded="open"
+                                aria-controls="shift-copy-range-form">
+                            <i data-lucide="copy" aria-hidden="true"></i>
+                            <span>Copy / replicate range</span>
+                            <i data-lucide="chevron-down" class="shift-bulk-delete-toggle-caret" :class="{ 'is-open': open }" aria-hidden="true"></i>
+                        </button>
+                        <form id="shift-copy-range-form"
+                              method="POST"
+                              action="{{ url_for('shift_scheduler.copy_range') }}"
+                              class="shift-bulk-delete-form"
+                              x-show="open"
+                              x-transition
+                              x-cloak
+                              onsubmit="return confirm('This will overwrite ALL assignments in the target range (auto-trimmed). Continue?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="shift-bulk-delete-label" for="copy-source-start">Source from</label>
+                            <input id="copy-source-start" class="form-control shift-bulk-delete-input" type="date" name="source_start_date" required>
+                            <label class="shift-bulk-delete-label" for="copy-source-end">to</label>
+                            <input id="copy-source-end" class="form-control shift-bulk-delete-input" type="date" name="source_end_date" required>
+                            <label class="shift-bulk-delete-label" for="copy-target-start">Target from</label>
+                            <input id="copy-target-start" class="form-control shift-bulk-delete-input" type="date" name="target_start_date" required>
+                            <label class="shift-bulk-delete-label" for="copy-target-end">to</label>
+                            <input id="copy-target-end" class="form-control shift-bulk-delete-input" type="date" name="target_end_date" required>
+                            <button type="submit" class="btn btn-secondary btn-sm">
+                                <i data-lucide="copy" aria-hidden="true"></i>
+                                Copy
+                            </button>
+                        </form>
+                    </div>
                     {% endif %}
 
                     <section class="shift-scheduler-section" role="region" aria-labelledby="shift-calendar-heading">

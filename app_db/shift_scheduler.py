@@ -281,6 +281,82 @@ def delete_assignments_in_range(*, start_date: date, end_date: date) -> int:
     return int(deleted or 0)
 
 
+def copy_assignments_range(
+    *,
+    source_start: date,
+    source_end: date,
+    target_start: date,
+    target_end: date,
+    created_by: int,
+) -> dict:
+    """
+    Copy assignments from a source inclusive date range into a target inclusive date range.
+
+    Semantics:
+    - Auto-trim: copies day-by-day for N days where N = min(len(source), len(target))
+    - Overwrite: deletes ALL assignments in the effective target window before copying
+    - Preserves OFF days (is_off) and shift_template_id
+
+    Returns dict:
+      {
+        "copied_count": int,
+        "source_effective_start": date,
+        "source_effective_end": date,
+        "target_effective_start": date,
+        "target_effective_end": date,
+      }
+    """
+    if source_start > source_end:
+        raise ValueError("source_start must be <= source_end")
+    if target_start > target_end:
+        raise ValueError("target_start must be <= target_end")
+
+    source_len = (source_end - source_start).days + 1
+    target_len = (target_end - target_start).days + 1
+    days_to_copy = min(source_len, target_len)
+    if days_to_copy <= 0:
+        return {
+            "copied_count": 0,
+            "source_effective_start": source_start,
+            "source_effective_end": source_start,
+            "target_effective_start": target_start,
+            "target_effective_end": target_start,
+        }
+
+    source_effective_end = source_start + timedelta(days=days_to_copy - 1)
+    target_effective_end = target_start + timedelta(days=days_to_copy - 1)
+
+    # Overwrite: clear the target window first.
+    delete_assignments_in_range(start_date=target_start, end_date=target_effective_end)
+
+    # Copy: load all source assignments once, then re-create at offset date.
+    offset_days = (target_start - source_start).days
+    source_assignments = list_assignments(start_date=source_start, end_date=source_effective_end)
+
+    copied = 0
+    for a in source_assignments:
+        mapped_date = a.date + timedelta(days=offset_days)
+        # Defensive: should be within effective target window by construction, but keep it safe.
+        if mapped_date < target_start or mapped_date > target_effective_end:
+            continue
+        create_assignment(
+            user_id=a.user_id,
+            assignment_date=mapped_date,
+            created_by=created_by,
+            shift_template_id=(None if getattr(a, "is_off", False) else a.shift_template_id),
+            is_off=bool(getattr(a, "is_off", False)),
+        )
+        copied += 1
+
+    return {
+        "copied_count": copied,
+        "source_effective_start": source_start,
+        "source_effective_end": source_effective_end,
+        "target_effective_start": target_start,
+        "target_effective_end": target_effective_end,
+    }
+
+
 def get_assignable_users() -> List[User]:
     """Return active users whose role is in ROLES_SERVICE_DESK_STAFF (assignable to shifts)."""
     return (

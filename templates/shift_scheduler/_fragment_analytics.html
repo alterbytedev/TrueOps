@@ -10,16 +10,16 @@
     <div class="shift-analytics-header">
         <div class="shift-analytics-summary">
             <i data-lucide="triangle-alert" aria-hidden="true"></i>
-            <span>{{ total_violations }} warning{{ 's' if total_violations != 1 else '' }} this period</span>
+            <span>{{ total_violations }} recomendation{{ 's' if total_violations != 1 else '' }} in this month</span>
         </div>
         <button type="button" class="shift-analytics-toggle"
-                aria-expanded="true"
+                aria-expanded="false"
                 aria-controls="shift-analytics-body-inner"
                 onclick="var b=document.getElementById('shift-analytics-body-inner');b.classList.toggle('shift-analytics-body--collapsed');this.setAttribute('aria-expanded',b.classList.contains('shift-analytics-body--collapsed')?'false':'true');">
             <i data-lucide="chevron-up" aria-hidden="true"></i>
         </button>
     </div>
-    <div id="shift-analytics-body-inner" class="shift-analytics-body">
+    <div id="shift-analytics-body-inner" class="shift-analytics-body shift-analytics-body--collapsed">
         {% for user_id, data in violations_by_user.items() %}
         <div class="shift-analytics-user-block">
             <span class="shift-analytics-username">

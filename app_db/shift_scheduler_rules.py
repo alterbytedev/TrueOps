@@ -6,8 +6,9 @@ from typing import List, Optional, Tuple
 from app_db.models import ShiftAssignment, ShiftTemplate, User
 from app_db.shift_scheduler import list_assignments
 
-# Rule thresholds (industry standard)
-NIGHT_SHIFT_START = time(20, 0)  # 20:00
+# Rule thresholds (tuned for our schedules)
+# Treat shifts starting at/after 19:00 as "night" so evening rotations are included.
+NIGHT_SHIFT_START = time(19, 0)  # 19:00
 NIGHT_SHIFT_END = time(6, 0)  # 06:00
 MIN_REST_BETWEEN_SHIFTS_HOURS = 11
 TARGET_WEEKLY_HOURS = 40
@@ -212,8 +213,8 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
                     "details": {"rest_hours": rest_hours, "min": MIN_REST_BETWEEN_SHIFTS_HOURS},
                 })
 
-    # Rule 4: max_consecutive_days (>6)
-    if metrics["consecutive_days_worked"] > MAX_CONSECUTIVE_WORK_DAYS:
+    # Rule 4: max_consecutive_days (>=6)
+    if metrics["consecutive_days_worked"] >= MAX_CONSECUTIVE_WORK_DAYS:
         violations.append({
             "type": "max_consecutive_days",
             "severity": "warning",
