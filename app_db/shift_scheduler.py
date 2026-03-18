@@ -426,17 +426,28 @@ def auto_distribute_for_period(
     end_date: date,
     shift_template_ids: List[int],
     created_by: int,
+    off_days_per_week: int = 2,
+    fill_all_staff_each_day: bool = False,
+    max_people_per_slot: Optional[int] = None,
 ) -> dict:
     """
     Distribute operators across multiple shift slots per day.
 
-    - Ensures every date in [start_date, end_date] has each selected shift template filled by exactly one user.
-    - Creates OFF day assignments for users not scheduled on a given date.
+    - Default behavior fills each selected shift template by exactly one user (1 person per slot/day) and
+      creates OFF day assignments for the remaining users.
+    - When fill_all_staff_each_day=True, distributes all selected users across the selected slots each day,
+      allowing multiple users to share the same shift slot/day.
+    - max_people_per_slot optionally caps how many users can be assigned into a given slot/day.
     - Overwrites existing assignments for ALL users in the date range.
 
     Returns dict: {created_count, user_count, errors}
     """
-    from app_db.shift_scheduler_rules import MAX_CONSECUTIVE_WORK_DAYS, MIN_REST_BETWEEN_SHIFTS_HOURS
+    from app_db.shift_scheduler_rules import (
+        MAX_CONSECUTIVE_WORK_DAYS,
+        MIN_REST_BETWEEN_SHIFTS_HOURS,
+        NIGHT_SHIFT_THRESHOLD,
+        is_night_shift,
+    )
 
     if not user_ids:
         return {"created_count": 0, "user_count": 0, "errors": ["Select at least one staff."]}
@@ -460,110 +471,305 @@ def auto_distribute_for_period(
     if not dates:
         return {"created_count": 0, "user_count": len(user_ids), "errors": ["Invalid date range."]}
 
-    # Coverage feasibility: 1 user per slot per day, and 1 assignment per user per day.
+    # Coverage feasibility: 1 assignment per user per day; slots can optionally stack multiple users.
     slots_per_day = len(shift_template_ids)
-    if slots_per_day > len(user_ids):
+    if slots_per_day <= 0:
+        return {"created_count": 0, "user_count": len(user_ids), "errors": ["Select at least one shift template slot."]}
+
+    if not fill_all_staff_each_day and slots_per_day > len(user_ids):
         return {
             "created_count": 0,
             "user_count": len(user_ids),
             "errors": [f"Not enough staff: {slots_per_day} shift slots/day but only {len(user_ids)} selected."],
         }
 
+    if max_people_per_slot is not None and max_people_per_slot < 1:
+        max_people_per_slot = None
+
+    if off_days_per_week < 0:
+        off_days_per_week = 0
+    if off_days_per_week > 6:
+        off_days_per_week = 6
+    max_work_days_per_week = max(0, 7 - off_days_per_week)
+
+    # Feasibility signal (week capacity): each user can work at most max_work_days_per_week days/week, and each
+    # slot/day needs at least one user to have full coverage. If this fails, we'll still run (creating OFF days
+    # as required), but we will expect some unfilled slots and surface a summary error.
+    by_week: Dict[date, int] = {}
+    for d in dates:
+        wk = _week_key_monday(d)
+        by_week[wk] = by_week.get(wk, 0) + 1
+    impossible_weeks: List[str] = []
+    for wk, days_in_week in sorted(by_week.items()):
+        required = days_in_week * slots_per_day
+        available = len(user_ids) * max_work_days_per_week
+        if required > available:
+            week_end = wk + timedelta(days=days_in_week - 1)
+            impossible_weeks.append(
+                f"{wk.isoformat()}–{week_end.isoformat()}: need {required} slots but capacity is {available} "
+                f"({len(user_ids)} staff × {max_work_days_per_week} workdays/week)"
+            )
+
+    errors: List[str] = []
+    if impossible_weeks:
+        errors.append("Some weeks cannot be fully covered with the selected off-days/week; expect unfilled slots.")
+        errors.extend(impossible_weeks[:3])
+        if len(impossible_weeks) > 3:
+            errors.append("…")
+    created_count = 0
+
     # Overwrite-all semantics: delete all assignments in range for everyone.
     delete_assignments_in_range(start_date=start_date, end_date=end_date)
 
-    # Track per-user schedule state for constraints + fairness.
-    total_assigned: Dict[int, int] = {uid: 0 for uid in user_ids}  # work (non-off) assignments count
-    weekly_assigned: Dict[Tuple[int, date], int] = {}  # (uid, week_key) -> count
+    # Build a week-first plan in memory, then persist.
+    # planned[(day, template_id)] = [uid, uid, ...] (list order matters: first is minimum coverage fill)
+    planned: Dict[Tuple[date, int], List[int]] = {}
+    planned_off: Dict[Tuple[date, int], bool] = {}  # (day, uid) -> off?
+
+    # Global state across the whole range (rest and consecutive work carry across week boundaries).
     last_end_dt: Dict[int, Optional[datetime]] = {uid: None for uid in user_ids}
-    consecutive_work_days: Dict[int, int] = {uid: 0 for uid in user_ids}  # up to previous day
-    last_assigned_day: Dict[int, Optional[date]] = {uid: None for uid in user_ids}
+    consecutive_work_days: Dict[int, int] = {uid: 0 for uid in user_ids}
+    consecutive_night_shifts: Dict[int, int] = {uid: 0 for uid in user_ids}
+    must_rest_next_day: Dict[int, bool] = {uid: False for uid in user_ids}
 
-    errors: List[str] = []
-    created_count = 0
+    def slot_sort_key(template_id: int) -> Tuple[int, int, int]:
+        t = tmpl_by_id[template_id]
+        night = 1 if is_night_shift(t.start_time, t.end_time) else 0
+        return (-night, t.start_time.hour, t.start_time.minute)
 
-    for day in dates:
-        assigned_today: Dict[int, int] = {}  # uid -> template_id
+    # Week loop: group dates by ISO week (Monday key).
+    dates_by_week: Dict[date, List[date]] = {}
+    for d in dates:
+        wk = _week_key_monday(d)
+        dates_by_week.setdefault(wk, []).append(d)
+    for wk in sorted(dates_by_week.keys()):
+        week_dates = sorted(dates_by_week[wk])
+        week_len = len(week_dates)
 
-        # Try to fill each slot with a valid user.
-        for template_id in shift_template_ids:
-            t = tmpl_by_id[template_id]
-            start_dt, end_dt = _shift_start_end_datetimes(day, t)
-            week_key = _week_key_monday(day)
+        # Quotas: exactly off_days_per_week OFF days (=> target work days).
+        target_work_days = max(0, week_len - off_days_per_week)
+        remaining_work: Dict[int, int] = {uid: target_work_days for uid in user_ids}
+        remaining_off: Dict[int, int] = {uid: off_days_per_week for uid in user_ids}
 
-            def is_candidate_ok(uid: int) -> bool:
+        # Track weekly workdays assigned (count days with any shift assigned).
+        worked_days: Dict[int, int] = {uid: 0 for uid in user_ids}
+
+        # For each day in the week, fill minimum coverage first.
+        for day_idx, day in enumerate(week_dates):
+            days_left_in_week = week_len - day_idx
+
+            # Determine today per-slot caps (stacking uses all working users, spread evenly).
+            if fill_all_staff_each_day:
+                if max_people_per_slot is not None:
+                    per_slot_caps = [max_people_per_slot for _ in shift_template_ids]
+                else:
+                    # We’ll compute “desired total workers today” after min coverage selection.
+                    per_slot_caps = [10**9 for _ in shift_template_ids]  # effectively unlimited
+            else:
+                per_slot_caps = [1 for _ in shift_template_ids]
+
+            # Track who is already assigned today.
+            assigned_today: set = set()
+            slot_heads: Dict[int, int] = {tid: 0 for tid in shift_template_ids}
+
+            def user_must_work_today(uid: int) -> bool:
+                # If user has no OFF days left, they should work if they still have remaining work.
+                if remaining_off.get(uid, 0) <= 0 and remaining_work.get(uid, 0) > 0:
+                    return True
+                # If remaining_work equals days left, they must work every remaining day.
+                if remaining_work.get(uid, 0) >= days_left_in_week and remaining_work.get(uid, 0) > 0:
+                    return True
+                return False
+
+            def user_must_off_today(uid: int) -> bool:
+                # Forced rest after night threshold.
+                if must_rest_next_day.get(uid, False):
+                    return True
+                # No remaining work days this week.
+                if remaining_work.get(uid, 0) <= 0:
+                    return True
+                return False
+
+            def candidate_ok_for_slot(uid: int, template_id: int, day_start_dt: datetime) -> Tuple[bool, Optional[str]]:
                 if uid in assigned_today:
-                    return False
-                # Consecutive day cap (pre-emptive; will be incremented after assigning)
+                    return False, "already_assigned_today"
+                if user_must_off_today(uid):
+                    return False, "must_off_today"
+                t = tmpl_by_id[template_id]
+                is_night = is_night_shift(t.start_time, t.end_time)
+                # Enforce max consecutive work days.
                 if consecutive_work_days.get(uid, 0) >= MAX_CONSECUTIVE_WORK_DAYS:
-                    return False
-                # Rest constraint from last shift end to this shift start.
+                    return False, "max_consecutive_work_days"
+                # Block further night if already at threshold.
+                if is_night and consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD:
+                    return False, "night_threshold_reached"
+                # Rest constraint.
                 le = last_end_dt.get(uid)
                 if le is not None:
-                    rest_hours = (start_dt - le).total_seconds() / 3600
+                    rest_hours = (day_start_dt - le).total_seconds() / 3600
                     if rest_hours < float(MIN_REST_BETWEEN_SHIFTS_HOURS):
-                        return False
-                return True
+                        return False, "min_rest"
+                return True, None
 
-            candidates = [uid for uid in user_ids if is_candidate_ok(uid)]
-            if not candidates:
-                # Hard failure: cannot fill this slot on this day.
-                errors.append(f"{day.isoformat()}: cannot fill slot '{t.name}'")
-                continue
+            # Fill minimum coverage (1 per slot).
+            block_counts: Dict[str, int] = {}
+            for slot_idx, template_id in sorted(list(enumerate(shift_template_ids)), key=lambda x: slot_sort_key(x[1])):
+                t = tmpl_by_id[template_id]
+                start_dt, end_dt = _shift_start_end_datetimes(day, t)
 
-            # Fairness: prioritize lowest weekly count, then total count, then oldest last-assigned day.
-            def sort_key(uid: int) -> Tuple[int, int, int]:
-                wk = weekly_assigned.get((uid, week_key), 0)
-                tot = total_assigned.get(uid, 0)
-                last = last_assigned_day.get(uid)
-                last_ord = last.toordinal() if last else -10**9
-                return (wk, tot, last_ord)
+                # Candidates are those who can work today and still have remaining_work.
+                candidates: List[int] = []
+                for uid in user_ids:
+                    if remaining_work.get(uid, 0) <= 0:
+                        continue
+                    ok, reason = candidate_ok_for_slot(uid, template_id, start_dt)
+                    if ok:
+                        candidates.append(uid)
+                    else:
+                        if reason:
+                            block_counts[reason] = block_counts.get(reason, 0) + 1
 
-            chosen_uid = sorted(candidates, key=sort_key)[0]
+                if not candidates:
+                    # Hard failure for minimum coverage.
+                    top_blocks = sorted(block_counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
+                    if top_blocks:
+                        errors.append(
+                            f"{day.isoformat()}: cannot fill slot '{t.name}' (top blocks: "
+                            + ", ".join([f"{k}={v}" for k, v in top_blocks])
+                            + ")"
+                        )
+                    else:
+                        errors.append(f"{day.isoformat()}: cannot fill slot '{t.name}'")
+                    continue
 
-            try:
-                create_assignment(
-                    user_id=chosen_uid,
-                    assignment_date=day,
-                    created_by=created_by,
-                    shift_template_id=template_id,
-                    is_off=False,
-                )
-                created_count += 1
-            except ValueError as e:
-                errors.append(f"{day.isoformat()}: user {chosen_uid} slot '{t.name}': {e}")
-                continue
+                def pick_key(uid: int) -> Tuple[int, int, int, int]:
+                    # Higher priority for must-work, then higher remaining_work (avoid underutilize),
+                    # then lower worked_days (avoid overutilize skew), then uid stable.
+                    must = 1 if user_must_work_today(uid) else 0
+                    return (-must, -remaining_work.get(uid, 0), worked_days.get(uid, 0), uid)
 
-            assigned_today[chosen_uid] = template_id
-            total_assigned[chosen_uid] = total_assigned.get(chosen_uid, 0) + 1
-            weekly_assigned[(chosen_uid, week_key)] = weekly_assigned.get((chosen_uid, week_key), 0) + 1
-            last_end_dt[chosen_uid] = end_dt
-            last_assigned_day[chosen_uid] = day
+                chosen_uid = sorted(candidates, key=pick_key)[0]
+                planned.setdefault((day, template_id), []).append(chosen_uid)
+                assigned_today.add(chosen_uid)
+                slot_heads[template_id] = slot_heads.get(template_id, 0) + 1
 
-        # If any slot couldn't be filled, still proceed to mark OFF days for the rest; caller will see errors.
+                # Update per-user state for this day assignment (but decrement quotas after day finished).
+                last_end_dt[chosen_uid] = end_dt
+                consecutive_work_days[chosen_uid] = consecutive_work_days.get(chosen_uid, 0) + 1
+                if is_night_shift(t.start_time, t.end_time):
+                    consecutive_night_shifts[chosen_uid] = consecutive_night_shifts.get(chosen_uid, 0) + 1
+                else:
+                    consecutive_night_shifts[chosen_uid] = 0
 
-        # Update consecutive counters based on whether each user worked today.
+            # Optional: stack extra workers evenly across slots (maximize manpower).
+            if fill_all_staff_each_day:
+                # Remaining candidates for today.
+                extra_candidates = [uid for uid in user_ids if uid not in assigned_today and not user_must_off_today(uid) and remaining_work.get(uid, 0) > 0]
+
+                # Determine target number of workers today based on remaining quotas:
+                # try to use as many as possible while still leaving enough days for remaining_off later.
+                # In practice: aim to work everyone unless they must be off.
+                for uid in sorted(extra_candidates, key=lambda u: (-remaining_work.get(u, 0), worked_days.get(u, 0), u)):
+                    # Pick the slot with the lowest headcount so far (even stacking), respecting max_people_per_slot if set.
+                    slot_order = sorted(shift_template_ids, key=lambda tid: (slot_heads.get(tid, 0),) + slot_sort_key(tid))
+                    placed = False
+                    for tid in slot_order:
+                        cap = per_slot_caps[shift_template_ids.index(tid)] if shift_template_ids.index(tid) < len(per_slot_caps) else (max_people_per_slot or 10**9)
+                        if max_people_per_slot is not None:
+                            cap = max_people_per_slot
+                        if slot_heads.get(tid, 0) >= cap:
+                            continue
+                        t = tmpl_by_id[tid]
+                        start_dt, end_dt = _shift_start_end_datetimes(day, t)
+                        ok, _reason = candidate_ok_for_slot(uid, tid, start_dt)
+                        if not ok:
+                            continue
+                        planned.setdefault((day, tid), []).append(uid)
+                        assigned_today.add(uid)
+                        slot_heads[tid] = slot_heads.get(tid, 0) + 1
+                        last_end_dt[uid] = end_dt
+                        consecutive_work_days[uid] = consecutive_work_days.get(uid, 0) + 1
+                        if is_night_shift(t.start_time, t.end_time):
+                            consecutive_night_shifts[uid] = consecutive_night_shifts.get(uid, 0) + 1
+                        else:
+                            consecutive_night_shifts[uid] = 0
+                        placed = True
+                        break
+                    if not placed:
+                        # Could not place this extra user today due to constraints; they’ll be OFF.
+                        continue
+
+            # Finalize day: decrement weekly quotas and set rest-for-next-day.
+            for uid in user_ids:
+                if uid in assigned_today:
+                    remaining_work[uid] = max(0, remaining_work.get(uid, 0) - 1)
+                    worked_days[uid] = worked_days.get(uid, 0) + 1
+                    # Mandatory rest applies the next day after reaching threshold.
+                    must_rest_next_day[uid] = consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD
+                else:
+                    # OFF day
+                    remaining_off[uid] = max(0, remaining_off.get(uid, 0) - 1)
+                    consecutive_work_days[uid] = 0
+                    consecutive_night_shifts[uid] = 0
+                    must_rest_next_day[uid] = False
+                    planned_off[(day, uid)] = True
+
+        # Repair: ensure exactly off_days_per_week OFF days when possible by removing only stacked assignments.
+        # If a user ended with remaining_off>0, they worked too much; drop their extra (non-min-coverage) assignments.
         for uid in user_ids:
-            if uid in assigned_today:
-                consecutive_work_days[uid] = consecutive_work_days.get(uid, 0) + 1
+            if remaining_off.get(uid, 0) <= 0:
+                continue
+            # Find days where user is stacked (slot has >1) and remove from the tail.
+            for day in week_dates:
+                if remaining_off.get(uid, 0) <= 0:
+                    break
+                for tid in shift_template_ids:
+                    key = (day, tid)
+                    uids = planned.get(key)
+                    if not uids or uid not in uids:
+                        continue
+                    # Only removable if not the first (minimum coverage) assignment in that slot.
+                    if uids and uids[0] == uid:
+                        continue
+                    # Remove one occurrence.
+                    planned[key] = [x for x in uids if x != uid]
+                    remaining_off[uid] = max(0, remaining_off.get(uid, 0) - 1)
+                    planned_off[(day, uid)] = True
+                    break
+
+    # Persist: create shift assignments and OFF days (one record per user/day).
+    for day in dates:
+        # Determine per-user shift assignment for this day (if multiple planned, pick the first slot they appear in).
+        assigned_user_to_tid: Dict[int, int] = {}
+        for tid in shift_template_ids:
+            for uid in planned.get((day, tid), []):
+                # One assignment per user/day; if multiple slots (shouldn’t happen), keep first.
+                assigned_user_to_tid.setdefault(uid, tid)
+        for uid in user_ids:
+            if uid in assigned_user_to_tid:
+                try:
+                    create_assignment(
+                        user_id=uid,
+                        assignment_date=day,
+                        created_by=created_by,
+                        shift_template_id=assigned_user_to_tid[uid],
+                        is_off=False,
+                    )
+                    created_count += 1
+                except ValueError as e:
+                    errors.append(f"{day.isoformat()}: user {uid} slot '{tmpl_by_id[assigned_user_to_tid[uid]].name}': {e}")
             else:
-                consecutive_work_days[uid] = 0
-
-        # Create OFF assignments for users not scheduled today.
-        for uid in user_ids:
-            if uid in assigned_today:
-                continue
-            try:
-                create_assignment(
-                    user_id=uid,
-                    assignment_date=day,
-                    created_by=created_by,
-                    shift_template_id=None,
-                    is_off=True,
-                )
-                created_count += 1
-            except ValueError as e:
-                errors.append(f"{day.isoformat()}: user {uid} OFF: {e}")
+                try:
+                    create_assignment(
+                        user_id=uid,
+                        assignment_date=day,
+                        created_by=created_by,
+                        shift_template_id=None,
+                        is_off=True,
+                    )
+                    created_count += 1
+                except ValueError as e:
+                    errors.append(f"{day.isoformat()}: user {uid} OFF: {e}")
 
     return {
         "created_count": created_count,

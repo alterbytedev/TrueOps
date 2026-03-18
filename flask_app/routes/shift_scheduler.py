@@ -551,6 +551,17 @@ def auto_assign():
         start_str = request.form.get("start_date", "").strip()
         end_str = request.form.get("end_date", "").strip()
         shift_template_ids = request.form.getlist("shift_template_ids", type=int)
+        off_days_per_week = request.form.get("off_days_per_week", type=int)
+        if off_days_per_week is None:
+            off_days_per_week = 2
+        if off_days_per_week < 0:
+            off_days_per_week = 0
+        if off_days_per_week > 6:
+            off_days_per_week = 6
+        fill_all_staff_each_day = request.form.get("fill_all_staff_each_day") == "1"
+        max_people_per_slot = request.form.get("max_people_per_slot", type=int)
+        if max_people_per_slot is not None and max_people_per_slot <= 0:
+            max_people_per_slot = None
 
         start_date = _parse_date(start_str)
         end_date = _parse_date(end_str)
@@ -585,6 +596,9 @@ def auto_assign():
             end_date=end_date,
             shift_template_ids=shift_template_ids,
             created_by=current_user.id,
+            off_days_per_week=off_days_per_week,
+            fill_all_staff_each_day=fill_all_staff_each_day,
+            max_people_per_slot=max_people_per_slot,
         )
         if result["errors"]:
             msg = "Created {} assignments for {} users. Errors: {}".format(

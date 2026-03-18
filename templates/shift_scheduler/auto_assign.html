@@ -48,6 +48,22 @@
                                     <input class="form-control" type="date" name="end_date" id="end_date" required>
                                 </div>
                             </section>
+                            <section class="shift-scheduler-section" role="group" aria-labelledby="section-rules">
+                                <h2 class="shift-scheduler-section-title" id="section-rules">
+                                    <i data-lucide="shield" aria-hidden="true"></i>
+                                    Rules
+                                </h2>
+                                <div class="form-group">
+                                    <label class="form-label" for="off_days_per_week">Off days per week (per person)</label>
+                                    <input class="form-control" type="number" name="off_days_per_week" id="off_days_per_week" min="0" max="6" step="1" value="2" required>
+                                    <p class="form-hint">Enforced strictly. If coverage cannot be filled while keeping these off days, auto-assign will leave some slots unfilled and show errors.</p>
+                                </div>
+                                <div class="form-group">
+                                    <div class="shift-scheduler-hint">
+                                        Night shifts are limited to 3 consecutive days; after that, a rest day is required.
+                                    </div>
+                                </div>
+                            </section>
                             <section class="shift-scheduler-section" role="group" aria-labelledby="section-staff">
                                 <h2 class="shift-scheduler-section-title" id="section-staff">
                                     <i data-lucide="users" aria-hidden="true"></i>
@@ -87,6 +103,18 @@
                                         {% endfor %}
                                     </select>
                                     <p class="form-hint">Select the shift slots that together cover 24 hours. Auto-assign will distribute operators across these slots and create off days automatically.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-checkbox-label">
+                                        <input type="checkbox" name="fill_all_staff_each_day" value="1" checked>
+                                        <span>Assign all selected staff each day (allow multiple people per shift slot)</span>
+                                    </label>
+                                    <p class="form-hint">When enabled, extra staff will be added into the same shift slot/day instead of being marked OFF.</p>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="max_people_per_slot">Max people per shift slot (optional)</label>
+                                    <input class="form-control" type="number" name="max_people_per_slot" id="max_people_per_slot" min="1" step="1" placeholder="Auto">
+                                    <p class="form-hint">Leave blank to auto-balance staff evenly across the selected shift slots each day.</p>
                                 </div>
                             </section>
                         </div>
