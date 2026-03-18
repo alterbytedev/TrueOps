@@ -161,21 +161,6 @@
                             <span class="shift-scheduler-stats-loading">Loading…</span>
                         </div>
                     </div>
-                    <div class="shift-scheduler-sidebar-card" role="region" aria-labelledby="sidebar-legend-heading">
-                        <h3 class="shift-scheduler-sidebar-title" id="sidebar-legend-heading">
-                            <i data-lucide="sparkles" aria-hidden="true"></i>
-                            Legend & Tips
-                        </h3>
-                        <ul class="shift-scheduler-sidebar-list">
-                            <li>Empty/unassigned slots are highlighted on the calendar.</li>
-                            <li>Click a date to assign a shift (managers). Use <strong>Month</strong> view to spot gaps.</li>
-                            {% if current_user_can_manage_shifts %}
-                            <li>You can manage shifts with <strong>Assign Shift</strong>, <strong>Templates</strong>, and <strong>Config</strong>.</li>
-                            {% else %}
-                            <li>If you need a change, contact a shift manager.</li>
-                            {% endif %}
-                        </ul>
-                    </div>
                 </aside>
             </div>
         </div>
@@ -291,6 +276,8 @@ function shiftSchedulerCalendar() {
             }
             this.calendar = new FullCalendar.Calendar(el, {
                 initialView: 'dayGridMonth',
+                // Ensure the calendar week starts on Monday.
+                firstDay: 1,
                 headerToolbar: false,
                 height: 'auto',
                 expandRows: true,
@@ -333,8 +320,13 @@ function shiftSchedulerCalendar() {
                 },
                 eventClick: function(arg) {
                     const id = arg.event.extendedProps?.assignmentId;
-                    // Managers can edit any assignment; operators can edit/delete only their own (server will enforce ownership).
-                    if (id && (canManageShifts || canEditSelfShifts)) {
+                    const props = arg.event.extendedProps || {};
+                    const eventUserId = props.userId ?? null;
+                    // Managers can edit any assignment; operators can edit/delete only their own.
+                    // Enforce ownership on the client too so we don't get "stuck" panels after a server redirect.
+                    const canEditThisEvent =
+                        !!id && (canManageShifts || (canEditSelfShifts && self.currentUserId && eventUserId === self.currentUserId));
+                    if (canEditThisEvent) {
                         self.editAssignmentId = id;
                         self.editPanelOpen = true;
                     }
@@ -359,7 +351,8 @@ function shiftSchedulerCalendar() {
                         templateName: props.templateName || props.shiftLabel || '',
                         assignmentId: props.assignmentId || null,
                         editUrl: props.assignmentId ? assignmentChangeUrlTemplate.replace('__ID__', props.assignmentId) : '',
-                        canEdit: canManageShifts || canEditSelfShifts
+                        // Show Edit action only when allowed for this specific event.
+                        canEdit: canManageShifts || (canEditSelfShifts && self.currentUserId && props.userId === self.currentUserId)
                     };
                 },
                 eventMouseLeave: function() {
