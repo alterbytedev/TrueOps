@@ -417,21 +417,21 @@ def assign():
                 is_off=is_off,
             )
         except ValueError as e:
-            flash(str(e))
             if request.headers.get("HX-Request"):
                 return render_template(
                     "shift_scheduler/_fragment_assign_result.html",
                     success=False,
                     message=str(e),
                 ), 200
+            flash(str(e))
             return redirect(url_for("shift_scheduler.assign"))
-        flash("Off day assigned." if is_off else "Shift assigned.")
         if request.headers.get("HX-Request"):
             return render_template(
                 "shift_scheduler/_fragment_assign_result.html",
                 success=True,
                 message="Off day assigned." if is_off else "Shift assigned.",
             ), 200
+        flash("Off day assigned." if is_off else "Shift assigned.")
         return redirect(url_for("shift_scheduler.index"))
     preset_date = request.args.get("date")
     if preset_date and _parse_date(preset_date) is None:

@@ -123,13 +123,22 @@
     </nav>
 
     {% block flash_messages %}
-    {% with messages = get_flashed_messages() %}
-    {% if messages %}
-    <div class="flash-messages flash-messages-info" role="alert" aria-live="polite" x-data="flashMessages()">
-        {% for message in messages %}
-        <div class="flash-message flash-message-info">
-            <span class="flash-message-text">{{ message }}</span>
-            <button type="button" class="flash-message-close" aria-label="Close message" @click="dismiss($el.closest('.flash-message'))">&times;</button>
+    {% with flashes = get_flashed_messages(with_categories=True) %}
+    {% if flashes %}
+    <div class="toast-stack" role="region" aria-label="Notifications" aria-live="polite" aria-relevant="additions removals" x-data="appToasts()">
+        {% for category, message in flashes %}
+        {% set cat = (category or 'info')|lower %}
+        {% set toast_category = cat if cat in ['success','info','warning','error'] else 'info' %}
+        {% set timeout_ms = 5200 if toast_category in ['info','success'] else 8200 %}
+        <div class="toast toast--{{ toast_category }}" role="status" data-timeout-ms="{{ timeout_ms }}"
+             x-init="mount($el)"
+             @mouseenter="pause($el)" @mouseleave="resume($el)"
+             @focusin="pause($el)" @focusout="resume($el)"
+             x-transition>
+            <div class="toast-body">
+                <span class="toast-text">{{ message }}</span>
+            </div>
+            <button type="button" class="toast-close" aria-label="Dismiss notification" @click="dismiss($el.closest('.toast'))">&times;</button>
         </div>
         {% endfor %}
     </div>
@@ -158,14 +167,142 @@
     <script src="{{ url_for('static', filename='js/vendor/lucide-0.460.0.min.js') }}"></script>
     <script>
         document.addEventListener('alpine:init', function () {
-            window.flashMessages = function () {
-                return {
-                    dismiss: function (flashEl) {
-                        var container = flashEl && flashEl.closest('.flash-messages');
-                        if (!container) return;
-                        flashEl.remove();
-                        if (!container.querySelectorAll('.flash-message').length) container.remove();
+            window.AppToast = (function () {
+                function ensureContainer() {
+                    var existing = document.querySelector('.toast-stack');
+                    if (existing) return existing;
+                    var container = document.createElement('div');
+                    container.className = 'toast-stack';
+                    container.setAttribute('role', 'region');
+                    container.setAttribute('aria-label', 'Notifications');
+                    container.setAttribute('aria-live', 'polite');
+                    container.setAttribute('aria-relevant', 'additions removals');
+                    document.body.appendChild(container);
+                    return container;
+                }
+
+                function getTimeoutMs(category) {
+                    return (category === 'error' || category === 'warning') ? 8200 : 5200;
+                }
+
+                function dismiss(toastEl) {
+                    if (!toastEl) return;
+                    pause(toastEl);
+                    toastEl.classList.add('is-leaving');
+                    var container = toastEl.closest('.toast-stack');
+                    var remove = function () {
+                        toastEl.removeEventListener('animationend', remove);
+                        if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+                        if (container && !container.querySelector('.toast')) container.remove();
+                    };
+                    toastEl.addEventListener('animationend', remove);
+                    setTimeout(remove, 450);
+                }
+
+                function pause(toastEl) {
+                    if (!toastEl) return;
+                    var t = toastEl.__toastTimerId;
+                    if (t) {
+                        clearTimeout(t);
+                        toastEl.__toastTimerId = null;
                     }
+                }
+
+                function schedule(toastEl) {
+                    if (!toastEl) return;
+                    if (toastEl.classList.contains('is-leaving')) return;
+                    if (toastEl.__toastTimerId) return;
+                    var ms = parseInt(toastEl.getAttribute('data-timeout-ms') || '5200', 10);
+                    if (!Number.isFinite(ms) || ms <= 0) ms = 5200;
+                    toastEl.__toastTimerId = setTimeout(function () { dismiss(toastEl); }, ms);
+                }
+
+                function resume(toastEl) {
+                    schedule(toastEl);
+                }
+
+                function push(opts) {
+                    opts = opts || {};
+                    var message = (opts.message || '').toString();
+                    if (!message) return;
+                    var category = (opts.category || 'info').toString().toLowerCase();
+                    if (['success', 'info', 'warning', 'error'].indexOf(category) === -1) category = 'info';
+
+                    var container = ensureContainer();
+                    var toastEl = document.createElement('div');
+                    toastEl.className = 'toast toast--' + category;
+                    toastEl.setAttribute('role', 'status');
+                    toastEl.setAttribute('data-timeout-ms', String(opts.timeoutMs || getTimeoutMs(category)));
+
+                    var body = document.createElement('div');
+                    body.className = 'toast-body';
+                    var text = document.createElement('span');
+                    text.className = 'toast-text';
+                    text.textContent = message;
+                    body.appendChild(text);
+
+                    var closeBtn = document.createElement('button');
+                    closeBtn.type = 'button';
+                    closeBtn.className = 'toast-close';
+                    closeBtn.setAttribute('aria-label', 'Dismiss notification');
+                    closeBtn.textContent = '×';
+                    closeBtn.addEventListener('click', function () { dismiss(toastEl); });
+
+                    toastEl.appendChild(body);
+                    toastEl.appendChild(closeBtn);
+
+                    toastEl.addEventListener('mouseenter', function () { pause(toastEl); });
+                    toastEl.addEventListener('mouseleave', function () { resume(toastEl); });
+                    toastEl.addEventListener('focusin', function () { pause(toastEl); });
+                    toastEl.addEventListener('focusout', function () { resume(toastEl); });
+
+                    container.appendChild(toastEl);
+                    schedule(toastEl);
+                }
+
+                return { push: push };
+            })();
+
+            window.appToasts = function () {
+                return {
+                    mount: function (toastEl) {
+                        if (!toastEl) return;
+                        this._schedule(toastEl);
+                    },
+                    pause: function (toastEl) {
+                        if (!toastEl) return;
+                        var t = toastEl.__toastTimerId;
+                        if (t) {
+                            clearTimeout(t);
+                            toastEl.__toastTimerId = null;
+                        }
+                    },
+                    resume: function (toastEl) {
+                        if (!toastEl) return;
+                        this._schedule(toastEl);
+                    },
+                    dismiss: function (toastEl) {
+                        if (!toastEl) return;
+                        this.pause(toastEl);
+                        toastEl.classList.add('is-leaving');
+                        var container = toastEl.closest('.toast-stack');
+                        var remove = function () {
+                            toastEl.removeEventListener('animationend', remove);
+                            toastEl.remove();
+                            if (container && !container.querySelector('.toast')) container.remove();
+                        };
+                        toastEl.addEventListener('animationend', remove);
+                        // Safety fallback if animationend doesn't fire.
+                        setTimeout(remove, 450);
+                    },
+                    _schedule: function (toastEl) {
+                        if (!toastEl) return;
+                        if (toastEl.classList.contains('is-leaving')) return;
+                        if (toastEl.__toastTimerId) return;
+                        var ms = parseInt(toastEl.getAttribute('data-timeout-ms') || '5200', 10);
+                        if (!Number.isFinite(ms) || ms <= 0) ms = 5200;
+                        toastEl.__toastTimerId = setTimeout(() => this.dismiss(toastEl), ms);
+                    },
                 };
             };
         });

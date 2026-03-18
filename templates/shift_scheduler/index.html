@@ -3,8 +3,7 @@
 {% block title %}Shift Scheduler{% endblock %}
 {% block body_class %}content-top shift-scheduler-page shift-scheduler-index-page{% endblock %}
 
-{# This page uses HTMX/JS for many actions; avoid generic Flask flash alerts. #}
-{% block flash_messages %}{% endblock %}
+{# Flash messages are rendered as toasts in base.html. #}
 
 {% block extra_css %}
 {# FullCalendar 6 injects its own styles via the JS bundle (no separate CSS file). #}
@@ -256,12 +255,31 @@ function shiftSchedulerCalendar() {
             document.body.addEventListener('htmx:afterSwap', function(ev) {
                 var t = ev.detail && ev.detail.target;
                 if (t && t.classList && t.classList.contains('assign-form-container') && t.querySelector && t.querySelector('[data-assign-result]')) {
+                    try {
+                        var resultEl = t.querySelector('[data-assign-result]');
+                        var status = (resultEl && resultEl.getAttribute('data-assign-result')) || 'info';
+                        var msgEl = resultEl && resultEl.querySelector ? resultEl.querySelector('.shift-assign-result-message') : null;
+                        var msg = msgEl ? (msgEl.textContent || '').trim() : '';
+                        var cat = (status === 'success') ? 'success' : (status === 'error' ? 'error' : 'info');
+                        if (msg && window.AppToast && typeof window.AppToast.push === 'function') {
+                            window.AppToast.push({ message: msg, category: cat });
+                        }
+                    } catch (e) { /* never break panel flow */ }
                     comp.closeAssignPanel();
                     comp.refetchEvents();
                     comp.refreshAnalytics();
                     if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
                 }
                 if (t && t.classList && t.classList.contains('edit-form-container') && t.querySelector && t.querySelector('[data-assign-edit-result]')) {
+                    try {
+                        var resultEl2 = t.querySelector('[data-assign-edit-result]');
+                        var msgEl2 = resultEl2 && resultEl2.querySelector ? resultEl2.querySelector('.shift-assign-result-message') : null;
+                        var msg2 = msgEl2 ? (msgEl2.textContent || '').trim() : '';
+                        var cat2 = (msgEl2 && msgEl2.classList && msgEl2.classList.contains('shift-assign-result-error')) ? 'error' : 'success';
+                        if (msg2 && window.AppToast && typeof window.AppToast.push === 'function') {
+                            window.AppToast.push({ message: msg2, category: cat2 });
+                        }
+                    } catch (e) { /* never break panel flow */ }
                     comp.closeEditPanel();
                     comp.refetchEvents();
                     comp.refreshAnalytics();
