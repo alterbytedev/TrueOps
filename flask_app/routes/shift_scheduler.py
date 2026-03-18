@@ -7,6 +7,7 @@ from functools import wraps
 from typing import Optional
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -998,3 +999,73 @@ def fragment_operator_week_summary():
         cursor = cursor + timedelta(days=7)
 
     return render_template("shift_scheduler/_fragment_operator_week_summary.html", weeks=weeks, month_start=month_start, month_end=month_end)
+
+
+@bp.route("/fragments/on-shift")
+@login_required
+def fragment_on_shift():
+    """
+    HTML fragment: operators currently on shift (based on current time).
+
+    Includes overnight shifts by evaluating assignments from (today - 1) through today.
+    """
+    cfg = get_shift_config()
+    tz_name = getattr(cfg, "timezone", None) or "UTC"
+    try:
+        tz = ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        tz = ZoneInfo("UTC")
+
+    now = datetime.now(tz)
+    today = now.date()
+    start_date = today - timedelta(days=1)
+
+    assignments = list_assignments(start_date=start_date, end_date=today)
+    if not assignments:
+        return render_template("shift_scheduler/_fragment_on_shift.html", people=[])
+
+    # Resolve shift templates once (avoid relationship lazy loads).
+    templates_by_id = {t.id: t for t in list_shift_templates()}
+    user_ids = {a.user_id for a in assignments}
+    users_by_id = {u.id: u for u in User.query.filter(User.id.in_(user_ids)).all()}
+
+    people: list[dict] = []
+    for a in assignments:
+        if getattr(a, "is_off", False):
+            continue
+        if not getattr(a, "shift_template_id", None):
+            continue
+
+        t = templates_by_id.get(a.shift_template_id)
+        if not t:
+            continue
+
+        shift_start = datetime.combine(a.date, t.start_time).replace(tzinfo=tz)
+        shift_end = datetime.combine(a.date, t.end_time).replace(tzinfo=tz)
+        if t.end_time <= t.start_time:
+            # Overnight / 24h template: shift ends next day.
+            shift_end = shift_end + timedelta(days=1)
+
+        # Start inclusive, end exclusive.
+        if not (shift_start <= now < shift_end):
+            continue
+
+        u = users_by_id.get(a.user_id)
+        if not u:
+            continue
+
+        people.append(
+            {
+                "username": u.username,
+                "phone_whatsapp": u.phone_whatsapp,
+                "teams_url": u.teams_url,
+                # Included only for stable ordering; template doesn't show it.
+                "_shift_start": shift_start,
+            }
+        )
+
+    people.sort(key=lambda p: p["_shift_start"])
+    for p in people:
+        p.pop("_shift_start", None)
+
+    return render_template("shift_scheduler/_fragment_on_shift.html", people=people)

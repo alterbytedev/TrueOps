@@ -318,6 +318,9 @@
                 var badgeWrapper = document.getElementById('notifications-badge-wrapper');
                 if (badgeWrapper && typeof htmx !== 'undefined') htmx.trigger(badgeWrapper, 'load');
             }
+            if (target.id === 'oncall-track') {
+                if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [target] });
+            }
         });
         document.body.addEventListener('notificationsMarkAllComplete', function () {
             var badgeWrapper = document.getElementById('notifications-badge-wrapper');

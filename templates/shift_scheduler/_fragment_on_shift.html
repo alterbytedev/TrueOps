@@ -1,0 +1,38 @@
+{% if people %}
+{% for p in people %}
+<div class="home-dashboard-oncall-person">
+    <span class="home-dashboard-oncall-name">{{ p.username }}</span>
+
+    {% if p.phone_whatsapp %}
+    <a href="https://wa.me/{{ p.phone_whatsapp | replace('+', '') | replace(' ', '') | replace('-', '') }}"
+       class="home-dashboard-oncall-link"
+       title="WhatsApp"
+       target="_blank"
+       rel="noopener noreferrer">
+        <span class="home-dashboard-oncall-icon home-dashboard-oncall-icon-wa" aria-hidden="true">
+            <i data-lucide="message-circle"></i>
+        </span>
+        <span>WhatsApp</span>
+    </a>
+    {% endif %}
+
+    {% if p.teams_url %}
+    <a href="{{ p.teams_url }}"
+       class="home-dashboard-oncall-link"
+       title="Chat in Microsoft Teams"
+       target="_blank"
+       rel="noopener noreferrer">
+        <span class="home-dashboard-oncall-icon home-dashboard-oncall-icon-teams" aria-hidden="true">
+            <i data-lucide="users"></i>
+        </span>
+        <span>Ms Teams</span>
+    </a>
+    {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="home-dashboard-oncall-person">
+    <span class="home-dashboard-oncall-name">No one on shift</span>
+</div>
+{% endif %}
+

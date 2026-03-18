@@ -956,3 +956,42 @@ Users and staff need optional per-account contact details (WhatsApp phone, Ms Te
 - `ruff check` passed.
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
 - `pytest -q` passed (84 tests).
+
+---
+## SPEC-Home-On-Shift-Widget-2026-03-19
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: In Progress
+- Priority: P2
+- Target date: 2026-03-19
+- Related files: `templates/home.html`, `flask_app/routes/shift_scheduler.py`, `templates/base.html`, `templates/shift_scheduler/_fragment_on_shift.html`
+
+### Problem Statement
+The home page currently shows a hardcoded “On Shift” scroller. It should instead display the staff/operators who are actually on shift at the current time, using Shift Scheduler assignments, and show WhatsApp / Ms Teams links when available.
+
+### Goals
+- Replace the hardcoded on-shift people list on `templates/home.html` with a live widget backed by `shift_scheduler`.
+- Compute “on shift” for the current time, including overnight shifts that span midnight.
+- Render WhatsApp and Ms Teams links only when the user has the corresponding contact fields populated.
+
+### Non-Goals
+- No real-time push updates (the widget loads on page load via HTMX).
+- No additional UI changes to the home page layout beyond replacing the data source.
+
+### Acceptance Criteria
+- Home “On Shift” scroller shows operators assigned to active shifts right now.
+- WhatsApp / Ms Teams links appear per user only if `phone_whatsapp` / `teams_url` are present.
+- If nobody is on shift, the widget shows “No one on shift”.
+- Lucide icons inside the fragment render correctly after HTMX loads it.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual verification:
+  - Log in as a staff role with shift viewing enabled.
+  - Ensure the home page “On Shift” widget populates with names and links.
+  - Ensure overnight shifts show up correctly (assignment from yesterday covers early hours today).
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
