@@ -395,6 +395,8 @@ Copy from [static/css/change_management.css](static/css/change_management.css) l
 - Roles: `viewer`, `operator`, `editor`, `change_approver_1`, `change_approver_2`, `admin`, `auditor`, `requestor` — see [docs/ROLES_AND_PERMISSIONS.md](ROLES_AND_PERMISSIONS.md)
 - Sign up: Disabled via Admin Panel → Site settings; `/signup` redirects to login when off
 - Notifications panel list loads on first open via HTMX; badge polls every 30s. CSRF required for mark-all (HTMX sends via form or header).
+- **HTMX fragments and `hx-push-url`**: Endpoints returning HTML partials (like `/fragments/list`) must check for the `HX-Request` header. If absent (e.g., a direct browser reload on a pushed URL), redirect back to the main page while preserving all query parameters. This ensures the user never accidentally views an unstyled HTML chunk without `base.html`.
+- **Alpine.js `x-data` JSON Escaping**: When passing Jinja strings into a double-quoted `x-data="{...}"` attribute using `|tojson`, you **must** append `|forceescape` (e.g., `{{ variable|tojson|forceescape }}`). Otherwise, values containing double quotes (or empty strings rendered as `""`) will prematurely close the HTML attribute, causing Alpine to fail with invalid syntax errors.
 
 ---
 

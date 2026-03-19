@@ -25,75 +25,77 @@
         </div>
       </header>
 
-      <div class="organizations-toolbar">
-        <form class="organizations-search-form" method="get" action="{{ url_for('organizations.organizations_index') }}">
-          <div class="form-group">
-            <label class="form-label" for="search">Search</label>
-            <input class="form-control" type="text" name="search" id="search" value="{{ search or '' }}" placeholder="ORG-INT-001 or legal name" />
-          </div>
-          <div class="organizations-filters">
-            <div class="form-group">
-              <label class="form-label" for="org_type">Type</label>
-              <select class="form-control form-select" name="org_type" id="org_type">
-                <option value="" {% if not org_type %}selected{% endif %}>All</option>
-                <option value="internal" {% if org_type == 'internal' %}selected{% endif %}>Internal</option>
-                <option value="external" {% if org_type == 'external' %}selected{% endif %}>External</option>
+      <form method="GET" action="{{ url_for('organizations.organizations_index') }}" class="organizations-index-filters"
+            x-data="{
+              search: {{ search|tojson|forceescape }},
+              type: {{ org_type|tojson|forceescape }},
+              status: {{ status|tojson|forceescape }},
+              perPage: {{ per_page|tojson|forceescape }},
+              defaultPerPage: 25,
+              resetUrl: {{ url_for('organizations.organizations_index')|tojson|forceescape }},
+              get hasActiveFilters() {
+                return (this.search && this.search.trim() !== '') ||
+                       (this.type !== '') ||
+                       (this.status !== '') ||
+                       (this.perPage !== this.defaultPerPage);
+              }
+            }"
+            x-ref="filterForm">
+          <input type="hidden" name="page" value="1">
+          <div class="organizations-filters-row" style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: nowrap;">
+              <div class="organizations-search-wrapper" style="position: relative; flex: 1 1 auto; min-width: 150px;">
+                  <i data-lucide="search" class="search-icon" aria-hidden="true" style="position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-muted);"></i>
+                  <input id="org-filter-q" name="search" type="search" placeholder="Search by Display ID or legal name…"
+                         class="form-control organizations-search-input"
+                         style="padding-left: 2.25rem; width: 100%;"
+                         x-model="search"
+                         autocomplete="off">
+              </div>
+              <select name="org_type" class="form-control form-select organizations-filter-select" x-model="type" style="flex: 0 0 auto; width: 130px;">
+                  <option value="">Any type</option>
+                  <option value="internal" {% if org_type == 'internal' %}selected{% endif %}>Internal</option>
+                  <option value="external" {% if org_type == 'external' %}selected{% endif %}>External</option>
               </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="status">Status</label>
-              <select class="form-control form-select" name="status" id="status">
-                <option value="" {% if not status %}selected{% endif %}>All</option>
-                <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
-                <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+              <select name="status" class="form-control form-select organizations-filter-select" x-model="status" style="flex: 0 0 auto; width: 130px;">
+                  <option value="">Any status</option>
+                  <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                  <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
               </select>
-            </div>
+              <div class="organizations-per-page-wrapper" style="display: flex; align-items: center; gap: 0.5rem; flex: 0 0 auto;">
+                  <span class="organizations-per-page-label text-sm text-muted">Per page</span>
+                  <select name="per_page" class="form-control form-select organizations-per-page-select" x-model="perPage" style="width: auto;">
+                      {% for opt in per_page_options %}
+                      <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>
+                      {% endfor %}
+                  </select>
+              </div>
+              <div class="organizations-filter-actions" x-show="hasActiveFilters" x-cloak x-transition style="flex: 0 0 auto;">
+                  <a :href="resetUrl" class="btn btn-secondary organizations-reset-btn" title="Clear all filters" style="padding: 0.375rem 0.75rem;">
+                      <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+                      <span>Reset</span>
+                  </a>
+              </div>
           </div>
 
-          <button type="submit" class="btn btn-primary">
-            <i data-lucide="filter" aria-hidden="true"></i>
-            Apply
-          </button>
-          <a href="{{ url_for('organizations.organizations_index') }}" class="btn btn-secondary">Reset</a>
-        </form>
-      </div>
-
-      <div class="organizations-table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Display ID</th>
-              <th>Type</th>
-              <th>Legal Name</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for org in organizations %}
-            <tr class="clickable-row" onclick="window.location.href='{{ url_for('organizations.organizations_view', org_id=org.id) }}'">
-              <td>{{ org.org_id_display }}</td>
-              <td>{{ org.org_type }}</td>
-              <td>{{ org.legal_name }}</td>
-              <td>{{ org.status }}</td>
-            </tr>
-            {% else %}
-            <tr>
-              <td colspan="4">No organizations found.</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <div class="organizations-pagination">
-        {% if has_prev %}
-          <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_index', search=search, org_type=org_type, status=status, page=page-1) }}">Prev</a>
-        {% endif %}
-        <span class="organizations-pagination-meta">Page {{ page }} / {{ total_pages }}</span>
-        {% if has_next %}
-          <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_index', search=search, org_type=org_type, status=status, page=page+1) }}">Next</a>
-        {% endif %}
-      </div>
+          <div class="organizations-list-htmx organizations-list-outer"
+               x-data="{ loading: false }"
+               @htmx:beforeRequest="loading = true"
+               @htmx:afterSwap="loading = false; lucide.createIcons({ nodes: document.getElementById('organizations-list') }); document.getElementById('organizations-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+               style="position: relative; min-height: 200px;">
+              <div x-show="loading" class="organizations-list-loading" x-cloak aria-hidden="true" style="position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; z-index: 10;">
+                  <span class="organizations-list-loading-spinner" aria-hidden="true"></span>
+                  <span>Loading…</span>
+              </div>
+              <div id="organizations-list"
+                   hx-get="{{ url_for('organizations.fragment_list') }}"
+                   hx-include="closest form"
+                   hx-trigger="change from:.organizations-filter-select delay:150ms, change from:.organizations-per-page-select delay:150ms, input from:.organizations-search-input delay:350ms"
+                   hx-swap="innerHTML"
+                   hx-push-url="true">
+                  {% include "organizations/_list_fragment.html" %}
+              </div>
+          </div>
+      </form>
 
       <footer class="organizations-footer">
         <div class="organizations-actions">

@@ -40,21 +40,24 @@ def _get_active_users():
 @admin_required()
 def organizations_index():
     search = (request.args.get("search") or "").strip() or None
-    org_type = (request.args.get("org_type") or "").strip() or None
-    status = (request.args.get("status") or "").strip() or None
+    org_type = (request.args.get("org_type") or "").strip() or ""
+    status = (request.args.get("status") or "").strip() or ""
     page = request.args.get("page", type=int, default=1)
     per_page = request.args.get("per_page", type=int, default=25)
 
     org_result = list_organizations(
-        search=search, org_type=org_type, status=status, page=page, per_page=per_page
+        search=search, org_type=org_type if org_type else None, status=status if status else None, page=page, per_page=per_page
     )
     internal_org_id = get_internal_org_id()
+
+    per_page_options = [10, 25, 50, 100]
 
     return render_template(
         "organizations/index.html",
         organizations=org_result["items"],
         total=org_result["total"],
         per_page=org_result["per_page"],
+        per_page_options=per_page_options,
         page=org_result["page"],
         has_next=org_result["has_next"],
         has_prev=org_result["has_prev"],
@@ -64,6 +67,48 @@ def organizations_index():
         org_type=org_type,
         status=status,
     )
+
+
+@bp.route("/organizations/fragments/list")
+@login_required
+@admin_required()
+def fragment_list():
+    if not request.headers.get("HX-Request"):
+        return redirect(
+            url_for(
+                "organizations.organizations_index",
+                search=request.args.get("search"),
+                org_type=request.args.get("org_type"),
+                status=request.args.get("status"),
+                page=request.args.get("page"),
+                per_page=request.args.get("per_page"),
+            )
+        )
+
+    search = (request.args.get("search") or "").strip() or None
+    org_type = (request.args.get("org_type") or "").strip() or ""
+    status = (request.args.get("status") or "").strip() or ""
+    page = request.args.get("page", type=int, default=1)
+    per_page = request.args.get("per_page", type=int, default=25)
+
+    org_result = list_organizations(
+        search=search, org_type=org_type if org_type else None, status=status if status else None, page=page, per_page=per_page
+    )
+
+    return render_template(
+        "organizations/_list_fragment.html",
+        organizations=org_result["items"],
+        total=org_result["total"],
+        per_page=org_result["per_page"],
+        page=org_result["page"],
+        has_next=org_result["has_next"],
+        has_prev=org_result["has_prev"],
+        total_pages=org_result["total_pages"],
+        search=search,
+        org_type=org_type,
+        status=status,
+    )
+
 
 
 @bp.route("/organizations/create", methods=["GET", "POST"])

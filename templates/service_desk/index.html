@@ -34,14 +34,14 @@
 
             <form method="GET" action="{{ url_for('service_desk.index') }}" class="service-desk-index-filters"
                   x-data="{
-                    search: {{ search|tojson }},
-                    type: {{ ticket_type|tojson }},
-                    priority: {{ priority|tojson }},
-                    status: {{ status|tojson }},
-                    sla: {{ sla|tojson }},
-                    perPage: {{ result['per_page']|tojson }},
+                    search: {{ search|tojson|forceescape }},
+                    type: {{ ticket_type|tojson|forceescape }},
+                    priority: {{ priority|tojson|forceescape }},
+                    status: {{ status|tojson|forceescape }},
+                    sla: {{ sla|tojson|forceescape }},
+                    perPage: {{ result['per_page']|tojson|forceescape }},
                     defaultPerPage: 12,
-                    resetUrl: {{ (url_for('service_desk.index', unassigned=1) if unassigned else url_for('service_desk.index'))|tojson }},
+                    resetUrl: {{ (url_for('service_desk.index', unassigned=1) if unassigned else url_for('service_desk.index'))|tojson|forceescape }},
                     get hasActiveFilters() {
                       return (this.search && this.search.trim() !== '') ||
                              (this.type !== '') ||

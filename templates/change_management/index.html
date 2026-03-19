@@ -40,10 +40,10 @@
 
             <form method="GET" action="{{ url_for('change_management.index') }}" class="change-mgmt-index-filters"
                   x-data="{
-                    search: {{ search|tojson }},
-                    severity: {{ severity|tojson }},
-                    status: {{ status|tojson }},
-                    perPage: {{ result['per_page']|tojson }},
+                    search: {{ search|tojson|forceescape }},
+                    severity: {{ severity|tojson|forceescape }},
+                    status: {{ status|tojson|forceescape }},
+                    perPage: {{ result['per_page']|tojson|forceescape }},
                     defaultPerPage: 12,
                     get hasActiveFilters() {
                       return (this.search && this.search.trim() !== '') ||

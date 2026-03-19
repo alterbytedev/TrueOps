@@ -1,0 +1,68 @@
+<div class="organizations-table-wrap" x-data="{ go(url) { if (url) location.href = url; } }">
+  <table class="table organizations-table">
+    <thead>
+      <tr>
+        <th>Display ID</th>
+        <th>Type</th>
+        <th>Legal Name</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for org in organizations %}
+      <tr class="clickable-row" data-href="{{ url_for('organizations.organizations_view', org_id=org.id) }}" role="button" tabindex="0" @click="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)" @keydown.enter.prevent="if (!$event.target.closest('a')) go($event.currentTarget.dataset.href)">
+        <td>{{ org.org_id_display }}</td>
+        <td>{{ 'Internal' if org.org_type == 'internal' else 'External' }}</td>
+        <td>{{ org.legal_name }}</td>
+        <td>
+          <span class="badge {% if org.status == 'active' %}badge-success{% else %}badge-secondary{% endif %}">{{ org.status.title() }}</span>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="4" class="organizations-empty-state" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+            <div class="empty-state-content">
+                <i data-lucide="building" style="margin-bottom: 1rem; width: 48px; height: 48px; opacity: 0.3;"></i>
+                <p style="margin-bottom: 0.5rem; font-weight: 500;">No organizations match your filters.</p>
+                <span class="text-sm">Try adjusting your filters or search term.</span>
+            </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if total > 0 %}
+{% set start_item = (page - 1) * per_page + 1 %}
+{% set end_item = [page * per_page, total]|min %}
+<div class="organizations-pagination" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border);">
+  <span class="organizations-pagination-meta text-muted text-sm">
+      Showing <strong>{{ start_item }}–{{ end_item }}</strong> of <strong>{{ total }}</strong>
+  </span>
+  <div class="organizations-pagination-links" style="display: flex; gap: 0.5rem;">
+      {% if has_prev %}
+      <a href="{{ url_for('organizations.fragment_list', search=search, org_type=org_type, status=status, per_page=per_page, page=page-1) }}"
+         class="btn btn-secondary btn-small"
+         hx-get="{{ url_for('organizations.fragment_list', search=search, org_type=org_type, status=status, per_page=per_page, page=page-1) }}"
+         hx-target="#organizations-list"
+         hx-swap="innerHTML"
+         hx-push-url="true"
+         style="min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem;">
+          <i data-lucide="chevron-left" aria-hidden="true" style="width: 16px; height: 16px;"></i> Previous
+      </a>
+      {% endif %}
+      {% if has_next %}
+      <a href="{{ url_for('organizations.fragment_list', search=search, org_type=org_type, status=status, per_page=per_page, page=page+1) }}"
+         class="btn btn-secondary btn-small"
+         hx-get="{{ url_for('organizations.fragment_list', search=search, org_type=org_type, status=status, per_page=per_page, page=page+1) }}"
+         hx-target="#organizations-list"
+         hx-swap="innerHTML"
+         hx-push-url="true"
+         style="min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.875rem;">
+          Next <i data-lucide="chevron-right" aria-hidden="true" style="width: 16px; height: 16px;"></i>
+      </a>
+      {% endif %}
+  </div>
+</div>
+{% endif %}
