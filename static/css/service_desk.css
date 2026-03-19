@@ -920,7 +920,6 @@ body.service-desk-edit-page .container .container {
     border-collapse: collapse;
     font-size: 0.6875rem;
     line-height: 1.35;
-    table-layout: fixed;
 }
 
 .service-desk-table th,
@@ -967,14 +966,10 @@ body.service-desk-edit-page .container .container {
 .service-desk-cell-title {
     font-weight: 600;
     min-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .service-desk-cell-title .service-desk-table-link {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: inline;
 }
 
 .service-desk-empty-state {

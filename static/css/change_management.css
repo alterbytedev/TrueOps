@@ -952,7 +952,6 @@ body.change-mgmt-edit-page .container .container {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.75rem;
-    table-layout: fixed;
 }
 
 .change-mgmt-index-table th,
@@ -1006,14 +1005,10 @@ body.change-mgmt-edit-page .container .container {
 .cell-title {
     font-weight: 600;
     min-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .cell-title a {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: inline;
 }
 
 .cell-severity {

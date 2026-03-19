@@ -214,6 +214,7 @@
                                 </div>
                                 {% else %}
                                 {# Incident or fallback: priority-based target and remaining #}
+                                {% if sla_state.target_seconds and sla_state.target_seconds > 0 %}
                                 <div class="sd-sla-inline-bar">
                                     <div class="sd-sla-progress-bar" title="{{ (active_seconds / sla_state.target_seconds * 100)|round(1) }}% consumed">
                                         {% set consumed_percent = (active_seconds / sla_state.target_seconds * 100)|round(0) %}
@@ -237,6 +238,12 @@
                                         </strong>
                                     </span>
                                 </div>
+                                {% else %}
+                                <div class="sd-sla-inline-metrics">
+                                    <span class="sd-sla-inline-metric"><em>Target</em><strong class="text-muted">—</strong></span>
+                                    <span class="sd-sla-inline-metric"><em>Remaining</em><strong class="text-muted">—</strong></span>
+                                </div>
+                                {% endif %}
                                 {% endif %}
                                 {% endif %}
                                 <div class="sd-sla-inline-timer">

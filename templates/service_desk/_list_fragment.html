@@ -24,7 +24,7 @@
                     {% if orgs and ticket.organization_id %}
                       {% set o = orgs.get(ticket.organization_id) %}
                       {% if o %}
-                        <span class="service-desk-badge service-desk-badge--type" title="Organization">{{ o.org_id_display }}</span>
+                        <span class="text-muted">· {{ o.org_id_display }}</span>
                       {% endif %}
                     {% endif %}
                 </td>
