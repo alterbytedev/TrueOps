@@ -799,22 +799,79 @@ else:
     cm_created_col = st.columns(1)[0]
     cm_created_col.metric("Created (period)", created_in_period, help="New change requests created in the selected period")
 
-    # Chart: CRs by status
-    st.write("**Change requests by status**")
-    cr_display = cr_df.copy()
-    cr_display["status_display"] = cr_df["status"].replace({
-        "draft": "Draft",
-        "approved_first_approval": "L1 Approved",
-        "approved_second_approval": "L2 Approved",
-        "complete": "Complete",
-    })
-    cr_display.loc[cr_df["rejected_at"].notna(), "status_display"] = "Rejected"
-    status_counts = cr_display["status_display"].value_counts().reset_index()
-    status_counts.columns = ["status", "count"]
-    if not status_counts.empty:
-        fig_cr = px.pie(status_counts, values="count", names="status", hole=0.4)
-        fig_cr.update_layout(height=320)
-        st.plotly_chart(fig_cr, use_container_width=True)
+    # Charts (side-by-side)
+    col_status, col_severity, col_creator = st.columns(3)
+
+    with col_status:
+        st.write("**Change requests by status**")
+        cr_display = cr_df.copy()
+        cr_display["status_display"] = cr_df["status"].replace({
+            "draft": "Draft",
+            "approved_first_approval": "L1 Approved",
+            "approved_second_approval": "L2 Approved",
+            "complete": "Complete",
+        })
+        cr_display.loc[cr_df["rejected_at"].notna(), "status_display"] = "Rejected"
+        status_counts = cr_display["status_display"].value_counts().reset_index()
+        status_counts.columns = ["status", "count"]
+        if not status_counts.empty:
+            fig_cr = px.pie(status_counts, values="count", names="status", hole=0.4)
+            fig_cr.update_layout(height=320)
+            st.plotly_chart(fig_cr, use_container_width=True)
+        else:
+            st.caption("No status data.")
+
+    with col_severity:
+        st.write("**Change Request by severity**")
+        if "severity" in cr_df.columns and not cr_df.empty:
+            severity_counts = cr_df["severity"].fillna("Unknown").value_counts().reset_index()
+            severity_counts.columns = ["severity", "count"]
+            if not severity_counts.empty:
+                fig_sev = px.pie(severity_counts, values="count", names="severity", hole=0.4)
+                fig_sev.update_layout(height=320)
+                st.plotly_chart(fig_sev, use_container_width=True)
+            else:
+                st.caption("No severity data.")
+        else:
+            st.caption("No severity column/data.")
+
+    with col_creator:
+        st.write("**Change request count by creator**")
+        st.caption("Created in selected period.")
+        if not cr_created_in_period.empty and "created_by" in cr_created_in_period.columns:
+            id_to_name = dict(zip(staff_df["id"], staff_df["username"])) if not staff_df.empty else {}
+            creator_counts = cr_created_in_period["created_by"].dropna().astype(int).value_counts().reset_index()
+            creator_counts.columns = ["created_by", "count"]
+            creator_counts["creator"] = creator_counts["created_by"].map(
+                lambda uid: id_to_name.get(uid, f"User {uid}")
+            )
+            creator_counts = creator_counts.sort_values("count", ascending=False)
+
+            top_k = 10
+            if len(creator_counts) > top_k:
+                top_df = creator_counts.head(top_k).copy()
+                others_count = int(creator_counts.iloc[top_k:]["count"].sum())
+                top_df = pd.concat(
+                    [top_df, pd.DataFrame([{"created_by": -1, "count": others_count, "creator": "Others"}])],
+                    ignore_index=True,
+                )
+            else:
+                top_df = creator_counts
+
+            if not top_df.empty:
+                fig_creator = px.bar(
+                    top_df,
+                    x="count",
+                    y="creator",
+                    orientation="h",
+                    labels={"count": "Count", "creator": "Creator"},
+                )
+                fig_creator.update_layout(height=320)
+                st.plotly_chart(fig_creator, use_container_width=True)
+            else:
+                st.caption("No creator data.")
+        else:
+            st.caption("No change requests created in this period.")
 
     # Trend: created / completed per day in period
     st.write("**Created vs completed in period (by day)**")
