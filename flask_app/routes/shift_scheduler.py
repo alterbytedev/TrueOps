@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime, time, timedelta
 from functools import wraps
-from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -34,29 +32,25 @@ from app_db.shift_scheduler import (
     update_shift_template,
 )
 from app_db.shift_scheduler_rules import (
+    MAX_CONSECUTIVE_WORK_DAYS,
+    MAX_WEEKLY_HOURS,
+    MIN_REST_BETWEEN_SHIFTS_HOURS,
+    MIN_WEEKLY_HOURS,
+    NIGHT_SHIFT_END,
+    NIGHT_SHIFT_START,
     NIGHT_SHIFT_THRESHOLD,
+    TARGET_WEEKLY_HOURS,
     can_add_day_off,
     check_rule_violations,
     find_hourly_coverage_gaps,
+    get_shift_duration_minutes,
     get_iso_week_bounds,
     is_night_shift,
+    is_overnight_shift,
 )
 from flask_app.routes.permissions import role_required
 
 bp = Blueprint("shift_scheduler", __name__, url_prefix="/shift-scheduler")
-
-def _debug_append_ndjson(log_path: str, payload: dict) -> None:
-    """
-    Append a single NDJSON line to log_path for runtime debug evidence.
-    Keep this extremely small to avoid impacting request latency.
-    """
-    try:
-        Path(log_path).parent.mkdir(parents=True, exist_ok=True)
-        with open(log_path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(payload, ensure_ascii=False) + "\n")
-    except Exception:
-        # Never break shift scheduler due to debug logging.
-        pass
 
 
 def _staff_required(fn):
@@ -198,23 +192,25 @@ def _shift_color(template_id: int, template_color: str | None) -> str:
     return palette[template_id % len(palette)]
 
 
+def _violation_messages_for_date(user_id: int, reference_date: date) -> list[str]:
+    """Return unique violation messages for a user's week, preserving order."""
+    violations = check_rule_violations(user_id, reference_date) or []
+    seen: set[str] = set()
+    messages: list[str] = []
+    for violation in violations:
+        message = str(violation.get("message") or "").strip()
+        if not message or message in seen:
+            continue
+        seen.add(message)
+        messages.append(message)
+    return messages
+
+
 @bp.route("/")
 @login_required
 @_staff_required
 def index():
     """Shift scheduler index: calendar and list."""
-    _debug_append_ndjson(
-        "/Users/ramadlana/Developer/JagoanSoft/TrueOps/.cursor/debug-d70a49.log",
-        {
-            "sessionId": "d70a49",
-            "runId": "debug",
-            "hypothesisId": "H1_mountOrInitNotRunning",
-            "location": "shift_scheduler.index",
-            "message": "index route hit",
-            "data": {"userAuthenticated": bool(current_user and getattr(current_user, "is_authenticated", False))},
-            "timestamp": datetime.utcnow().timestamp() * 1000,
-        },
-    )
     config = get_shift_config()
     templates = list_shift_templates()
     assignable_users = get_assignable_users() if current_user and getattr(current_user, "id", None) else []
@@ -282,7 +278,22 @@ def config():
 def templates_list():
     """List shift templates."""
     templates = list_shift_templates()
-    return render_template("shift_scheduler/templates_list.html", templates=templates)
+    templates_meta = {}
+    for t in templates:
+        overnight = is_overnight_shift(t)
+        templates_meta[t.id] = {
+            "is_night": is_night_shift(t.start_time, t.end_time),
+            "is_overnight": overnight,
+            "duration_hours": round(
+                get_shift_duration_minutes(t.start_time, t.end_time, overnight) / 60,
+                1,
+            ),
+        }
+    return render_template(
+        "shift_scheduler/templates_list.html",
+        templates=templates,
+        templates_meta=templates_meta,
+    )
 
 
 @bp.route("/templates/create", methods=["GET", "POST"])
@@ -295,6 +306,9 @@ def template_create():
         start_str = request.form.get("start_time", "").strip()
         end_str = request.form.get("end_time", "").strip()
         color = request.form.get("color", "").strip() or None
+        min_people = request.form.get("min_people", type=int)
+        max_people_raw = (request.form.get("max_people") or "").strip()
+        max_people = int(max_people_raw) if max_people_raw.isdigit() else None
         if not name:
             flash("Name is required.")
             return redirect(url_for("shift_scheduler.template_create"))
@@ -303,7 +317,18 @@ def template_create():
         if start_time is None or end_time is None:
             flash("Valid start and end time (HH:MM) are required.")
             return redirect(url_for("shift_scheduler.template_create"))
-        create_shift_template(name=name, start_time=start_time, end_time=end_time, color=color)
+        if min_people is None or min_people < 1:
+            min_people = 1
+        if max_people is not None and max_people < min_people:
+            max_people = min_people
+        create_shift_template(
+            name=name,
+            start_time=start_time,
+            end_time=end_time,
+            color=color,
+            min_people=min_people,
+            max_people=max_people,
+        )
         flash("Shift template created.")
         return redirect(url_for("shift_scheduler.templates_list"))
     return render_template("shift_scheduler/template_form.html", template=None)
@@ -323,6 +348,9 @@ def template_edit(template_id: int):
         start_str = request.form.get("start_time", "").strip()
         end_str = request.form.get("end_time", "").strip()
         color = request.form.get("color", "").strip() or None
+        min_people = request.form.get("min_people", type=int)
+        max_people_raw = (request.form.get("max_people") or "").strip()
+        max_people = int(max_people_raw) if max_people_raw.isdigit() else None
         if not name:
             flash("Name is required.")
             return redirect(url_for("shift_scheduler.template_edit", template_id=template_id))
@@ -331,12 +359,19 @@ def template_edit(template_id: int):
         if start_time is None or end_time is None:
             flash("Valid start and end time (HH:MM) are required.")
             return redirect(url_for("shift_scheduler.template_edit", template_id=template_id))
+        if min_people is None or min_people < 1:
+            min_people = 1
+        if max_people is not None and max_people < min_people:
+            max_people = min_people
         update_shift_template(
             template_id,
             name=name,
             start_time=start_time,
             end_time=end_time,
             color=color,
+            min_people=min_people,
+            max_people=max_people,
+            max_people_set=True,
         )
         flash("Shift template updated.")
         return redirect(url_for("shift_scheduler.templates_list"))
@@ -407,9 +442,17 @@ def assign():
             flash("Invalid shift template.")
             return redirect(url_for("shift_scheduler.assign"))
         # Allow day-off even when prior-day overnight shift extends into this date.
-        # Uses ignore_overnight=True so the overnight record is preserved.
         if is_off:
-            can_add_day_off(user_id, assignment_date, ignore_overnight=True)
+            can_off, off_error = can_add_day_off(user_id, assignment_date, ignore_overnight=False)
+            if not can_off:
+                if request.headers.get("HX-Request"):
+                    return render_template(
+                        "shift_scheduler/_fragment_assign_result.html",
+                        success=False,
+                        message=off_error or "Cannot add off day for this date.",
+                    ), 200
+                flash(off_error or "Cannot add off day for this date.")
+                return redirect(url_for("shift_scheduler.assign"))
         try:
             create_assignment(
                 user_id=user_id,
@@ -427,13 +470,17 @@ def assign():
                 ), 200
             flash(str(e))
             return redirect(url_for("shift_scheduler.assign"))
+        warnings = _violation_messages_for_date(user_id, assignment_date)
         if request.headers.get("HX-Request"):
             return render_template(
                 "shift_scheduler/_fragment_assign_result.html",
                 success=True,
                 message="Off day assigned." if is_off else "Shift assigned.",
+                warnings=warnings,
             ), 200
         flash("Off day assigned." if is_off else "Shift assigned.")
+        for warning in warnings:
+            flash(f"Rule warning: {warning}")
         return redirect(url_for("shift_scheduler.index"))
     preset_date = request.args.get("date")
     if preset_date and _parse_date(preset_date) is None:
@@ -457,6 +504,16 @@ def assignment_change(assignment_id: int):
         return redirect(url_for("shift_scheduler.index"))
     if request.method == "POST":
         if request.form.get("action") == "delete":
+            if getattr(current_user, "role", "viewer") == "operator":
+                msg = "Operators cannot delete assignments."
+                if request.headers.get("HX-Request"):
+                    return render_template(
+                        "shift_scheduler/_fragment_assignment_change_result.html",
+                        success=False,
+                        message=msg,
+                    ), 200
+                flash(msg)
+                return redirect(url_for("shift_scheduler.index"))
             delete_assignment(assignment_id)
             msg = "Assignment removed."
             if request.headers.get("HX-Request"):
@@ -471,7 +528,17 @@ def assignment_change(assignment_id: int):
         is_off = request.form.get("is_off") == "1"
         template_id = request.form.get("shift_template_id", type=int) or None
         if is_off:
-            can_add_day_off(a.user_id, a.date, ignore_overnight=True)
+            can_off, off_error = can_add_day_off(a.user_id, a.date, ignore_overnight=False)
+            if not can_off:
+                msg = off_error or "Cannot add off day for this date."
+                if request.headers.get("HX-Request"):
+                    return render_template(
+                        "shift_scheduler/_fragment_assignment_change_result.html",
+                        success=False,
+                        message=msg,
+                    ), 200
+                flash(msg)
+                return redirect(url_for("shift_scheduler.index"))
             update_assignment(assignment_id, is_off=True)
             msg = "Assignment set to off day."
         elif template_id and get_shift_template(template_id):
@@ -479,16 +546,25 @@ def assignment_change(assignment_id: int):
             msg = "Assignment updated."
         else:
             msg = "No changes made."
+        warnings = _violation_messages_for_date(a.user_id, a.date)
         if request.headers.get("HX-Request"):
             return render_template(
                 "shift_scheduler/_fragment_assignment_change_result.html",
                 success=True,
                 message=msg,
+                warnings=warnings,
             ), 200
         flash(msg)
+        for warning in warnings:
+            flash(f"Rule warning: {warning}")
         return redirect(url_for("shift_scheduler.index"))
     templates = list_shift_templates()
-    return render_template("shift_scheduler/assignment_change.html", assignment=a, templates=templates)
+    return render_template(
+        "shift_scheduler/assignment_change.html",
+        assignment=a,
+        templates=templates,
+        can_delete=getattr(current_user, "role", "viewer") in ("admin", "change_approver_1", "change_approver_2"),
+    )
 
 
 @bp.route("/fragments/assignment/<int:assignment_id>/change")
@@ -507,12 +583,17 @@ def fragment_assignment_change(assignment_id: int):
             message="Assignment not found.",
         ), 404
     templates = list_shift_templates()
-    return render_template("shift_scheduler/_fragment_assignment_change.html", assignment=a, templates=templates)
+    return render_template(
+        "shift_scheduler/_fragment_assignment_change.html",
+        assignment=a,
+        templates=templates,
+        can_delete=getattr(current_user, "role", "viewer") in ("admin", "change_approver_1", "change_approver_2"),
+    )
 
 
 @bp.route("/assignment/<int:assignment_id>/delete", methods=["POST"])
 @login_required
-@_self_edit_or_manage_assignment_required
+@_manage_required
 def assignment_delete(assignment_id: int):
     """Delete an assignment."""
     if delete_assignment(assignment_id):
@@ -602,34 +683,61 @@ def auto_assign():
         if off_days_per_week > 6:
             off_days_per_week = 6
         fill_all_staff_each_day = request.form.get("fill_all_staff_each_day") == "1"
-        max_people_per_slot = request.form.get("max_people_per_slot", type=int)
-        if max_people_per_slot is not None and max_people_per_slot <= 0:
-            max_people_per_slot = None
+        coverage_policy = request.form.get("coverage_policy", "coverage_first_soften").strip() or "coverage_first_soften"
+        coverage_first_soften = coverage_policy == "coverage_first_soften"
 
         start_date = _parse_date(start_str)
         end_date = _parse_date(end_str)
         if not user_ids:
             msg = "Select at least one staff."
             if request.headers.get("HX-Request"):
-                return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
+                return render_template(
+                    "shift_scheduler/_fragment_auto_assign_result.html",
+                    success=False,
+                    message=msg,
+                    title="Auto-assign could not start",
+                    details=[],
+                    tone="error",
+                ), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
         if not start_date or not end_date:
             msg = "Start and end date are required."
             if request.headers.get("HX-Request"):
-                return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
+                return render_template(
+                    "shift_scheduler/_fragment_auto_assign_result.html",
+                    success=False,
+                    message=msg,
+                    title="Auto-assign could not start",
+                    details=[],
+                    tone="error",
+                ), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
         if start_date > end_date:
             msg = "Start date must be before end date."
             if request.headers.get("HX-Request"):
-                return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
+                return render_template(
+                    "shift_scheduler/_fragment_auto_assign_result.html",
+                    success=False,
+                    message=msg,
+                    title="Auto-assign could not start",
+                    details=[],
+                    tone="error",
+                ), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
         if not shift_template_ids:
             msg = "Select at least one shift template slot."
             if request.headers.get("HX-Request"):
-                return render_template("shift_scheduler/_fragment_auto_assign_result.html", success=False, message=msg), 200
+                return render_template(
+                    "shift_scheduler/_fragment_auto_assign_result.html",
+                    success=False,
+                    message=msg,
+                    title="Auto-assign could not start",
+                    details=[],
+                    tone="error",
+                ), 200
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
 
@@ -641,21 +749,47 @@ def auto_assign():
             created_by=current_user.id,
             off_days_per_week=off_days_per_week,
             fill_all_staff_each_day=fill_all_staff_each_day,
-            max_people_per_slot=max_people_per_slot,
+            coverage_first_soften=coverage_first_soften,
         )
+        warnings = list(result.get("warnings", []))
+        diagnostics = list(result.get("diagnostics", []))
         if result["errors"]:
-            msg = "Created {} assignments for {} users. Errors: {}".format(
-                result["created_count"], result["user_count"], "; ".join(result["errors"][:5])
+            msg = "Created {} assignments for {} users, but some shifts could not be fully covered.".format(
+                result["created_count"], result["user_count"]
             )
+            details = list(result["errors"][:5])
             if len(result["errors"]) > 5:
-                msg += " …"
+                details.append("More issues were found. Narrow the date range to review details week by week.")
+            if warnings:
+                details.extend(warnings[:2])
+            if diagnostics:
+                relaxed = [d for d in diagnostics if d.get("phase") == "fallback"]
+                if relaxed:
+                    details.append(f"Coverage-first fallback was used {len(relaxed)} time(s).")
+            details.append("Tip: add more staff, reduce minimum people per shift, or lower off-days per week.")
+            tone = "warning"
+        elif warnings:
+            msg = "Created {} assignments for {} users with coverage-first fallback.".format(
+                result["created_count"], result["user_count"]
+            )
+            details = list(warnings[:5])
+            if diagnostics:
+                relaxed = [d for d in diagnostics if d.get("phase") == "fallback"]
+                if relaxed:
+                    details.append(f"Fallback placements: {len(relaxed)}")
+            tone = "warning"
         else:
             msg = "Created {} assignments for {} users.".format(result["created_count"], result["user_count"])
+            details = []
+            tone = "success"
         if request.headers.get("HX-Request"):
             return render_template(
                 "shift_scheduler/_fragment_auto_assign_result.html",
                 success=result["created_count"] > 0,
                 message=msg,
+                title="Auto-assign completed",
+                details=details,
+                tone=tone,
             ), 200
         flash(msg)
         return redirect(url_for("shift_scheduler.index"))
@@ -663,6 +797,14 @@ def auto_assign():
         "shift_scheduler/auto_assign.html",
         templates=templates,
         assignable_users=assignable_users,
+        night_shift_threshold=NIGHT_SHIFT_THRESHOLD,
+        max_consecutive_work_days=MAX_CONSECUTIVE_WORK_DAYS,
+        max_weekly_hours=MAX_WEEKLY_HOURS,
+        min_weekly_hours=MIN_WEEKLY_HOURS,
+        target_weekly_hours=TARGET_WEEKLY_HOURS,
+        min_rest_hours=MIN_REST_BETWEEN_SHIFTS_HOURS,
+        night_shift_start=NIGHT_SHIFT_START.strftime("%H:%M"),
+        night_shift_end=NIGHT_SHIFT_END.strftime("%H:%M"),
     )
 
 
@@ -671,22 +813,6 @@ def auto_assign():
 @_staff_required
 def api_assignments():
     """JSON: assignments in date range for FullCalendar. Optional user_id filters to that user (My Schedule)."""
-    _debug_append_ndjson(
-        "/Users/ramadlana/Developer/JagoanSoft/TrueOps/.cursor/debug-d70a49.log",
-        {
-            "sessionId": "d70a49",
-            "runId": "debug",
-            "hypothesisId": "H5_elMissingOrFullCalendarUndefined",
-            "location": "shift_scheduler.api_assignments",
-            "message": "api_assignments route hit",
-            "data": {
-                "start": request.args.get("start"),
-                "end": request.args.get("end"),
-                "user_id": request.args.get("user_id"),
-            },
-            "timestamp": datetime.utcnow().timestamp() * 1000,
-        },
-    )
     start_date = _parse_date(request.args.get("start"))
     end_date = _parse_date(request.args.get("end"))
     user_id_param = request.args.get("user_id", type=int)

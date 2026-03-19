@@ -45,11 +45,15 @@ def ensure_shift_scheduler_tables() -> None:
                     name VARCHAR(100) NOT NULL,
                     start_time TIME NOT NULL,
                     end_time TIME NOT NULL,
-                    color VARCHAR(20)
+                    color VARCHAR(20),
+                    min_people INTEGER NOT NULL DEFAULT 1,
+                    max_people INTEGER
                 )
                 """
             )
         )
+        conn.execute(text("ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS min_people INTEGER NOT NULL DEFAULT 1"))
+        conn.execute(text("ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS max_people INTEGER"))
         conn.execute(
             text(
                 """
@@ -141,9 +145,24 @@ def create_shift_template(
     start_time: time,
     end_time: time,
     color: str | None = None,
+    min_people: int = 1,
+    max_people: int | None = None,
 ) -> ShiftTemplate:
     """Create a shift template."""
-    t = ShiftTemplate(name=name, start_time=start_time, end_time=end_time, color=color)
+    safe_min_people = max(1, int(min_people or 1))
+    safe_max_people = max_people
+    if safe_max_people is not None:
+        safe_max_people = max(1, int(safe_max_people))
+        if safe_max_people < safe_min_people:
+            safe_max_people = safe_min_people
+    t = ShiftTemplate(
+        name=name,
+        start_time=start_time,
+        end_time=end_time,
+        color=color,
+        min_people=safe_min_people,
+        max_people=safe_max_people,
+    )
     db.session.add(t)
     db.session.commit()
     return t
@@ -156,6 +175,9 @@ def update_shift_template(
     start_time: time | None = None,
     end_time: time | None = None,
     color: str | None = None,
+    min_people: int | None = None,
+    max_people: int | None = None,
+    max_people_set: bool = False,
 ) -> ShiftTemplate | None:
     """Update shift template. Returns the template or None if not found."""
     t = ShiftTemplate.query.get(template_id)
@@ -169,6 +191,15 @@ def update_shift_template(
         t.end_time = end_time
     if color is not None:
         t.color = color
+    if min_people is not None:
+        t.min_people = max(1, int(min_people))
+    if max_people_set:
+        if max_people is None:
+            t.max_people = None
+        else:
+            t.max_people = max(1, int(max_people))
+    if min_people is not None and t.max_people is not None and t.max_people < t.min_people:
+        t.max_people = t.min_people
     db.session.commit()
     return t
 
@@ -502,7 +533,7 @@ def auto_distribute_for_period(
     created_by: int,
     off_days_per_week: int = 2,
     fill_all_staff_each_day: bool = False,
-    max_people_per_slot: int | None = None,
+    coverage_first_soften: bool = False,
 ) -> dict:
     """
     Distribute operators across multiple shift slots per day.
@@ -511,10 +542,10 @@ def auto_distribute_for_period(
       creates OFF day assignments for the remaining users.
     - When fill_all_staff_each_day=True, distributes all selected users across the selected slots each day,
       allowing multiple users to share the same shift slot/day.
-    - max_people_per_slot optionally caps how many users can be assigned into a given slot/day.
+    - min/max capacity is taken from each selected shift template.
     - Overwrites existing assignments for ALL users in the date range.
 
-    Returns dict: {created_count, user_count, errors}
+    Returns dict: {created_count, user_count, errors, warnings, diagnostics}
     """
     from app_db.shift_scheduler_rules import (
         MAX_CONSECUTIVE_WORK_DAYS,
@@ -523,74 +554,115 @@ def auto_distribute_for_period(
         is_night_shift,
     )
 
+    def _result(
+        *,
+        created_count: int,
+        user_count: int,
+        errors: list[str],
+        warnings: list[str] | None = None,
+        diagnostics: list[dict[str, object]] | None = None,
+    ) -> dict:
+        return {
+            "created_count": created_count,
+            "user_count": user_count,
+            "errors": errors,
+            "warnings": warnings or [],
+            "diagnostics": diagnostics or [],
+        }
+
     if not user_ids:
-        return {"created_count": 0, "user_count": 0, "errors": ["Select at least one staff."]}
+        return _result(created_count=0, user_count=0, errors=["Select at least one staff."])
     if not shift_template_ids:
-        return {"created_count": 0, "user_count": len(user_ids), "errors": ["Select at least one shift template slot."]}
+        return _result(
+            created_count=0,
+            user_count=len(user_ids),
+            errors=["Select at least one shift template slot."],
+        )
 
     # Validate users are assignable.
     assignable_ids = {u.id for u in get_assignable_users()}
     invalid_users = [uid for uid in user_ids if uid not in assignable_ids]
     if invalid_users:
-        return {"created_count": 0, "user_count": 0, "errors": ["Invalid or non-assignable user selected."]}
+        return _result(created_count=0, user_count=0, errors=["Invalid or non-assignable user selected."])
 
     # Validate templates exist.
     templates = ShiftTemplate.query.filter(ShiftTemplate.id.in_(set(shift_template_ids))).all()
     tmpl_by_id: dict[int, ShiftTemplate] = {t.id: t for t in templates}
     missing_templates = [tid for tid in shift_template_ids if tid not in tmpl_by_id]
     if missing_templates:
-        return {"created_count": 0, "user_count": len(user_ids), "errors": ["Invalid shift template selected."]}
+        return _result(
+            created_count=0,
+            user_count=len(user_ids),
+            errors=["Invalid shift template selected."],
+        )
 
     dates = _iter_dates_inclusive(start_date, end_date)
     if not dates:
-        return {"created_count": 0, "user_count": len(user_ids), "errors": ["Invalid date range."]}
+        return _result(created_count=0, user_count=len(user_ids), errors=["Invalid date range."])
 
     # Coverage feasibility: 1 assignment per user per day; slots can optionally stack multiple users.
     slots_per_day = len(shift_template_ids)
     if slots_per_day <= 0:
-        return {"created_count": 0, "user_count": len(user_ids), "errors": ["Select at least one shift template slot."]}
+        return _result(
+            created_count=0,
+            user_count=len(user_ids),
+            errors=["Select at least one shift template slot."],
+        )
 
-    if not fill_all_staff_each_day and slots_per_day > len(user_ids):
-        return {
-            "created_count": 0,
-            "user_count": len(user_ids),
-            "errors": [f"Not enough staff: {slots_per_day} shift slots/day but only {len(user_ids)} selected."],
-        }
+    per_slot_min: dict[int, int] = {
+        tid: max(1, int(tmpl_by_id[tid].min_people or 1))
+        for tid in shift_template_ids
+    }
+    per_slot_max: dict[int, int] = {}
+    for tid in shift_template_ids:
+        max_people = tmpl_by_id[tid].max_people
+        min_people = per_slot_min[tid]
+        if max_people is None:
+            per_slot_max[tid] = 10**9
+        else:
+            per_slot_max[tid] = max(min_people, int(max_people))
 
-    if max_people_per_slot is not None and max_people_per_slot < 1:
-        max_people_per_slot = None
+    min_required_per_day = sum(per_slot_min.values())
+    if not fill_all_staff_each_day and min_required_per_day > len(user_ids):
+        return _result(
+            created_count=0,
+            user_count=len(user_ids),
+            errors=[f"Not enough staff: need at least {min_required_per_day} people/day but only {len(user_ids)} selected."],
+        )
 
     if off_days_per_week < 0:
         off_days_per_week = 0
     if off_days_per_week > 6:
         off_days_per_week = 6
-    max_work_days_per_week = max(0, 7 - off_days_per_week)
-
-    # Feasibility signal (week capacity): each user can work at most max_work_days_per_week days/week, and each
-    # slot/day needs at least one user to have full coverage. If this fails, we'll still run (creating OFF days
-    # as required), but we will expect some unfilled slots and surface a summary error.
+    # Feasibility signal (week capacity) uses effective per-week off-day target prorated to the actual
+    # number of days present in that week segment.
     by_week: dict[date, int] = {}
     for d in dates:
         wk = _week_key_monday(d)
         by_week[wk] = by_week.get(wk, 0) + 1
     impossible_weeks: list[str] = []
+    warnings: list[str] = []
     for wk, days_in_week in sorted(by_week.items()):
-        required = days_in_week * slots_per_day
-        available = len(user_ids) * max_work_days_per_week
+        effective_off_days = int(round(off_days_per_week * (days_in_week / 7.0)))
+        effective_off_days = max(0, min(days_in_week, effective_off_days))
+        target_work_days = max(0, days_in_week - effective_off_days)
+        required = days_in_week * min_required_per_day
+        available = len(user_ids) * target_work_days
         if required > available:
             week_end = wk + timedelta(days=days_in_week - 1)
             impossible_weeks.append(
                 f"{wk.isoformat()}–{week_end.isoformat()}: need {required} slots but capacity is {available} "
-                f"({len(user_ids)} staff × {max_work_days_per_week} workdays/week)"
+                f"({len(user_ids)} staff × {target_work_days} workdays/{days_in_week}-day week segment)"
             )
 
     errors: list[str] = []
     if impossible_weeks:
-        errors.append("Some weeks cannot be fully covered with the selected off-days/week; expect unfilled slots.")
-        errors.extend(impossible_weeks[:3])
+        warnings.append("Some weeks cannot be fully covered with selected staffing and off-days target.")
+        warnings.extend(impossible_weeks[:3])
         if len(impossible_weeks) > 3:
-            errors.append("…")
+            warnings.append("…")
     created_count = 0
+    diagnostics: list[dict[str, object]] = []
 
     # Overwrite-all semantics: delete all assignments in range for everyone.
     delete_assignments_in_range(start_date=start_date, end_date=end_date)
@@ -620,10 +692,12 @@ def auto_distribute_for_period(
         week_dates = sorted(dates_by_week[wk])
         week_len = len(week_dates)
 
-        # Quotas: exactly off_days_per_week OFF days (=> target work days).
-        target_work_days = max(0, week_len - off_days_per_week)
+        # Quotas: prorated off-days for partial weeks.
+        effective_off_days = int(round(off_days_per_week * (week_len / 7.0)))
+        effective_off_days = max(0, min(week_len, effective_off_days))
+        target_work_days = max(0, week_len - effective_off_days)
         remaining_work: dict[int, int] = dict.fromkeys(user_ids, target_work_days)
-        remaining_off: dict[int, int] = dict.fromkeys(user_ids, off_days_per_week)
+        remaining_off: dict[int, int] = dict.fromkeys(user_ids, effective_off_days)
 
         # Track weekly workdays assigned (count days with any shift assigned).
         worked_days: dict[int, int] = dict.fromkeys(user_ids, 0)
@@ -632,15 +706,11 @@ def auto_distribute_for_period(
         for day_idx, day in enumerate(week_dates):
             days_left_in_week = week_len - day_idx
 
-            # Determine today per-slot caps (stacking uses all working users, spread evenly).
+            # Determine today per-slot caps.
             if fill_all_staff_each_day:
-                if max_people_per_slot is not None:
-                    per_slot_caps = [max_people_per_slot for _ in shift_template_ids]
-                else:
-                    # We’ll compute “desired total workers today” after min coverage selection.
-                    per_slot_caps = [10**9 for _ in shift_template_ids]  # effectively unlimited
+                per_slot_caps = {tid: per_slot_max[tid] for tid in shift_template_ids}
             else:
-                per_slot_caps = [1 for _ in shift_template_ids]
+                per_slot_caps = {tid: per_slot_min[tid] for tid in shift_template_ids}
 
             # Track who is already assigned today.
             assigned_today: set = set()
@@ -679,90 +749,183 @@ def auto_distribute_for_period(
                 day_start_dt: datetime,
                 *,
                 assigned_today=assigned_today,
+                relax: set[str] | None = None,
             ) -> tuple[bool, str | None]:
+                relax = relax or set()
                 if uid in assigned_today:
                     return False, "already_assigned_today"
-                if user_must_off_today(uid):
+                if user_must_off_today(uid) and "must_off_today" not in relax:
                     return False, "must_off_today"
                 t = tmpl_by_id[template_id]
                 is_night = is_night_shift(t.start_time, t.end_time)
                 # Enforce max consecutive work days.
-                if consecutive_work_days.get(uid, 0) >= MAX_CONSECUTIVE_WORK_DAYS:
+                if (
+                    consecutive_work_days.get(uid, 0) >= MAX_CONSECUTIVE_WORK_DAYS
+                    and "max_consecutive_work_days" not in relax
+                ):
                     return False, "max_consecutive_work_days"
                 # Block further night if already at threshold.
-                if is_night and consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD:
+                if (
+                    is_night
+                    and consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD
+                    and "night_threshold_reached" not in relax
+                ):
                     return False, "night_threshold_reached"
                 # Rest constraint.
                 le = last_end_dt.get(uid)
                 if le is not None:
                     rest_hours = (day_start_dt - le).total_seconds() / 3600
-                    if rest_hours < float(MIN_REST_BETWEEN_SHIFTS_HOURS):
+                    if rest_hours < float(MIN_REST_BETWEEN_SHIFTS_HOURS) and "min_rest" not in relax:
                         return False, "min_rest"
                 return True, None
 
-            # Fill minimum coverage (1 per slot).
+            # Fill minimum coverage (min_people per slot).
             block_counts: dict[str, int] = {}
-            for _slot_idx, template_id in sorted(
+            day_shift_times: dict[int, tuple[datetime, datetime]] = {
+                tid: _shift_start_end_datetimes(day, tmpl_by_id[tid]) for tid in shift_template_ids
+            }
+            for template_id in [
+                tid for _slot_idx, tid in sorted(
                 enumerate(shift_template_ids),
                 key=lambda x: slot_sort_key(x[1]),
-            ):
+            )]:
                 t = tmpl_by_id[template_id]
-                start_dt, end_dt = _shift_start_end_datetimes(day, t)
+                start_dt, end_dt = day_shift_times[template_id]
+                min_people_for_slot = per_slot_min[template_id]
 
-                # Candidates are those who can work today and still have remaining_work.
-                candidates: list[int] = []
-                for uid in user_ids:
-                    if remaining_work.get(uid, 0) <= 0:
-                        continue
-                    ok, reason = candidate_ok_for_slot(uid, template_id, start_dt)
-                    if ok:
-                        candidates.append(uid)
-                    else:
-                        if reason:
-                            block_counts[reason] = block_counts.get(reason, 0) + 1
+                for _ in range(min_people_for_slot):
+                    # Candidates are those who can work today and still have remaining_work.
+                    candidates: list[int] = []
+                    for uid in user_ids:
+                        if remaining_work.get(uid, 0) <= 0:
+                            continue
+                        ok, reason = candidate_ok_for_slot(uid, template_id, start_dt)
+                        if ok:
+                            candidates.append(uid)
+                        else:
+                            if reason:
+                                block_counts[reason] = block_counts.get(reason, 0) + 1
 
-                if not candidates:
-                    # Hard failure for minimum coverage.
-                    top_blocks = sorted(block_counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
-                    if top_blocks:
-                        errors.append(
-                            f"{day.isoformat()}: cannot fill slot '{t.name}' (top blocks: "
-                            + ", ".join([f"{k}={v}" for k, v in top_blocks])
-                            + ")"
+                    if not candidates:
+                        chosen_uid = None
+                        fallback_reason = None
+                        if coverage_first_soften:
+                            relax_steps = [
+                                ("relaxed_min_rest", {"min_rest"}),
+                                ("relaxed_consecutive_limit", {"min_rest", "max_consecutive_work_days"}),
+                                (
+                                    "relaxed_off_quota",
+                                    {"min_rest", "max_consecutive_work_days", "must_off_today"},
+                                ),
+                                (
+                                    "relaxed_night_threshold",
+                                    {
+                                        "min_rest",
+                                        "max_consecutive_work_days",
+                                        "must_off_today",
+                                        "night_threshold_reached",
+                                    },
+                                ),
+                            ]
+                            for reason_label, relax_set in relax_steps:
+                                relaxed_candidates: list[int] = []
+                                for uid in user_ids:
+                                    ok, _reason = candidate_ok_for_slot(uid, template_id, start_dt, relax=relax_set)
+                                    if ok:
+                                        relaxed_candidates.append(uid)
+                                if relaxed_candidates:
+                                    chosen_uid = relaxed_candidates[0]
+                                    fallback_reason = reason_label
+                                    break
+                        if chosen_uid is None:
+                            # Hard failure for minimum coverage.
+                            top_blocks = sorted(block_counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
+                            if top_blocks:
+                                err = (
+                                    f"{day.isoformat()}: cannot fill slot '{t.name}' to minimum {min_people_for_slot} "
+                                    "(top blocks: "
+                                    + ", ".join([f"{k}={v}" for k, v in top_blocks])
+                                    + ")"
+                                )
+                            else:
+                                err = f"{day.isoformat()}: cannot fill slot '{t.name}' to minimum {min_people_for_slot}"
+                            errors.append(err)
+                            diagnostics.append(
+                                {
+                                    "day": day.isoformat(),
+                                    "slot": t.name,
+                                    "minimum_required": min_people_for_slot,
+                                    "assigned": slot_heads.get(template_id, 0),
+                                    "phase": "strict",
+                                    "relaxation": None,
+                                    "top_blocks": [f"{k}={v}" for k, v in top_blocks],
+                                    "message": err,
+                                }
+                            )
+                            break
+                        diagnostics.append(
+                            {
+                                "day": day.isoformat(),
+                                "slot": t.name,
+                                "minimum_required": min_people_for_slot,
+                                "assigned": slot_heads.get(template_id, 0) + 1,
+                                "phase": "fallback",
+                                "relaxation": fallback_reason,
+                                "top_blocks": [],
+                                "message": f"{day.isoformat()}: filled '{t.name}' using {fallback_reason}",
+                            }
+                        )
+                        warnings.append(
+                            f"{day.isoformat()}: slot '{t.name}' used coverage-first fallback ({fallback_reason})."
                         )
                     else:
-                        errors.append(f"{day.isoformat()}: cannot fill slot '{t.name}'")
-                    continue
+                        def _slot_flexibility(
+                            uid: int,
+                            *,
+                            slot_heads=slot_heads,
+                            per_slot_caps=per_slot_caps,
+                            day_shift_times=day_shift_times,
+                        ) -> int:
+                            score = 0
+                            for tid in shift_template_ids:
+                                if slot_heads.get(tid, 0) >= per_slot_caps[tid]:
+                                    continue
+                                day_start_dt = day_shift_times[tid][0]
+                                ok, _reason = candidate_ok_for_slot(uid, tid, day_start_dt)
+                                if ok:
+                                    score += 1
+                            return score
 
-                def pick_key(
-                    uid: int,
-                    *,
-                    user_must_work_today=user_must_work_today,
-                    remaining_work=remaining_work,
-                    worked_days=worked_days,
-                ) -> tuple[int, int, int, int]:
-                    # Higher priority for must-work, then higher remaining_work (avoid underutilize),
-                    # then lower worked_days (avoid overutilize skew), then uid stable.
-                    must = 1 if user_must_work_today(uid) else 0
-                    return (
-                        -must,
-                        -remaining_work.get(uid, 0),
-                        worked_days.get(uid, 0),
-                        uid,
-                    )
+                        def pick_key(
+                            uid: int,
+                            *,
+                            user_must_work_today=user_must_work_today,
+                            remaining_work=remaining_work,
+                            worked_days=worked_days,
+                        ) -> tuple[int, int, int, int, int]:
+                            # Prioritize hard-to-place users first to reduce later dead-ends.
+                            must = 1 if user_must_work_today(uid) else 0
+                            flexibility = _slot_flexibility(uid)
+                            return (
+                                -must,
+                                flexibility,
+                                -remaining_work.get(uid, 0),
+                                worked_days.get(uid, 0),
+                                uid,
+                            )
 
-                chosen_uid = sorted(candidates, key=pick_key)[0]
-                planned.setdefault((day, template_id), []).append(chosen_uid)
-                assigned_today.add(chosen_uid)
-                slot_heads[template_id] = slot_heads.get(template_id, 0) + 1
+                        chosen_uid = sorted(candidates, key=pick_key)[0]
+                    planned.setdefault((day, template_id), []).append(chosen_uid)
+                    assigned_today.add(chosen_uid)
+                    slot_heads[template_id] = slot_heads.get(template_id, 0) + 1
 
-                # Update per-user state for this day assignment (but decrement quotas after day finished).
-                last_end_dt[chosen_uid] = end_dt
-                consecutive_work_days[chosen_uid] = consecutive_work_days.get(chosen_uid, 0) + 1
-                if is_night_shift(t.start_time, t.end_time):
-                    consecutive_night_shifts[chosen_uid] = consecutive_night_shifts.get(chosen_uid, 0) + 1
-                else:
-                    consecutive_night_shifts[chosen_uid] = 0
+                    # Update per-user state for this day assignment (but decrement quotas after day finished).
+                    last_end_dt[chosen_uid] = end_dt
+                    consecutive_work_days[chosen_uid] = consecutive_work_days.get(chosen_uid, 0) + 1
+                    if is_night_shift(t.start_time, t.end_time):
+                        consecutive_night_shifts[chosen_uid] = consecutive_night_shifts.get(chosen_uid, 0) + 1
+                    else:
+                        consecutive_night_shifts[chosen_uid] = 0
 
             # Optional: stack extra workers evenly across slots (maximize manpower).
             if fill_all_staff_each_day:
@@ -773,17 +936,15 @@ def auto_distribute_for_period(
                 # try to use as many as possible while still leaving enough days for remaining_off later.
                 # In practice: aim to work everyone unless they must be off.
                 for uid in sorted(extra_candidates, key=lambda u: (-remaining_work.get(u, 0), worked_days.get(u, 0), u)):
-                    # Pick the slot with the lowest headcount so far (even stacking), respecting max_people_per_slot if set.
+                    # Pick the slot with the lowest headcount so far (even stacking), respecting per-template max_people.
                     slot_order = sorted(shift_template_ids, key=lambda tid: (slot_heads.get(tid, 0),) + slot_sort_key(tid))
                     placed = False
                     for tid in slot_order:
-                        cap = per_slot_caps[shift_template_ids.index(tid)] if shift_template_ids.index(tid) < len(per_slot_caps) else (max_people_per_slot or 10**9)
-                        if max_people_per_slot is not None:
-                            cap = max_people_per_slot
+                        cap = per_slot_caps[tid]
                         if slot_heads.get(tid, 0) >= cap:
                             continue
                         t = tmpl_by_id[tid]
-                        start_dt, end_dt = _shift_start_end_datetimes(day, t)
+                        start_dt, end_dt = day_shift_times[tid]
                         ok, _reason = candidate_ok_for_slot(uid, tid, start_dt)
                         if not ok:
                             continue
@@ -878,5 +1039,7 @@ def auto_distribute_for_period(
         "created_count": created_count,
         "user_count": len(user_ids),
         "errors": errors,
+        "warnings": warnings,
+        "diagnostics": diagnostics,
     }
 

@@ -37,6 +37,7 @@ from app_db.change_management import (
     add_comment,
     add_comment_attachments,
     cleanup_orphaned_files,
+    close_change_request,
     create_change_request,
     delete_change_request,
     delete_change_request_attachment,
@@ -84,18 +85,27 @@ SEVERITY_CHOICES = ("low", "medium", "high")
 
 
 def _can_edit(cr, user) -> bool:
-    """Admin/approval1/approval2 can always edit. Owner can edit only when status is draft."""
+    """Admin/approval1/approval2 can always edit. Owner can edit only when status is open."""
     if not user or not user.is_authenticated:
         return False
     role = getattr(user, "role", "viewer")
     if can_change_full_crud(role):
         return True
-    return cr.created_by == user.id and cr.status == "draft"
+    return cr.created_by == user.id and cr.status == "open"
 
 
 def _can_mark_complete(cr, user) -> bool:
-    """Creator, admin, operator, editor, approval1, or approval2 can mark approved change requests as complete."""
+    """Creator, admin, operator, editor, approval1, or approval2 can mark approved change requests as resolved."""
     if not user or not user.is_authenticated or cr.status != "approved_second_approval":
+        return False
+    if cr.created_by == user.id:
+        return True
+    return can_mark_change_complete(getattr(user, "role", "viewer"))
+
+
+def _can_close(cr, user) -> bool:
+    """Creator, admin, operator, editor, approval1, or approval2 can close resolved requests."""
+    if not user or not user.is_authenticated or cr.status != "resolved":
         return False
     if cr.created_by == user.id:
         return True
@@ -352,7 +362,7 @@ def view(request_id: int):
                 "event_type": "creation",
                 "created_at": cr.created_at,
                 "performed_by_id": cr.created_by,
-                "new_status": "draft",
+                "new_status": "open",
             }
         ]
     else:
@@ -404,6 +414,7 @@ def view(request_id: int):
         rejector_name=rejector.username if rejector else None,
         can_edit=_can_edit(cr, current_user),
         can_mark_complete=_can_mark_complete(cr, current_user),
+        can_close=_can_close(cr, current_user),
         is_admin=is_admin(user_role),
         is_change_mgmt_staff=is_change_mgmt_staff,
         valid_statuses=VALID_STATUSES,
@@ -609,7 +620,7 @@ def reject2(request_id: int):
     if not cr:
         flash("Cannot reject: invalid request or wrong status.")
     else:
-        flash("Change request rejected and reverted to draft.")
+        flash("Change request rejected and reverted to open.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
 
@@ -621,17 +632,35 @@ def mark_complete(request_id: int):
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
     if not _can_mark_complete(cr, current_user):
-        flash("Access denied: only creator, admin, approval1, or approval2 can mark approved requests as complete.")
+        flash("Access denied: only creator, admin, approval1, or approval2 can mark approved requests as resolved.")
         return redirect(url_for("change_management.view", request_id=request_id))
     completion_notes = (request.form.get("completion_notes") or "").strip()
     if not completion_notes:
-        flash("Completion notes are required when marking as complete.")
+        flash("Completion notes are required when marking as resolved.")
         return redirect(url_for("change_management.view", request_id=request_id))
     result = mark_change_request_complete(request_id, user_id=current_user.id, completion_notes=completion_notes)
     if not result:
-        flash("Cannot mark complete: invalid request or status is not Approved - Second Approval.")
+        flash("Cannot mark resolved: invalid request or status is not Approved - Second Approval.")
     else:
-        flash("Change request marked as complete.")
+        flash("Change request marked as resolved.")
+    return redirect(url_for("change_management.view", request_id=request_id))
+
+
+@bp.route("/change-management/close/<int:request_id>", methods=["POST"])
+@login_required
+def close(request_id: int):
+    cr = get_change_request_by_id(request_id)
+    if not cr:
+        flash("Change request not found.")
+        return redirect(url_for("change_management.index"))
+    if not _can_close(cr, current_user):
+        flash("Access denied: only creator, admin, approval1, or approval2 can close resolved requests.")
+        return redirect(url_for("change_management.view", request_id=request_id))
+    result = close_change_request(request_id, user_id=current_user.id)
+    if not result:
+        flash("Cannot close request: invalid request or status is not Resolved.")
+    else:
+        flash("Change request closed.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
 

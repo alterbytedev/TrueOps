@@ -108,15 +108,13 @@ def _is_requestor(user):
 def _can_edit(ticket, user):
     if not user or not user.is_authenticated:
         return False
+    if ticket.status != "open":
+        return False
     if _is_requestor(user):
         return False
     if _is_staff(user):
         return True
-    if ticket.requester_id == user.id and ticket.status in {
-        "open",
-        "pending",
-        "in_progress",
-    }:
+    if ticket.requester_id == user.id:
         return True
     return ticket.assignee_id == user.id
 

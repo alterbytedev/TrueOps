@@ -450,7 +450,7 @@ if not staff_df.empty:
         cr_created_weighted = my_cr_created["severity"].map(_cr_severity_weight).sum() if not my_cr_created.empty and "severity" in my_cr_created.columns else (float(cr_created) * _cr_severity_weight("medium"))
         cr_l1 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval1") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
         cr_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
-        cr_complete_ev = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
+        cr_complete_ev = cr_activity_period[(cr_activity_period["event_type"] == "resolved") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         cr_completed = len(cr_complete_ev)
         cr_completed_weighted = sum(_cr_severity_weight(cr_severity_map.get(cid, "medium")) for cid in cr_complete_ev["change_request_id"]) if not cr_complete_ev.empty else 0.0
         docs_created = len(docs_in_period[docs_in_period["created_by"] == uid]) if not docs_in_period.empty else 0
@@ -515,7 +515,7 @@ sd_open = 0
 if not sd_tickets.empty:
     sd_open = len(sd_tickets[sd_tickets["status"].isin(["open", "in_progress", "pending"])])
 
-cm_in_progress_statuses = ["draft", "approved_first_approval", "approved_second_approval"]
+cm_in_progress_statuses = ["open", "approved_first_approval", "approved_second_approval"]
 cm_open = 0
 if not cr_df.empty:
     cm_open = len(cr_df[(cr_df["status"].isin(cm_in_progress_statuses)) & (cr_df["rejected_at"].isna())])
@@ -531,7 +531,7 @@ if not sd_tickets.empty:
 
 cm_completed_in_period = 0
 if not cr_df.empty:
-    completed = cr_df[cr_df["status"] == "complete"]
+    completed = cr_df[cr_df["status"] == "resolved"]
     if not completed.empty:
         mask = (completed["updated_at"] >= period_start) & (completed["updated_at"] <= period_end)
         cm_completed_in_period = mask.sum()
@@ -781,10 +781,10 @@ if cr_df.empty:
 else:
     in_progress = len(cr_df[(cr_df["status"].isin(cm_in_progress_statuses)) & (cr_df["rejected_at"].isna())])
     rejected_total = cr_df["rejected_at"].notna().sum()
-    completed_total = (cr_df["status"] == "complete").sum()
+    completed_total = (cr_df["status"] == "resolved").sum()
     rejected_in_period = (cr_df["rejected_at"] >= period_start) & (cr_df["rejected_at"] <= period_end)
     rejected_in_period = rejected_in_period.sum()
-    completed = cr_df[cr_df["status"] == "complete"]
+    completed = cr_df[cr_df["status"] == "resolved"]
     completed_in_period = 0
     if not completed.empty:
         completed_in_period = ((completed["updated_at"] >= period_start) & (completed["updated_at"] <= period_end)).sum()
@@ -806,10 +806,11 @@ else:
         st.write("**Change requests by status**")
         cr_display = cr_df.copy()
         cr_display["status_display"] = cr_df["status"].replace({
-            "draft": "Draft",
+            "open": "Open",
             "approved_first_approval": "L1 Approved",
             "approved_second_approval": "L2 Approved",
-            "complete": "Complete",
+            "resolved": "Resolved",
+            "closed": "Closed",
         })
         cr_display.loc[cr_df["rejected_at"].notna(), "status_display"] = "Rejected"
         status_counts = cr_display["status_display"].value_counts().reset_index()
@@ -878,7 +879,7 @@ else:
     cr_period = cr_df[(cr_df["created_at"] >= period_start) & (cr_df["created_at"] <= period_end)].copy()
     cr_period["created_date"] = cr_period["created_at"].dt.date
     created_daily = cr_period.groupby("created_date").size().reset_index(name="created")
-    completed_cr = cr_df[cr_df["status"] == "complete"]
+    completed_cr = cr_df[cr_df["status"] == "resolved"]
     if not completed_cr.empty:
         completed_cr = completed_cr[(completed_cr["updated_at"] >= period_start) & (completed_cr["updated_at"] <= period_end)].copy()
         completed_cr["completed_date"] = completed_cr["updated_at"].dt.date
@@ -906,7 +907,7 @@ else:
         # L1/L2 in period from activity log
         approved_l1 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval1") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
         approved_l2 = len(cr_activity_period[(cr_activity_period["event_type"] == "approval2") & (cr_activity_period["performed_by_id"] == uid)]) if not cr_activity_period.empty else 0
-        complete_events = cr_activity_period[(cr_activity_period["event_type"] == "complete") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
+        complete_events = cr_activity_period[(cr_activity_period["event_type"] == "resolved") & (cr_activity_period["performed_by_id"] == uid)] if not cr_activity_period.empty else pd.DataFrame()
         completed_count = len(complete_events)
         completed_weighted = sum(_cr_severity_weight(cr_severity_map.get(cid, "medium")) for cid in complete_events["change_request_id"]) if not complete_events.empty else 0.0
         my_created_cr = cr_created_in_period[cr_created_in_period["created_by"] == uid] if not cr_created_in_period.empty else pd.DataFrame()

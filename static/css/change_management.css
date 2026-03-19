@@ -36,7 +36,7 @@
     color: var(--destructive);
 }
 
-.change-mgmt-status-draft {
+.change-mgmt-status-open {
     background: var(--muted);
     color: var(--muted-foreground);
 }
@@ -51,9 +51,14 @@
     color: var(--status-success-dark);
 }
 
-.change-mgmt-status-complete {
+.change-mgmt-status-resolved {
     background: color-mix(in srgb, var(--status-success) 15%, transparent);
     color: var(--status-success-dark);
+}
+
+.change-mgmt-status-closed {
+    background: color-mix(in srgb, var(--muted) 75%, transparent);
+    color: var(--foreground);
 }
 
 .change-mgmt-status-rejected {
@@ -1261,7 +1266,7 @@ body.change-mgmt-edit-page .container .container {
     color: var(--destructive);
 }
 
-.change-mgmt-view-hero .change-mgmt-status-draft {
+.change-mgmt-view-hero .change-mgmt-status-open {
     background: var(--muted);
     border-color: var(--border);
     color: var(--muted-foreground);
@@ -1274,10 +1279,16 @@ body.change-mgmt-edit-page .container .container {
 }
 
 .change-mgmt-view-hero .change-mgmt-status-approved_second_approval,
-.change-mgmt-view-hero .change-mgmt-status-complete {
+.change-mgmt-view-hero .change-mgmt-status-resolved {
     background: color-mix(in srgb, var(--status-success) 10%, var(--background));
     border-color: color-mix(in srgb, var(--status-success) 20%, transparent);
     color: var(--status-success-dark);
+}
+
+.change-mgmt-view-hero .change-mgmt-status-closed {
+    background: color-mix(in srgb, var(--muted) 80%, var(--background));
+    border-color: var(--border);
+    color: var(--foreground);
 }
 
 .change-mgmt-toolbar-actions-group {
@@ -1493,10 +1504,15 @@ body.change-mgmt-edit-page .container .container {
     transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.change-mgmt-stepper-progress-draft { width: 0; }
-.change-mgmt-stepper-progress-approved_first_approval { width: 33.33%; }
-.change-mgmt-stepper-progress-approved_second_approval { width: 66.66%; }
-.change-mgmt-stepper-progress-complete { 
+.change-mgmt-stepper-progress-open { width: 0; }
+.change-mgmt-stepper-progress-approved_first_approval { width: 25%; }
+.change-mgmt-stepper-progress-approved_second_approval { width: 50%; }
+.change-mgmt-stepper-progress-resolved {
+    width: 75%;
+    background: var(--status-success);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--status-success) 30%, transparent);
+}
+.change-mgmt-stepper-progress-closed {
     width: 100%;
     background: var(--status-success);
     box-shadow: 0 0 10px color-mix(in srgb, var(--status-success) 30%, transparent);
@@ -2165,11 +2181,18 @@ body.change-mgmt-edit-page .container .container {
     color: var(--muted-foreground);
 }
 
-.change-mgmt-timeline-item--complete .change-mgmt-timeline-item-marker {
+.change-mgmt-timeline-item--resolved .change-mgmt-timeline-item-marker {
     background: var(--status-success);
     border-color: var(--status-success);
     color: white;
     box-shadow: 0 0 0 4px var(--background), 0 0 10px color-mix(in srgb, var(--status-success) 20%, transparent);
+}
+
+.change-mgmt-timeline-item--closed .change-mgmt-timeline-item-marker {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--background);
+    box-shadow: 0 0 0 4px var(--background), 0 0 10px color-mix(in srgb, var(--foreground) 20%, transparent);
 }
 
 .change-mgmt-timeline-item--rejection .change-mgmt-timeline-item-marker {

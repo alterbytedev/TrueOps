@@ -32,6 +32,7 @@
                       hx-target="#auto-assign-result"
                       hx-swap="innerHTML">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="coverage_policy" value="coverage_first_soften">
                     <div class="shift-scheduler-grid">
                         <div class="shift-scheduler-main">
                             <section class="shift-scheduler-section" role="group" aria-labelledby="section-range">
@@ -56,11 +57,11 @@
                                 <div class="form-group">
                                     <label class="form-label" for="off_days_per_week">Off days per week (per person)</label>
                                     <input class="form-control" type="number" name="off_days_per_week" id="off_days_per_week" min="0" max="6" step="1" value="2" required>
-                                    <p class="form-hint">Enforced strictly. If coverage cannot be filled while keeping these off days, auto-assign will leave some slots unfilled and show errors.</p>
+                                    <p class="form-hint">Primary target. When strict scheduling cannot fully cover minimum staffing, coverage-first fallback may temporarily soften constraints and report warnings.</p>
                                 </div>
                                 <div class="form-group">
                                     <div class="shift-scheduler-hint">
-                                        Night shifts are limited to 3 consecutive days; after that, a rest day is required.
+                                        Night shifts ({{ night_shift_start }}–{{ night_shift_end }}) are limited to {{ night_shift_threshold }} consecutive days; after that, a rest day is required.
                                     </div>
                                 </div>
                             </section>
@@ -99,31 +100,29 @@
                                     <label class="form-label" for="shift_template_ids">Shift templates used each day</label>
                                     <select class="form-control form-select" name="shift_template_ids" id="shift_template_ids" multiple size="6" required>
                                         {% for t in templates %}
-                                        <option value="{{ t.id }}" selected>{{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }})</option>
+                                        <option value="{{ t.id }}" selected>
+                                            {{ t.name }} ({{ t.start_time.strftime('%H:%M') }}–{{ t.end_time.strftime('%H:%M') }}) · min {{ t.min_people }}{% if t.max_people %} / max {{ t.max_people }}{% else %} / max unlimited{% endif %}
+                                        </option>
                                         {% endfor %}
                                     </select>
-                                    <p class="form-hint">Select the shift slots that together cover 24 hours. Auto-assign will distribute operators across these slots and create off days automatically.</p>
+                                    <p class="form-hint">Select shift slots. Each selected template enforces its own min/max people settings during auto-assign.</p>
                                 </div>
                                 <div class="form-group">
                                     <label class="form-checkbox-label">
                                         <input type="checkbox" name="fill_all_staff_each_day" value="1" checked>
                                         <span>Assign all selected staff each day (allow multiple people per shift slot)</span>
                                     </label>
-                                    <p class="form-hint">When enabled, extra staff will be added into the same shift slot/day instead of being marked OFF.</p>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="max_people_per_slot">Max people per shift slot (optional)</label>
-                                    <input class="form-control" type="number" name="max_people_per_slot" id="max_people_per_slot" min="1" step="1" placeholder="Auto">
-                                    <p class="form-hint">Leave blank to auto-balance staff evenly across the selected shift slots each day.</p>
+                                    <p class="form-hint">When enabled, extra staff are stacked into slots up to each template max; minimum coverage is always enforced first.</p>
                                 </div>
                             </section>
                         </div>
                         <aside class="shift-scheduler-sidebar">
                             <div class="shift-scheduler-sidebar-card">
                                 <h3 class="shift-scheduler-sidebar-title"><i data-lucide="info" aria-hidden="true"></i> Info</h3>
-                                <p class="shift-scheduler-hint">Select a date range, the operators to schedule, and the shift slots that cover 24 hours. Auto-assign will distribute coverage so each day has every slot filled, and create off days for the remaining operators. Existing assignments in the date range will be replaced.</p>
+                                <p class="shift-scheduler-hint">Select a date range, the operators to schedule, and the shift slots that cover 24 hours. Auto-assign prioritizes filling each template minimum every day while always respecting template min/max capacity. Existing assignments in the date range will be replaced.</p>
+                                <p class="shift-scheduler-hint">Rule targets: {{ min_weekly_hours }}-{{ max_weekly_hours }}h per week (target ~{{ target_weekly_hours }}h), max {{ max_consecutive_work_days }} consecutive work days, and at least {{ min_rest_hours }}h rest between shifts.</p>
                             </div>
-                            <div id="auto-assign-result" class="shift-scheduler-sidebar-card shift-auto-assign-result-card" role="region" aria-live="polite">
+                            <div id="auto-assign-result" class="shift-scheduler-sidebar-card shift-auto-assign-result-card shift-auto-assign-result-card--wide" role="region" aria-live="polite">
                                 {# HTMX swaps result fragment here #}
                             </div>
                         </aside>

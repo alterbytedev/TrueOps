@@ -321,7 +321,7 @@ def create_change_request(
         attachment_filename=attachment_filename,
         organization_id=organization_id,
         is_customer_visible=is_customer_visible,
-        status="draft",
+        status="open",
         created_by=created_by,
     )
     from app_db.base import db
@@ -331,7 +331,7 @@ def create_change_request(
         cr_id=cr.id,
         event_type="creation",
         performed_by_id=created_by,
-        new_status="draft",
+        new_status="open",
     )
     db.session.commit()
 
@@ -447,6 +447,16 @@ def ensure_change_request_status_migration():
                 "UPDATE change_requests SET status = 'approved_second_approval' WHERE status = 'ready'"
             )
         )
+        conn.execute(
+            text(
+                "UPDATE change_requests SET status = 'open' WHERE status = 'draft'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_requests SET status = 'resolved' WHERE status = 'complete'"
+            )
+        )
         # Update change_request_activity table
         conn.execute(
             text(
@@ -466,6 +476,26 @@ def ensure_change_request_status_migration():
         conn.execute(
             text(
                 "UPDATE change_request_activity SET new_status = 'approved_second_approval' WHERE new_status = 'ready'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET old_status = 'open' WHERE old_status = 'draft'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET new_status = 'open' WHERE new_status = 'draft'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET old_status = 'resolved' WHERE old_status = 'complete'"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE change_request_activity SET new_status = 'resolved' WHERE new_status = 'complete'"
             )
         )
 
@@ -664,7 +694,7 @@ def list_change_request_activity(request_id: int) -> list[ChangeRequestActivity]
 
 def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
-    if not cr or cr.status != "draft":
+    if not cr or cr.status != "open":
         return None
     old_status = cr.status
     cr.status = "approved_first_approval"
@@ -754,9 +784,9 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
 
 
 def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
-    """Reject at draft (Approval1). Status stays draft; store reason for feedback."""
+    """Reject at open (Approval1). Status stays open; store reason for feedback."""
     cr = get_change_request_by_id(request_id)
-    if not cr or cr.status != "draft":
+    if not cr or cr.status != "open":
         return None
     cr.rejection_reason = reason
     cr.rejected_by = user_id
@@ -789,12 +819,12 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
 
 
 def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
-    """Reject at approved_first_approval (Approval2). Revert to draft, clear approvers."""
+    """Reject at approved_first_approval (Approval2). Revert to open, clear approvers."""
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "approved_first_approval":
         return None
     old_status = cr.status
-    cr.status = "draft"
+    cr.status = "open"
     cr.approved_by_1 = None
     cr.approved_by_2 = None
     cr.rejection_reason = reason
@@ -827,13 +857,14 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     return cr
 
 
-VALID_STATUSES = ("draft", "approved_first_approval", "approved_second_approval", "complete")
+VALID_STATUSES = ("open", "approved_first_approval", "approved_second_approval", "resolved", "closed")
 
 STATUS_DISPLAY_LABELS = {
-    "draft": "Draft",
+    "open": "Open",
     "approved_first_approval": "Approved - First Approval",
     "approved_second_approval": "Approved - Second Approval",
-    "complete": "Complete",
+    "resolved": "Resolved",
+    "closed": "Closed",
 }
 
 
@@ -842,17 +873,17 @@ def mark_change_request_complete(
     user_id: int,
     completion_notes: str | None = None,
 ) -> ChangeRequest | None:
-    """Mark a change request as complete. Caller must verify: status is approved_second_approval and user is creator/admin/approval1/approval2."""
+    """Mark a change request as resolved. Caller must verify: status is approved_second_approval and user is creator/admin/approval1/approval2."""
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "approved_second_approval":
         return None
     old_status = cr.status
-    cr.status = "complete"
+    cr.status = "resolved"
     cr.completion_notes = (completion_notes or "").strip() or None
 
     log_change_request_activity(
         cr_id=request_id,
-        event_type="complete",
+        event_type="resolved",
         performed_by_id=user_id,
         old_status=old_status,
         new_status=cr.status,
@@ -871,7 +902,7 @@ def mark_change_request_complete(
         create_notifications_for_users(
             involved_users,
             notification_type="status_change_request",
-            title=f"Change request completed: {cr.display_id}",
+            title=f"Change request resolved: {cr.display_id}",
             body=cr.title,
             link_url=f"/change-management/{cr.id}",
             source_type="change_request",
@@ -883,17 +914,20 @@ def mark_change_request_complete(
 
 
 def set_change_request_status(request_id: int, new_status: str, user_id: int) -> ChangeRequest | None:
-    """Admin-only: change status (e.g. revert approved_first_approval to draft)."""
+    """Admin-only: change status (e.g. revert approved_first_approval to open)."""
     cr = get_change_request_by_id(request_id)
     if not cr or new_status not in VALID_STATUSES:
         return None
     old_status = cr.status
     cr.status = new_status
-    if new_status == "draft":
+    if new_status == "open":
         cr.approved_by_1 = None
         cr.approved_by_2 = None
     elif new_status == "approved_first_approval":
         cr.approved_by_2 = None
+
+    if new_status in {"open", "approved_first_approval", "approved_second_approval"}:
+        cr.completion_notes = None
 
     log_change_request_activity(
         cr_id=request_id,
@@ -916,6 +950,44 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
             involved_users,
             notification_type="status_change_request",
             title=f"Change request status updated: {cr.display_id}",
+            body=cr.title,
+            link_url=f"/change-management/{cr.id}",
+            source_type="change_request",
+            source_id=cr.id,
+            exclude_user_id=user_id,
+        )
+
+    return cr
+
+
+def close_change_request(request_id: int, user_id: int) -> ChangeRequest | None:
+    """Close a resolved change request."""
+    cr = get_change_request_by_id(request_id)
+    if not cr or cr.status != "resolved":
+        return None
+    old_status = cr.status
+    cr.status = "closed"
+
+    log_change_request_activity(
+        cr_id=request_id,
+        event_type="closed",
+        performed_by_id=user_id,
+        old_status=old_status,
+        new_status=cr.status,
+    )
+    db.session.commit()
+
+    from app_db.notifications import (
+        create_notifications_for_users,
+        get_change_request_involved_user_ids,
+    )
+
+    involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
+    if involved_users:
+        create_notifications_for_users(
+            involved_users,
+            notification_type="status_change_request",
+            title=f"Change request closed: {cr.display_id}",
             body=cr.title,
             link_url=f"/change-management/{cr.id}",
             source_type="change_request",

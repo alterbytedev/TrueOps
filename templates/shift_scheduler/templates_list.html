@@ -41,6 +41,10 @@
                                 <th>Name</th>
                                 <th>Start</th>
                                 <th>End</th>
+                                <th>Duration</th>
+                                <th>Type</th>
+                                <th>Min</th>
+                                <th>Max</th>
                                 <th>Color</th>
                                 <th aria-label="Actions"></th>
                             </tr>
@@ -51,6 +55,18 @@
                                 <td>{{ t.name }}</td>
                                 <td>{{ t.start_time.strftime('%H:%M') }}</td>
                                 <td>{{ t.end_time.strftime('%H:%M') }}</td>
+                                <td>{{ templates_meta[t.id].duration_hours }}h</td>
+                                <td>
+                                    {% if templates_meta[t.id].is_overnight %}
+                                    Overnight
+                                    {% elif templates_meta[t.id].is_night %}
+                                    Night
+                                    {% else %}
+                                    Day
+                                    {% endif %}
+                                </td>
+                                <td>{{ t.min_people }}</td>
+                                <td>{{ t.max_people if t.max_people is not none else 'Unlimited' }}</td>
                                 <td>{% if t.color %}<span class="shift-scheduler-color-swatch" style="background-color: {{ t.color }}"></span> {{ t.color }}{% else %}—{% endif %}</td>
                                 <td>
                                     <a href="{{ url_for('shift_scheduler.template_edit', template_id=t.id) }}" class="btn btn-secondary btn-sm">Edit</a>

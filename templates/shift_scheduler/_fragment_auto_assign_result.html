@@ -1,3 +1,13 @@
-<div class="shift-auto-assign-result {{ 'shift-assign-result-success' if success else 'shift-assign-result-error' }}">
+<div class="shift-auto-assign-result shift-auto-assign-result--{{ tone or ('success' if success else 'error') }}">
+    {% if title %}
+    <h4 class="shift-auto-assign-result-title">{{ title }}</h4>
+    {% endif %}
     <p class="shift-assign-result-message">{{ message }}</p>
+    {% if details %}
+    <ul class="shift-auto-assign-result-list">
+        {% for item in details %}
+        <li>{{ item }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
 </div>

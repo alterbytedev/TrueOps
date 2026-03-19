@@ -55,7 +55,7 @@
                             </div>
                        
 
-                        {% if cr.status == 'complete' and cr.completion_notes %}
+                        {% if cr.status in ['resolved', 'closed'] and cr.completion_notes %}
                         <div class="change-mgmt-completion-callout">
                             <div class="change-mgmt-completion-callout-header">
                                 <i data-lucide="circle-check" aria-hidden="true"></i>
@@ -278,10 +278,11 @@
                     </div>
                     <div class="change-mgmt-sidebar-card-body">
                         <!-- Primary Actions Section -->
-                        {% set show_primary_approval_1 = can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
+                        {% set show_primary_approval_1 = can_edit and cr.status == 'open' and current_user_can_approve_change_stage1 %}
                         {% set show_primary_approval_2 = can_edit and cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2 %}
                         {% set show_mark_complete = cr.status == 'approved_second_approval' and can_mark_complete %}
-                        {% if show_primary_approval_1 or show_primary_approval_2 or show_mark_complete %}
+                        {% set show_close = cr.status == 'resolved' and can_close %}
+                        {% if show_primary_approval_1 or show_primary_approval_2 or show_mark_complete or show_close %}
                         <div class="change-mgmt-action-section">
                             <div class="change-mgmt-action-section-header">
                                 <span class="change-mgmt-action-section-label">Primary Actions</span>
@@ -324,8 +325,16 @@
                                     <div class="change-mgmt-action-row">
                                         <button type="button" class="btn btn-success btn-block" onclick="AppModal.open('markCompleteModal')">
                                             <i data-lucide="check-circle-2" aria-hidden="true"></i>
-                                            <span>Mark Complete</span>
+                                            <span>Mark Resolved</span>
                                             <small class="change-mgmt-action-subtitle">Changes applied</small>
+                                        </button>
+                                    </div>
+                                {% elif show_close %}
+                                    <div class="change-mgmt-action-row">
+                                        <button type="button" class="btn btn-success btn-block" onclick="AppModal.open('closeModal')">
+                                            <i data-lucide="lock" aria-hidden="true"></i>
+                                            <span>Close Request</span>
+                                            <small class="change-mgmt-action-subtitle">Verification complete</small>
                                         </button>
                                     </div>
                                 {% endif %}
@@ -384,9 +393,10 @@
                         {% endif %}
 
                         <!-- No actions available (no approval/edit permission) -->
-                        {% if not ((can_edit and (cr.status == 'draft' and current_user_can_approve_change_stage1)) or
+                        {% if not ((can_edit and (cr.status == 'open' and current_user_can_approve_change_stage1)) or
                               (can_edit and (cr.status == 'approved_first_approval' and current_user_can_approve_change_stage2)) or
-                              (cr.status == 'approved_second_approval' and can_mark_complete)) and
+                              (cr.status == 'approved_second_approval' and can_mark_complete) or
+                              (cr.status == 'resolved' and can_close)) and
                               not (is_admin or can_edit) %}
                         <div class="change-mgmt-action-empty" role="status" aria-label="No actions available">
                             <div class="change-mgmt-action-empty-icon" aria-hidden="true">
@@ -409,23 +419,23 @@
                         </h3>
                     </div>
                     <div class="change-mgmt-sidebar-card-body">
-                        <div class="change-mgmt-approval-stepper change-mgmt-approval-stepper--vertical" role="progressbar" aria-valuenow="{% if cr.status == 'draft' %}1{% elif cr.status == 'approved_first_approval' %}2{% elif cr.status == 'approved_second_approval' %}3{% else %}4{% endif %}" aria-valuemin="1" aria-valuemax="4" aria-label="Approval progress">
+                        <div class="change-mgmt-approval-stepper change-mgmt-approval-stepper--vertical" role="progressbar" aria-valuenow="{% if cr.status == 'open' %}1{% elif cr.status == 'approved_first_approval' %}2{% elif cr.status == 'approved_second_approval' %}3{% elif cr.status == 'resolved' %}4{% else %}5{% endif %}" aria-valuemin="1" aria-valuemax="5" aria-label="Approval progress">
                             <ol class="change-mgmt-stepper-steps">
-                                <li class="change-mgmt-stepper-step {% if cr.status == 'draft' %}is-current{% elif cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}is-complete{% endif %}">
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'open' %}is-current{% elif cr.status in ['approved_first_approval', 'approved_second_approval', 'resolved', 'closed'] %}is-complete{% endif %}">
                                     <span class="change-mgmt-stepper-icon">
-                                        {% if cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}
+                                        {% if cr.status in ['approved_first_approval', 'approved_second_approval', 'resolved', 'closed'] %}
                                         <i data-lucide="check"></i>
                                         {% else %}
                                         <i data-lucide="file-edit"></i>
                                         {% endif %}
                                     </span>
                                     <div class="change-mgmt-stepper-content">
-                                        <span class="change-mgmt-stepper-label">Draft</span>
+                                        <span class="change-mgmt-stepper-label">Open</span>
                                     </div>
                                 </li>
-                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_first_approval' %}is-current{% elif cr.status in ['approved_second_approval', 'complete'] %}is-complete{% endif %}">
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_first_approval' %}is-current{% elif cr.status in ['approved_second_approval', 'resolved', 'closed'] %}is-complete{% endif %}">
                                     <span class="change-mgmt-stepper-icon">
-                                        {% if cr.status in ['approved_second_approval', 'complete'] %}
+                                        {% if cr.status in ['approved_second_approval', 'resolved', 'closed'] %}
                                         <i data-lucide="check"></i>
                                         {% else %}
                                         <i data-lucide="user-check"></i>
@@ -433,14 +443,14 @@
                                     </span>
                                     <div class="change-mgmt-stepper-content">
                                         <span class="change-mgmt-stepper-label">First Approval</span>
-                                        {% if approver1_name and cr.status in ['approved_first_approval', 'approved_second_approval', 'complete'] %}
+                                        {% if approver1_name and cr.status in ['approved_first_approval', 'approved_second_approval', 'resolved', 'closed'] %}
                                         <span class="change-mgmt-stepper-meta">{{ approver1_name }}</span>
                                         {% endif %}
                                     </div>
                                 </li>
-                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_second_approval' %}is-current{% elif cr.status == 'complete' %}is-complete{% endif %}">
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'approved_second_approval' %}is-current{% elif cr.status in ['resolved', 'closed'] %}is-complete{% endif %}">
                                     <span class="change-mgmt-stepper-icon">
-                                        {% if cr.status == 'complete' %}
+                                        {% if cr.status in ['resolved', 'closed'] %}
                                         <i data-lucide="check"></i>
                                         {% elif cr.status == 'approved_second_approval' %}
                                         <i data-lucide="rocket"></i>
@@ -450,21 +460,33 @@
                                     </span>
                                     <div class="change-mgmt-stepper-content">
                                         <span class="change-mgmt-stepper-label">Second Approval</span>
-                                        {% if approver2_name and cr.status in ['approved_second_approval', 'complete'] %}
+                                        {% if approver2_name and cr.status in ['approved_second_approval', 'resolved', 'closed'] %}
                                         <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
                                         {% endif %}
                                     </div>
                                 </li>
-                                <li class="change-mgmt-stepper-step {% if cr.status == 'complete' %}is-current is-complete{% endif %}">
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'resolved' %}is-current is-complete{% elif cr.status == 'closed' %}is-complete{% endif %}">
                                     <span class="change-mgmt-stepper-icon">
-                                        {% if cr.status == 'complete' %}
+                                        {% if cr.status in ['resolved', 'closed'] %}
                                         <i data-lucide="circle-check"></i>
                                         {% else %}
                                         <i data-lucide="circle"></i>
                                         {% endif %}
                                     </span>
                                     <div class="change-mgmt-stepper-content">
-                                        <span class="change-mgmt-stepper-label">Complete</span>
+                                        <span class="change-mgmt-stepper-label">Resolved</span>
+                                    </div>
+                                </li>
+                                <li class="change-mgmt-stepper-step {% if cr.status == 'closed' %}is-current is-complete{% endif %}">
+                                    <span class="change-mgmt-stepper-icon">
+                                        {% if cr.status == 'closed' %}
+                                        <i data-lucide="lock"></i>
+                                        {% else %}
+                                        <i data-lucide="circle"></i>
+                                        {% endif %}
+                                    </span>
+                                    <div class="change-mgmt-stepper-content">
+                                        <span class="change-mgmt-stepper-label">Closed</span>
                                     </div>
                                 </li>
                             </ol>
@@ -486,7 +508,7 @@
                     <div class="change-mgmt-timeline" aria-label="Change request lifecycle history">
                         <ul class="change-mgmt-timeline-list">
                             {% for entry in timeline_events %}
-                            {% set is_milestone = entry.event_type in ['complete', 'rejection', 'creation'] %}
+                            {% set is_milestone = entry.event_type in ['resolved', 'closed', 'rejection', 'creation'] %}
                             <li class="change-mgmt-timeline-item change-mgmt-timeline-item--{{ entry.event_type }} {% if is_milestone %}is-milestone{% endif %}">
                                 <span class="change-mgmt-timeline-item-marker" aria-hidden="true">
                                     {% if entry.event_type == 'creation' %}
@@ -499,8 +521,10 @@
                                     <i data-lucide="rocket"></i>
                                     {% elif entry.event_type == 'rejection' %}
                                     <i data-lucide="x-circle"></i>
-                                    {% elif entry.event_type == 'complete' %}
+                                    {% elif entry.event_type == 'resolved' %}
                                     <i data-lucide="circle-check"></i>
+                                    {% elif entry.event_type == 'closed' %}
+                                    <i data-lucide="lock"></i>
                                     {% else %}
                                     <i data-lucide="refresh-ccw"></i>
                                     {% endif %}
@@ -517,8 +541,10 @@
                                             Approved (Step 2) — Ready to Execute
                                         {% elif entry.event_type == 'rejection' %}
                                             Rejected
-                                        {% elif entry.event_type == 'complete' %}
-                                            Marked complete
+                                        {% elif entry.event_type == 'resolved' %}
+                                            Marked resolved
+                                        {% elif entry.event_type == 'closed' %}
+                                            Closed
                                         {% else %}
                                             Status: {{ status_labels.get(entry.old_status, '—') }} → {{ status_labels.get(entry.new_status, '—') }}
                                         {% endif %}
@@ -542,7 +568,7 @@
     </div>
 </div>
 
-{% if can_edit and cr.status == 'draft' and current_user_can_approve_change_stage1 %}
+{% if can_edit and cr.status == 'open' and current_user_can_approve_change_stage1 %}
 <!-- Reject (Step 1) Modal -->
 {% call modal('reject1Modal', 'modal-compact') %}
     <div class="text-center">
@@ -574,7 +600,7 @@
             <i data-lucide="x-circle" aria-hidden="true"></i>
         </div>
         <h2>Reject Change Request</h2>
-        <p class="app-modal-body-muted">Provide a reason for rejection. The change request will revert to draft.</p>
+        <p class="app-modal-body-muted">Provide a reason for rejection. The change request will revert to open.</p>
         <form method="POST" action="{{ url_for('change_management.reject2', request_id=cr.id) }}" class="change-mgmt-reject-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
@@ -597,7 +623,7 @@
         <div class="app-modal-success-icon">
             <i data-lucide="circle-check" aria-hidden="true"></i>
         </div>
-        <h2>Mark as Complete</h2>
+        <h2>Mark as Resolved</h2>
         <p class="app-modal-body-muted">Provide completion notes. Describe the outcome, any issues, or confirmation that changes were applied.</p>
         <form method="POST" action="{{ url_for('change_management.mark_complete', request_id=cr.id) }}" class="change-mgmt-mark-complete-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -606,8 +632,27 @@
                 <textarea id="mark_complete_notes" name="completion_notes" class="form-control" rows="4" required placeholder="Describe the outcome, any issues, or confirmation that changes were applied..."></textarea>
             </div>
             <div class="app-modal-actions">
-                <button type="submit" class="btn btn-success">Mark as Complete</button>
+                <button type="submit" class="btn btn-success">Mark as Resolved</button>
                 <button type="button" class="btn btn-secondary" onclick="AppModal.close('markCompleteModal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+{% endcall %}
+{% endif %}
+
+{% if can_close and cr.status == 'resolved' %}
+{% call modal('closeModal', 'modal-compact') %}
+    <div class="text-center">
+        <div class="app-modal-success-icon">
+            <i data-lucide="lock" aria-hidden="true"></i>
+        </div>
+        <h2>Close Request</h2>
+        <p class="app-modal-body-muted">Confirm this change has been verified and can be closed.</p>
+        <form method="POST" action="{{ url_for('change_management.close', request_id=cr.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="app-modal-actions">
+                <button type="submit" class="btn btn-success">Close Request</button>
+                <button type="button" class="btn btn-secondary" onclick="AppModal.close('closeModal')">Cancel</button>
             </div>
         </form>
     </div>

@@ -40,11 +40,13 @@
 
         <footer class="shift-assign-fragment-footer">
             <button type="submit" class="btn btn-primary">Update</button>
+            {% if can_delete %}
             <button type="submit" name="action" value="delete"
                     class="btn btn-secondary"
                     onclick="return confirm('Remove this assignment?');">
                 Remove assignment
             </button>
+            {% endif %}
             <button type="button"
                     class="btn btn-secondary"
                     onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-edit-panel-close'))">

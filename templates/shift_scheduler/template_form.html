@@ -56,6 +56,17 @@
                             <input class="form-control" type="text" name="color" id="color"
                                    value="{{ template.color or '' }}" placeholder="e.g. #3b82f6">
                         </div>
+                        <div class="form-group">
+                            <label class="form-label" for="min_people">Min people per shift</label>
+                            <input class="form-control" type="number" name="min_people" id="min_people" min="1" step="1" required
+                                   value="{{ template.min_people if template else 1 }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="max_people">Max people per shift (optional)</label>
+                            <input class="form-control" type="number" name="max_people" id="max_people" min="1" step="1"
+                                   value="{{ template.max_people if template and template.max_people is not none else '' }}"
+                                   placeholder="Leave empty for unlimited">
+                        </div>
                     </section>
                 </div>
                 <footer class="shift-scheduler-footer">

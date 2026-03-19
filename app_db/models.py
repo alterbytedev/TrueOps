@@ -662,6 +662,8 @@ class ShiftTemplate(db.Model):
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
     color: str | None = db.Column(db.String(20), nullable=True)  # e.g. #3b82f6 or CSS color name
+    min_people: int = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    max_people: int | None = db.Column(db.Integer, nullable=True)
 
     assignments = db.relationship(
         "ShiftAssignment",

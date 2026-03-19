@@ -32,10 +32,10 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
     scope_org_id = _customer_scope_org_id(viewer_user)
 
     # 1. Change Requests
-    # Filters: execute_at >= now, status in ('draft', 'approved_first_approval', 'approved_second_approval')
+    # Filters: execute_at >= now, status in ('open', 'approved_first_approval', 'approved_second_approval')
     changes_q = ChangeRequest.query.filter(
         ChangeRequest.execute_at >= now,
-        ChangeRequest.status.in_(['draft', 'approved_first_approval', 'approved_second_approval'])
+        ChangeRequest.status.in_(['open', 'approved_first_approval', 'approved_second_approval'])
     )
     if scope_org_id:
         changes_q = changes_q.filter(
@@ -119,7 +119,7 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     if admin:
         # Admin sees everything pending
         q = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['draft', 'approved_first_approval'])
+            ChangeRequest.status.in_(['open', 'approved_first_approval'])
         )
         if scope_org_id:
             q = q.filter(
@@ -132,7 +132,7 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     # If both app1 and app2 roles exist (unlikely in current spec but for safety)
     if app1 and app2:
         q = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['draft', 'approved_first_approval'])
+            ChangeRequest.status.in_(['open', 'approved_first_approval'])
         )
         if scope_org_id:
             q = q.filter(
@@ -143,14 +143,14 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
         return count, None
 
     if app1:
-        q = ChangeRequest.query.filter(ChangeRequest.status == 'draft')
+        q = ChangeRequest.query.filter(ChangeRequest.status == 'open')
         if scope_org_id:
             q = q.filter(
                 ChangeRequest.organization_id == scope_org_id,
                 ChangeRequest.is_customer_visible.is_(True),
             )
         count = q.count()
-        return count, 'draft'
+        return count, 'open'
 
     if app2:
         q = ChangeRequest.query.filter(
@@ -170,7 +170,7 @@ def count_my_change_requests(user_id: int, *, viewer_user=None) -> int:
     """Count in-progress change requests created by the user."""
     q = ChangeRequest.query.filter(
         ChangeRequest.created_by == user_id,
-        ChangeRequest.status.in_(['draft', 'approved_first_approval'])
+        ChangeRequest.status.in_(['open', 'approved_first_approval'])
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:
