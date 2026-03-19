@@ -1,0 +1,66 @@
+{% macro organization_combobox(id, name, organizations, selected_value='', placeholder='Search organizations...', allow_none=False, none_label='-- None --') %}
+<div class="combobox-wrapper"
+     x-data="{
+        open: false,
+        search: '',
+        value: '{{ selected_value }}',
+        options: [
+            {% if allow_none %}
+            { id: '', label: '{{ none_label }}' },
+            {% endif %}
+            {% for org in organizations %}
+            { id: '{{ org.id }}', label: '{{ org.org_id_display }} - {{ org.short_name|default(org.legal_name, true) }}' }{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ],
+        get filteredOptions() {
+            if (!this.search) return this.options;
+            const s = this.search.toLowerCase();
+            return this.options.filter(o => o.label.toLowerCase().includes(s));
+        },
+        get selectedLabel() {
+            const opt = this.options.find(o => String(o.id) === String(this.value));
+            return opt ? opt.label : 'Select organization...';
+        }
+     }"
+     @click.outside="open = false; search = ''"
+     @keydown.escape="open = false; search = ''"
+     style="position: relative;">
+     
+    <button type="button" 
+            class="combobox-btn" 
+            @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus(); setTimeout(() => { if(typeof lucide !== 'undefined') lucide.createIcons({nodes: [$el.parentElement]})}, 50) })"
+            :aria-expanded="open"
+            aria-haspopup="listbox">
+        <span x-text="selectedLabel" class="combobox-label"></span>
+        <i data-lucide="chevron-down" class="combobox-caret"></i>
+    </button>
+    <input type="hidden" name="{{ name }}" id="{{ id }}" x-model="value">
+    
+    <div x-show="open" 
+         x-transition
+         x-cloak
+         class="combobox-dropdown">
+        <div class="combobox-search-wrapper">
+            <input type="text"
+                   class="form-control combobox-search-input"
+                   placeholder="{{ placeholder }}"
+                   x-model="search"
+                   x-ref="searchInput">
+            <i data-lucide="search" class="combobox-search-icon"></i>
+        </div>
+        <ul class="combobox-options">
+            <template x-for="opt in filteredOptions" :key="opt.id">
+                <li @click="value = String(opt.id); open = false; search = ''"
+                    class="combobox-option"
+                    :class="{ 'is-selected': String(value) === String(opt.id) }">
+                    <span x-text="opt.label"></span>
+                    <i data-lucide="check" x-show="String(value) === String(opt.id)" style="width: 1rem; height: 1rem; color: var(--primary);"></i>
+                </li>
+            </template>
+            <li x-show="filteredOptions.length === 0" class="combobox-empty">
+                No matching organizations.
+            </li>
+        </ul>
+    </div>
+</div>
+{% endmacro %}

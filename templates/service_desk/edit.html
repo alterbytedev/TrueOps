@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/combobox.html" import organization_combobox %}
 
 {% block title %}Edit {{ ticket.display_number }}{% endblock %}
 {% block body_class %}content-top service-desk-page service-desk-edit-page{% endblock %}
@@ -93,13 +94,7 @@
                             {% if current_user_is_staff %}
                             <div class="form-group">
                                 <label class="form-label" for="organization_id">Organization</label>
-                                <select class="form-control form-select" name="organization_id" id="organization_id">
-                                    {% for org in organizations %}
-                                        <option value="{{ org.id }}" {% if ticket.organization_id == org.id %}selected{% endif %}>
-                                            {{ org.org_id_display }} ({{ org.org_type }})
-                                        </option>
-                                    {% endfor %}
-                                </select>
+                                {{ organization_combobox('organization_id', 'organization_id', organizations, selected_value=ticket.organization_id) }}
                                 <p class="form-hint">Switching to an external org makes the ticket customer-visible by default.</p>
                             </div>
                             {% endif %}
