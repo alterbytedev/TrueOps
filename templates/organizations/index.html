@@ -28,10 +28,7 @@
       <div class="organizations-toolbar">
         <form class="organizations-search-form" method="get" action="{{ url_for('organizations.organizations_index') }}">
           <div class="form-group">
-            <label class="form-label" for="search">
-              <i data-lucide="search" class="label-icon"></i>
-              Search
-            </label>
+            <label class="form-label" for="search">Search</label>
             <input class="form-control" type="text" name="search" id="search" value="{{ search or '' }}" placeholder="ORG-INT-001 or legal name" />
           </div>
           <div class="organizations-filters">
@@ -69,30 +66,19 @@
               <th>Type</th>
               <th>Legal Name</th>
               <th>Status</th>
-              <th style="width: 220px;">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for org in organizations %}
-            <tr>
+            <tr class="clickable-row" onclick="window.location.href='{{ url_for('organizations.organizations_view', org_id=org.id) }}'">
               <td>{{ org.org_id_display }}</td>
               <td>{{ org.org_type }}</td>
               <td>{{ org.legal_name }}</td>
               <td>{{ org.status }}</td>
-              <td class="organizations-row-actions">
-                <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_view', org_id=org.id) }}">
-                  <i data-lucide="info" aria-hidden="true"></i>
-                  View
-                </a>
-                <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=org.id) }}">
-                  <i data-lucide="edit" aria-hidden="true"></i>
-                  Edit
-                </a>
-              </td>
             </tr>
             {% else %}
             <tr>
-              <td colspan="5">No organizations found.</td>
+              <td colspan="4">No organizations found.</td>
             </tr>
             {% endfor %}
           </tbody>

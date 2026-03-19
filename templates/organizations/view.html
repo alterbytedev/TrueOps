@@ -93,19 +93,21 @@
               Actions
             </h2>
 
-            {% if organization.id != internal_org_id %}
-              <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}">
-                <i data-lucide="edit" aria-hidden="true"></i>
-                Edit
-              </a>
-              <form method="post" action="{{ url_for('organizations.organizations_delete', org_id=organization.id) }}" class="organizations-delete-form" onsubmit="return confirm('Set organization to inactive?')">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-secondary btn-danger">
-                  <i data-lucide="trash-2" aria-hidden="true"></i>
-                  Set Inactive
-                </button>
-              </form>
-            {% endif %}
+            <div class="organizations-action-buttons">
+              {% if organization.id != internal_org_id %}
+                <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}">
+                  <i data-lucide="edit" aria-hidden="true"></i>
+                  Edit
+                </a>
+                <form method="post" action="{{ url_for('organizations.organizations_delete', org_id=organization.id) }}" class="organizations-delete-form" onsubmit="return confirm('Set organization to inactive?')">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-secondary btn-danger">
+                    <i data-lucide="trash-2" aria-hidden="true"></i>
+                    Set Inactive
+                  </button>
+                </form>
+              {% endif %}
+            </div>
           </section>
         </aside>
       </div>

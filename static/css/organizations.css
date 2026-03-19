@@ -108,13 +108,38 @@ body.organizations-page .organizations-subtitle {
 }
 
 body.organizations-page .organizations-toolbar {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
-body.organizations-page .organizations-filters {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+body.organizations-page .organizations-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 1rem;
+  background: color-mix(in srgb, var(--muted) 4%, var(--background));
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+}
+
+body.organizations-page .organizations-search-form .form-group {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 200px;
+}
+
+body.organizations-page .organizations-search-form .organizations-filters {
+  display: flex;
+  gap: 1rem;
+  flex: 2;
+  min-width: 300px;
+}
+
+body.organizations-page .organizations-search-form .btn {
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 body.organizations-page .organizations-grid {
@@ -186,6 +211,22 @@ body.organizations-page .organizations-actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
+}
+
+body.organizations-page .organizations-action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+body.organizations-page .organizations-action-buttons .btn,
+body.organizations-page .organizations-action-buttons .organizations-delete-form .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+body.organizations-page .organizations-delete-form {
+  margin: 0;
 }
 
 body.organizations-page .organizations-detail-grid {
@@ -291,7 +332,7 @@ body.organizations-page .organizations-table-wrap .table th,
 body.organizations-page .organizations-mini-table .table th,
 body.organizations-page .organizations-table-wrap .table td,
 body.organizations-page .organizations-mini-table .table td {
-  padding: 0.75rem 0.75rem;
+  padding: 0.375rem 0.75rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   white-space: nowrap;
@@ -313,9 +354,13 @@ body.organizations-page .organizations-mini-table .table tr:last-child td {
   border-bottom: none;
 }
 
-body.organizations-page .organizations-row-actions {
-  display: flex;
-  gap: 0.5rem;
+body.organizations-page .organizations-table-wrap .table .clickable-row {
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+body.organizations-page .organizations-table-wrap .table .clickable-row:hover {
+  background-color: color-mix(in srgb, var(--muted) 4%, var(--background));
 }
 
 @media (max-width: 960px) {
