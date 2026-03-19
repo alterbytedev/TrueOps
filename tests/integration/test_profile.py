@@ -1,23 +1,60 @@
 """Integration tests for self-service profile contact details."""
 
-from app_db import User
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from app_db import User, db
 
 
-def _seed_user(user_id: int, username: str, email: str, role: str) -> None:
-    """Seed a minimal user record needed for profile editing tests."""
-    from app_db import db
+def _ensure_user_at_id(user_id: int) -> None:
+    """Ensure a user row exists at *user_id*, creating one if absent.
 
-    existing = User.query.get(user_id)
-    if existing is None:
-        existing = User(id=user_id, username=username, email=email, role=role, is_active=True)
-        db.session.add(existing)
+    - If the row already exists: reset its contact fields to NULL
+      (so assertions on 'contact was not changed' hold) and leave
+      username/email untouched (avoids unique-constraint conflicts).
+    - If the row does not exist: insert with a synthetic, guaranteed-unique
+      username and email so no constraint is violated.
+    """
+    existing = db.session.get(User, user_id)
+    if existing is not None:
+        # Reset contact fields only – do not touch unique columns.
+        existing.phone_whatsapp = None
+        existing.teams_url = None
+        existing.zoom_url = None
+        existing.other_url = None
+        db.session.commit()
+        db.session.expire_all()
+        return
 
-    existing.set_password("Password1")
-    existing.username = username
-    existing.email = email
-    existing.role = role
-    existing.is_active = True
+    # Row does not exist – create it with a unique synthetic identity.
+    dummy = User()
+    dummy.set_password("Password1")
+    hashed = dummy.password
+
+    stmt = (
+        pg_insert(User.__table__)
+        .values(
+            id=user_id,
+            username=f"test_seed_user_{user_id}",
+            email=f"test_seed_{user_id}@example.internal",
+            role="viewer",
+            is_active=True,
+            password=hashed,
+        )
+        .on_conflict_do_update(
+            index_elements=["id"],
+            set_=dict(
+                role="viewer",
+                is_active=True,
+                phone_whatsapp=None,
+                teams_url=None,
+                zoom_url=None,
+                other_url=None,
+            ),
+        )
+    )
+    db.session.execute(stmt)
     db.session.commit()
+    db.session.expire_all()
 
 
 class TestProfileRoute:
@@ -27,8 +64,10 @@ class TestProfileRoute:
         assert resp.location and "login" in resp.location
 
     def test_viewer_can_update_own_contact_details(self, app_context, logged_in_viewer_client):
-        _seed_user(2, "viewer_user", "viewer@example.com", "viewer")
-        _seed_user(1, "other_user", "other@example.com", "viewer")
+        # The mock viewer session uses user id=2; the profile route fetches that id from DB.
+        _ensure_user_at_id(2)
+        # Ensure a second user at id=1 also exists (used to verify isolation).
+        _ensure_user_at_id(1)
 
         resp = logged_in_viewer_client.get("/profile")
         assert resp.status_code == 200
@@ -47,7 +86,8 @@ class TestProfileRoute:
         )
         assert resp.status_code == 200
 
-        u = User.query.get(2)
+        db.session.expire_all()
+        u = db.session.get(User, 2)
         assert u.phone_whatsapp == "+6281212345678"
         assert (
             u.teams_url
@@ -56,9 +96,9 @@ class TestProfileRoute:
         assert u.zoom_url is None
         assert u.other_url == "https://example.com/contact"
 
-        other = User.query.get(1)
+        # Verify user 1 was not touched.
+        other = db.session.get(User, 1)
         assert other.phone_whatsapp is None
         assert other.teams_url is None
         assert other.zoom_url is None
         assert other.other_url is None
-
