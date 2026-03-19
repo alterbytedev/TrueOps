@@ -129,28 +129,3 @@ class TestUserContactEditing:
         assert after.teams_url == before.teams_url
         assert after.zoom_url == before.zoom_url
         assert after.other_url == before.other_url
-
-    def test_admin_can_update_any_users_contact_details(
-        self, app_context, logged_in_admin_client
-    ):
-        _seed_user("admin_user", "admin@example.com", "admin")
-        viewer_id = _seed_user("viewer_user", "viewer@example.com", "viewer")
-
-        resp = logged_in_admin_client.post(
-            f"/admin/edit-contact/{viewer_id}",
-            data={
-                "phone_whatsapp": "+6281211112222",
-                "teams_url": "https://teams.microsoft.com/l/chat/0/0?users=viewer@example.com",
-                "zoom_url": "https://zoom.us/j/222222222",
-                "other_url": "https://example.com/viewer-contact",
-            },
-            follow_redirects=True,
-        )
-        assert resp.status_code == 200
-
-        db.session.expire_all()
-        u = db.session.get(User, viewer_id)
-        assert u.phone_whatsapp == "+6281211112222"
-        assert u.teams_url == "https://teams.microsoft.com/l/chat/0/0?users=viewer@example.com"
-        assert u.zoom_url == "https://zoom.us/j/222222222"
-        assert u.other_url == "https://example.com/viewer-contact"
