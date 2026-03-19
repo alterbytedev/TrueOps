@@ -35,6 +35,15 @@ body.content-top .container {
     padding: 2.2rem var(--content-padding);
 }
 
+/* Avoid double horizontal padding when pages nest .container inside .container */
+body.content-top .container .container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    max-width: 100% !important;
+}
+
 body.docs-light .container {
     background: var(--background);
     color: var(--foreground);

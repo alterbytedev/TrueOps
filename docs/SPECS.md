@@ -862,6 +862,92 @@ Heavy inline JavaScript in base and home templates hurt readability and maintain
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
 
 ---
+## SPEC-010: Default Wide Layout for New Feature Pages
+
+### Metadata
+- Owner: agent
+- Reviewers:
+- Status: Draft
+- Priority: P2
+- Target date: 2026-03-19
+- Related files: `templates/base.html`, `templates/login.html`, `templates/signup.html`, `templates/change_password.html`, `templates/profile.html`, `static/css/reset.css`, `static/css/components.css`
+
+### Problem Statement
+New feature pages can render “narrow” (single card area looks like ~1/3 width) when the page forgets to set a wide `body_class` and/or relies on the default `.card` width constraints. This makes every new feature harder to build and easy to get wrong.
+
+### Goals
+- Pages that omit `body_class` should default to the wide, full-page layout.
+- Remove the main sources of “narrow” appearance without forcing every new feature to copy layout CSS snippets.
+
+### Non-Goals
+- Redesigning the feature-page skeletons or enforcing per-feature CSS modules.
+- Changing the intended centered auth experience.
+
+### Constraints
+- Keep login/signup/change-password/profile centered and not wide.
+- Do not break existing `content-top` and `docs-light` layouts.
+- Use minimal global CSS so it doesn’t fight existing feature CSS.
+
+### Current State Notes
+- `templates/base.html` renders `<body class="">` by default, unless a template overrides `body_class`.
+- `static/css/reset.css` uses `body.content-top .container` to switch container alignment and width behavior.
+- `static/css/components.css` limits `.card` with `max-width: 450px`, making single-card pages appear narrow.
+- Some pages use nested `.container` wrappers; the repo currently relies on per-feature CSS to remove double padding.
+
+### Proposed Design
+#### API / Route changes
+- None.
+
+#### Data model / SQL changes
+- None.
+
+#### UI / Template changes
+- `templates/base.html`: default `body_class` to `content-top`.
+- `templates/login.html`, `templates/signup.html`, `templates/change_password.html`, `templates/profile.html`: explicitly set `{% block body_class %}{% endblock %}` so they remain centered.
+
+#### CSS changes
+- `static/css/reset.css`: add a global rule for nested containers on wide pages:
+  - under `body.content-top .container .container`, remove left/right padding and horizontal margins to avoid “double padding” narrowing.
+- `static/css/components.css`: allow `.card` to expand on wide pages:
+  - remove the default max-width constraint, and re-apply it only when the page is *not* `content-top`.
+
+### Implementation Plan
+1. Update `templates/base.html` default `body_class`.
+2. Add empty `body_class` blocks to the four auth/settings templates.
+3. Update `static/css/reset.css` for nested `.container` padding removal.
+4. Update `static/css/components.css` for `.card` max-width behavior.
+
+### Acceptance Criteria
+- [ ] Any new feature page that only omits `body_class` and uses the standard inner wrapper (e.g. `<div class="container page-content-full">`) becomes wide by default.
+- [ ] `/login`, `/signup`, `/change-password`, and `/profile` remain centered and not full-width.
+- [ ] Existing wide pages (home/content-top and docs-light) do not lose their intended spacing.
+
+### Verification Plan
+- Compile checks:
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
+- Manual UI checks:
+  - Open `/login`, `/signup`, `/change-password`, `/profile` and confirm cards remain narrow/centered.
+  - Open `/` (home) and confirm layout unchanged.
+  - Open any existing feature page (e.g. `/change-management`) and confirm it’s still wide.
+
+### Risks and Mitigations
+- Risk: global nested container padding rule changes spacing on existing pages.
+  - Mitigation: keep the rule scoped to `body.content-top` and only target horizontal padding/margins.
+
+### Rollback Plan
+- Revert `base.html` default `body_class`.
+- Remove the CSS rules added to `reset.css` and `components.css`.
+- Restore the four auth/settings templates to omit `body_class` blocks.
+
+### Change Log
+- 2026-03-19: Added SPEC-010 for default wide layout behavior.
+
+### Verification Evidence
+- Command output summary:
+- Manual test summary:
+- Open follow-ups:
+
+---
 ## SPEC-sd-analytics-sla-align: Align Service Desk Analytics SLA buckets
 
 ### Metadata

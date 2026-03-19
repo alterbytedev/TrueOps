@@ -139,6 +139,52 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | Docs housekeeping (apply) | `python3 scripts/docs_attachments_housekeeping.py --apply --include-legacy` |
 | Tests | `pip install -r requirements-dev.txt && pytest` — see [docs/TESTING.md](TESTING.md) |
 
+### Database Migrations
+
+```bash
+# Apply all pending migrations
+flask db upgrade
+
+# Create a new migration with a message
+flask db migrate -m "description"
+```
+
+### Tests (pytest shortcuts)
+
+```bash
+# Unit tests only
+pytest tests/unit/
+
+# Integration tests only
+pytest tests/integration/
+
+# Fast: stop on first failure
+pytest -x -q
+```
+
+### Code Quality (Lint / Format / Type Check)
+
+```bash
+# Lint
+ruff check .
+ruff check . --fix
+
+# Format
+ruff format .
+
+# Type check
+mypy .
+
+# Pre-commit hooks
+make hooks
+```
+
+### Compile Check (Fast Sanity Before Commit)
+
+```bash
+python3 -m compileall -q app_db flask_app flask_server.py scripts
+```
+
 ---
 
 ## 8) Change Playbooks

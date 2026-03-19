@@ -10,7 +10,7 @@
     {% block extra_css %}{% endblock %}
 </head>
 
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% block body_class %}content-top{% endblock %}">
     <nav class="navbar" id="main-nav"
          x-data="{ menuOpen: false, openDropdownId: null }"
          x-effect="document.body.classList.toggle('nav-menu-open', menuOpen)"
