@@ -21,6 +21,7 @@ from app_db.home import (
 from app_db.models import (
     ChangeRequest,
     DocumentationPage,
+    Organization,
     User,
     UserNotepad,
     UserNotification,
@@ -41,6 +42,18 @@ from app_db.notifications import (
     list_notifications,
     mark_all_as_read,
     mark_as_read,
+)
+from app_db.organizations import (
+    backfill_organization_ids,
+    create_organization,
+    enforce_organization_not_null,
+    ensure_internal_org,
+    ensure_organizations_table,
+    get_internal_org_id,
+    get_organization_by_id,
+    list_organizations,
+    soft_delete_organization,
+    update_organization,
 )
 from app_db.personal_notes import (
     add_todo_item,
@@ -96,6 +109,7 @@ from app_db.user_roles import (
 __all__ = [
     "AuditLog",
     "ChangeRequest",
+    "Organization",
     "db",
     "User",
     "UserNotepad",
@@ -105,6 +119,16 @@ __all__ = [
     "build_database_uri",
     "get_sql_engine",
     "ensure_example_crud_table",
+    "ensure_organizations_table",
+    "ensure_internal_org",
+    "backfill_organization_ids",
+    "enforce_organization_not_null",
+    "get_internal_org_id",
+    "list_organizations",
+    "get_organization_by_id",
+    "create_organization",
+    "update_organization",
+    "soft_delete_organization",
     "ensure_personal_notes_tables",
     "add_todo_item",
     "create_notepad",

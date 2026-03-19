@@ -3,7 +3,7 @@ import re
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from app_db import ROLE_CHOICES, User, db, normalize_role
+from app_db import ROLE_CHOICES, Organization, User, db, normalize_role
 from app_db.app_settings import (
     get_allow_signup,
     get_sla_target_hours,
@@ -30,6 +30,7 @@ def admin():
         "admin.html",
         users=users,
         roles=ROLE_CHOICES,
+        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
         allow_signup_setting=get_allow_signup(),
         audit_logs=audit_logs,
         sla_critical_hours=get_sla_target_hours("critical"),
@@ -115,6 +116,7 @@ def admin_add_user():
         new_user = User()
         new_user.username = username
         new_user.email = email
+        new_user.organization_id = (request.form.get("organization_id") or "").strip() or None
         new_user.set_role(role)
         new_user.set_password(password)
         db.session.add(new_user)
@@ -171,6 +173,7 @@ def admin_edit_user(user_id):
 
     user.username = username
     user.email = email
+    user.organization_id = (request.form.get("organization_id") or "").strip() or None
     user.set_role(role)
     if password:
         try:

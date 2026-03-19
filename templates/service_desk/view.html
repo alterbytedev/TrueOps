@@ -80,6 +80,13 @@
                                 </span>
                                 <span class="service-desk-meta-value">{{ user_map.get(ticket.requester_id, "Unknown") }}</span>
                             </div>
+                                <div class="service-desk-meta-item">
+                                    <span class="service-desk-meta-label">
+                                        <i data-lucide="building" aria-hidden="true"></i>
+                                        Organization
+                                    </span>
+                                    <span class="service-desk-meta-value">{{ ticket.organization.org_id_display if ticket.organization else "—" }}</span>
+                                </div>
                             {% if not is_requestor_portal %}
                             <div class="service-desk-meta-item">
                                 <span class="service-desk-meta-label">

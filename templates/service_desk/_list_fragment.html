@@ -21,6 +21,12 @@
                 <td>{{ ticket.display_number }}</td>
                 <td class="service-desk-cell-title">
                     <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="service-desk-table-link">{{ ticket.title }}</a>
+                    {% if orgs and ticket.organization_id %}
+                      {% set o = orgs.get(ticket.organization_id) %}
+                      {% if o %}
+                        <span class="service-desk-badge service-desk-badge--type" title="Organization">{{ o.org_id_display }}</span>
+                      {% endif %}
+                    {% endif %}
                 </td>
                 <td>
                     {{ 'Incident' if ticket.type == 'incident' or ticket.type == 'ticket' else 'Service Request' }}

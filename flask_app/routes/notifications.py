@@ -6,13 +6,13 @@ from flask import Blueprint, jsonify, make_response, redirect, render_template, 
 from flask_login import current_user, login_required
 
 from app_db import (
+    NOTIFICATION_ICONS,
+    NOTIFICATION_TYPE_LABELS,
     count_unread,
     get_notification,
     list_notifications,
     mark_all_as_read,
     mark_as_read,
-    NOTIFICATION_ICONS,
-    NOTIFICATION_TYPE_LABELS,
 )
 
 bp = Blueprint("notifications", __name__, url_prefix="/notifications")
@@ -80,7 +80,7 @@ def get_fragment_badge():
 def get_unread_count():
     """
     GET /notifications/count
-    
+
     Returns JSON: { "count": int }
     """
     count = count_unread(current_user.id)
@@ -92,7 +92,7 @@ def get_unread_count():
 def get_notifications_list():
     """
     GET /notifications/list?limit=10&offset=0&unread_only=false
-    
+
     Returns JSON: {
       "notifications": [
         {
@@ -115,20 +115,20 @@ def get_notifications_list():
     limit = request.args.get("limit", 10, type=int)
     offset = request.args.get("offset", 0, type=int)
     unread_only = request.args.get("unread_only", "false").lower() == "true"
-    
+
     # Clamp to reasonable values
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
-    
+
     notifications = list_notifications(current_user.id, limit=limit, offset=offset, unread_only=unread_only)
-    
+
     # Enrich with icon and type label
     for notif in notifications:
         notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
         notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(notif["notification_type"], notif["notification_type"])
-    
+
     unread_count = count_unread(current_user.id)
-    
+
     return jsonify({
         "notifications": notifications,
         "total_unread": unread_count,
@@ -140,7 +140,7 @@ def get_notifications_list():
 def mark_notification_read(notification_id: int):
     """
     POST /notifications/<id>/read
-    
+
     Mark a single notification as read.
     Returns JSON: { "success": bool }
     """

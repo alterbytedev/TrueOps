@@ -1,6 +1,6 @@
 import os
-import uuid
 import re
+import uuid
 from pathlib import Path
 
 from flask import (
@@ -18,6 +18,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app_db import (
+    User,
     can_manage_docs,
     create_or_update_document,
     db,
@@ -25,7 +26,6 @@ from app_db import (
     get_document_by_id,
     get_document_by_slug,
     list_documents,
-    User,
 )
 from app_db.docs_attachments import (
     cleanup_orphaned_files,

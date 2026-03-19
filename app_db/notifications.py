@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional
 
 from sqlalchemy import text
 
-from app_db.base import db
 from app_db.engine import get_sql_engine
 from app_db.models import User
-
 
 # Notification type constants
 NOTIFICATION_TYPES = {
@@ -70,7 +67,7 @@ def ensure_notifications_table():
             )
             """
         ))
-        
+
         # Create indexes (safe to do multiple times)
         conn.execute(text(
             """
@@ -90,24 +87,24 @@ def create_notification(
     user_id: int,
     notification_type: str,
     title: str,
-    body: Optional[str] = None,
-    link_url: Optional[str] = None,
-    source_type: Optional[str] = None,
-    source_id: Optional[int] = None,
+    body: str | None = None,
+    link_url: str | None = None,
+    source_type: str | None = None,
+    source_id: int | None = None,
 ) -> bool:
     """
     Create a single notification for a user.
-    
+
     Returns True if successful, False otherwise.
     """
     if notification_type not in NOTIFICATION_TYPES:
         return False
-    
+
     # Verify user exists
     user = User.query.get(user_id)
     if not user or not user.is_active:
         return False
-    
+
     engine = get_sql_engine()
     with engine.begin() as conn:
         conn.execute(text(
@@ -133,37 +130,39 @@ def create_notifications_for_users(
     user_ids: set[int] | list[int],
     notification_type: str,
     title: str,
-    body: Optional[str] = None,
-    link_url: Optional[str] = None,
-    source_type: Optional[str] = None,
-    source_id: Optional[int] = None,
-    exclude_user_id: Optional[int] = None,
+    body: str | None = None,
+    link_url: str | None = None,
+    source_type: str | None = None,
+    source_id: int | None = None,
+    exclude_user_id: int | None = None,
 ) -> int:
     """
     Create notifications for multiple users at once.
-    
+
     Returns count of notifications created.
     """
     if notification_type not in NOTIFICATION_TYPES:
         return 0
-    
+
     # Filter active users and exclude the specified user
     user_list = set(user_ids)
     if exclude_user_id:
         user_list.discard(exclude_user_id)
-    
+
     if not user_list:
         return 0
-    
+
     # Verify all users are active
-    active_users = {u.id for u in User.query.filter(User.id.in_(user_list), User.is_active == True).all()}
+    active_users = {
+        u.id for u in User.query.filter(User.id.in_(user_list), User.is_active).all()
+    }
     active_users = user_list & active_users
-    
+
     if not active_users:
         return 0
-    
+
     created_at = datetime.now(timezone.utc)
-    
+
     engine = get_sql_engine()
     with engine.begin() as conn:
         for user_id in active_users:
@@ -183,7 +182,7 @@ def create_notifications_for_users(
                 "source_id": source_id,
                 "created_at": created_at,
             })
-    
+
     return len(active_users)
 
 
@@ -195,20 +194,20 @@ def list_notifications(
 ) -> list[dict]:
     """
     List notifications for a user, newest first.
-    
+
     Returns list of dicts with notification data.
     """
     where_clause = " WHERE user_id = :user_id"
     if unread_only:
         where_clause += " AND is_read = false"
-    
+
     query = f"""
         SELECT id, user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at
         FROM user_notifications
         {where_clause}
         ORDER BY created_at DESC LIMIT :limit OFFSET :offset
     """
-    
+
     engine = get_sql_engine()
     with engine.connect() as conn:
         result = conn.execute(text(query), {
@@ -216,7 +215,7 @@ def list_notifications(
             "limit": limit,
             "offset": offset,
         }).fetchall()
-    
+
     notifications = []
     for row in result:
         notifications.append({
@@ -231,11 +230,11 @@ def list_notifications(
             "is_read": bool(row[8]),
             "created_at": row[9].isoformat() if hasattr(row[9], 'isoformat') else str(row[9]),
         })
-    
+
     return notifications
 
 
-def get_notification(notification_id: int, user_id: int) -> Optional[dict]:
+def get_notification(notification_id: int, user_id: int) -> dict | None:
     """Get a single notification by id for the given user. Returns None if not found."""
     engine = get_sql_engine()
     with engine.connect() as conn:
@@ -294,12 +293,12 @@ def count_unread(user_id: int) -> int:
 def get_change_request_involved_user_ids(cr, for_internal_comment: bool = False) -> set[int]:
     """
     Get set of user IDs involved in a change request.
-    
+
     If for_internal_comment=True, only staff members are included.
     Returns set of user IDs (excluding None values).
     """
     involved = set()
-    
+
     if cr.created_by:
         involved.add(cr.created_by)
     if cr.approved_by_1:
@@ -308,22 +307,22 @@ def get_change_request_involved_user_ids(cr, for_internal_comment: bool = False)
         involved.add(cr.approved_by_2)
     if cr.rejected_by:
         involved.add(cr.rejected_by)
-    
+
     # Remove None values
     involved.discard(None)
-    
+
     return involved
 
 
 def get_ticket_involved_user_ids(ticket, for_internal_comment: bool = False) -> set[int]:
     """
     Get set of user IDs involved in a service desk ticket.
-    
+
     If for_internal_comment=True, only assignee is included.
     Returns set of user IDs (excluding None values).
     """
     involved = set()
-    
+
     if for_internal_comment:
         # Internal comments visible only to assignee
         if ticket.assignee_id:
@@ -334,16 +333,16 @@ def get_ticket_involved_user_ids(ticket, for_internal_comment: bool = False) -> 
             involved.add(ticket.requester_id)
         if ticket.assignee_id:
             involved.add(ticket.assignee_id)
-    
+
     involved.discard(None)
-    
+
     return involved
 
 
 def get_approver_user_ids(stage: int) -> set[int]:
     """
     Get user IDs of all users with approval role for the given stage.
-    
+
     Stage 1: change_approver_1, admin
     Stage 2: change_approver_2, admin
     """
@@ -353,6 +352,6 @@ def get_approver_user_ids(stage: int) -> set[int]:
         role_filter = ("change_approver_2", "admin")
     else:
         return set()
-    
-    users = User.query.filter(User.role.in_(role_filter), User.is_active == True).all()
+
+    users = User.query.filter(User.role.in_(role_filter), User.is_active).all()
     return {u.id for u in users if u.id}

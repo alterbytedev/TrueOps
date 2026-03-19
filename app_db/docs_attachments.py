@@ -1,10 +1,8 @@
 import shutil
 import time
 from pathlib import Path
-from typing import Dict, List, Set
 
 from app_db.models import DocumentationPage
-
 
 ATTACHMENT_REF_TOKEN = "/docs/attachments/"
 
@@ -29,7 +27,7 @@ def get_trash_dir() -> Path:
     return target
 
 
-def _extract_references_from_html(content_html: str) -> Set[str]:
+def _extract_references_from_html(content_html: str) -> set[str]:
     refs = set()
     html = content_html or ""
     start = 0
@@ -48,7 +46,7 @@ def _extract_references_from_html(content_html: str) -> Set[str]:
     return refs
 
 
-def collect_referenced_filenames() -> Set[str]:
+def collect_referenced_filenames() -> set[str]:
     refs = set()
     docs = DocumentationPage.query.with_entities(DocumentationPage.content_html).all()
     for (content_html,) in docs:
@@ -56,13 +54,13 @@ def collect_referenced_filenames() -> Set[str]:
     return refs
 
 
-def _list_files(dir_path: Path) -> List[Path]:
+def _list_files(dir_path: Path) -> list[Path]:
     if not dir_path.exists():
         return []
     return [p for p in dir_path.iterdir() if p.is_file()]
 
 
-def find_orphaned_files(include_legacy: bool = False) -> Dict[str, List[str]]:
+def find_orphaned_files(include_legacy: bool = False) -> dict[str, list[str]]:
     referenced = collect_referenced_filenames()
 
     scan_dirs = [("docs", get_docs_attachments_dir())]
@@ -90,7 +88,7 @@ def cleanup_orphaned_files(
     delete_permanently: bool,
     include_legacy: bool,
     min_age_minutes: int,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     referenced = collect_referenced_filenames()
     scan_dirs = [("docs", get_docs_attachments_dir())]
     if include_legacy:

@@ -107,6 +107,22 @@
                                     <option value="high">High</option>
                                 </select>
                             </div>
+                            {% if current_user_is_staff %}
+                            <div class="form-group">
+                                <label class="form-label" for="organization_id">
+                                    <i data-lucide="building" class="label-icon"></i>
+                                    Organization
+                                </label>
+                                <select class="form-control form-select" name="organization_id" id="organization_id">
+                                    {% for org in organizations %}
+                                    <option value="{{ org.id }}" {% if org.id == internal_org_id %}selected{% endif %}>
+                                        {{ org.org_id_display }} ({{ org.org_type }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <p class="form-hint">External organizations will be customer-visible by default.</p>
+                            </div>
+                            {% endif %}
                             <div class="form-group">
                                 <label class="form-label" for="attachment">
                                     <i data-lucide="paperclip" class="label-icon"></i>

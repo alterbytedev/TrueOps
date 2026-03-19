@@ -55,6 +55,7 @@
             </div>
             {% endif %} -->
             {% if current_user_is_admin %}
+            <a href="{{ url_for('organizations.organizations_index') }}" @click="menuOpen = false">Organizations</a>
             <a href="{{ url_for('admin.admin') }}" @click="menuOpen = false">Admin Panel</a>
             {% endif %}
             {% else %}

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Optional
 
 from sqlalchemy import text
 
@@ -13,7 +12,7 @@ from app_db.models import UserNotepad, UserTodoItem
 logger = logging.getLogger(__name__)
 
 
-def get_todo_items(user_id: int) -> List[UserTodoItem]:
+def get_todo_items(user_id: int) -> list[UserTodoItem]:
     """Get all todo items for a user, ordered by latest added first."""
     return (
         UserTodoItem.query.filter_by(user_id=user_id)
@@ -30,7 +29,7 @@ def add_todo_item(user_id: int, text_content: str) -> UserTodoItem:
     return item
 
 
-def toggle_todo_item(user_id: int, item_id: int) -> Optional[UserTodoItem]:
+def toggle_todo_item(user_id: int, item_id: int) -> UserTodoItem | None:
     """Toggle the completed status of a todo item."""
     item = UserTodoItem.query.filter_by(id=item_id, user_id=user_id).first()
     if item:
@@ -49,7 +48,7 @@ def delete_todo_item(user_id: int, item_id: int) -> bool:
     return False
 
 
-def list_notepads(user_id: int) -> List[UserNotepad]:
+def list_notepads(user_id: int) -> list[UserNotepad]:
     """List all notepads for a user, ordered by most recently updated."""
     return (
         UserNotepad.query.filter_by(user_id=user_id)
@@ -58,7 +57,7 @@ def list_notepads(user_id: int) -> List[UserNotepad]:
     )
 
 
-def get_notepad(user_id: int, notepad_id: int) -> Optional[UserNotepad]:
+def get_notepad(user_id: int, notepad_id: int) -> UserNotepad | None:
     """Get a single notepad by ID."""
     return UserNotepad.query.filter_by(id=notepad_id, user_id=user_id).first()
 
@@ -73,7 +72,7 @@ def create_notepad(user_id: int, title: str = "New Note", content: str = "") -> 
 
 def update_notepad(
     user_id: int, notepad_id: int, title: str, content: str
-) -> Optional[UserNotepad]:
+) -> UserNotepad | None:
     """Update an existing notepad's title and content."""
     notepad = UserNotepad.query.filter_by(id=notepad_id, user_id=user_id).first()
     if notepad:

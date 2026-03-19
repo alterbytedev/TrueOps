@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, time, timedelta
 from functools import wraps
-from typing import Optional
-import json
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -17,7 +16,6 @@ from app_db.models import User
 from app_db.shift_scheduler import (
     WORK_MODE_24H,
     WORK_MODE_BUSINESS_HOURS,
-    auto_assign_for_period,
     auto_distribute_for_period,
     copy_assignments_range,
     create_assignment,
@@ -36,12 +34,12 @@ from app_db.shift_scheduler import (
     update_shift_template,
 )
 from app_db.shift_scheduler_rules import (
+    NIGHT_SHIFT_THRESHOLD,
     can_add_day_off,
     check_rule_violations,
     find_hourly_coverage_gaps,
     get_iso_week_bounds,
     is_night_shift,
-    NIGHT_SHIFT_THRESHOLD,
 )
 from flask_app.routes.permissions import role_required
 
@@ -150,7 +148,7 @@ def _self_edit_or_manage_assignment_required(fn):
     return inner
 
 
-def _parse_time(s: Optional[str]) -> Optional[time]:
+def _parse_time(s: str | None) -> time | None:
     """Parse HH:MM or HH:MM:SS to time. Returns None if invalid."""
     if not s or not str(s).strip():
         return None
@@ -170,7 +168,7 @@ def _parse_time(s: Optional[str]) -> Optional[time]:
     return None
 
 
-def _parse_date(s: Optional[str]) -> Optional[date]:
+def _parse_date(s: str | None) -> date | None:
     """Parse YYYY-MM-DD to date. Returns None if invalid."""
     if not s or not str(s).strip():
         return None
@@ -192,7 +190,7 @@ def _operator_color(user_id: int) -> str:
     return _OPERATOR_COLORS[user_id % len(_OPERATOR_COLORS)]
 
 
-def _shift_color(template_id: int, template_color: Optional[str]) -> str:
+def _shift_color(template_id: int, template_color: str | None) -> str:
     """Return template color if set, else deterministic color from template_id."""
     if template_color and template_color.strip():
         return template_color.strip()
@@ -392,10 +390,9 @@ def assign():
             return redirect(url_for("shift_scheduler.assign"))
 
         # Operators can only assign themselves.
-        if getattr(current_user, "role", "viewer") == "operator":
-            if user_id != current_user.id:
-                flash("Operators can only assign themselves.")
-                return redirect(url_for("shift_scheduler.assign"))
+        if getattr(current_user, "role", "viewer") == "operator" and user_id != current_user.id:
+            flash("Operators can only assign themselves.")
+            return redirect(url_for("shift_scheduler.assign"))
 
         if not is_off and not template_id:
             flash("Select a shift template or check Off day.")

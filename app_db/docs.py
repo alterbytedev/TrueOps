@@ -1,12 +1,10 @@
 import re
-from typing import Optional
 
 import bleach
 from sqlalchemy import text
 
 from app_db.engine import get_sql_engine
 from app_db.models import DocumentationPage
-
 
 SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
@@ -46,7 +44,7 @@ def normalize_tags(tags_csv: str) -> str:
     return ",".join(deduped)
 
 
-def _ensure_unique_slug(base_slug: str, doc_id: Optional[int] = None) -> str:
+def _ensure_unique_slug(base_slug: str, doc_id: int | None = None) -> str:
     candidate = base_slug
     suffix = 2
     while True:
@@ -60,11 +58,11 @@ def _ensure_unique_slug(base_slug: str, doc_id: Optional[int] = None) -> str:
         suffix += 1
 
 
-def get_document_by_id(doc_id: int) -> Optional[DocumentationPage]:
+def get_document_by_id(doc_id: int) -> DocumentationPage | None:
     return DocumentationPage.query.get(doc_id)
 
 
-def get_document_by_slug(slug: str) -> Optional[DocumentationPage]:
+def get_document_by_slug(slug: str) -> DocumentationPage | None:
     return DocumentationPage.query.filter_by(slug=slug).first()
 
 
@@ -76,7 +74,7 @@ def create_or_update_document(
     summary: str,
     tags_csv: str,
     created_by: int,
-    slug: Optional[str] = None,
+    slug: str | None = None,
 ) -> DocumentationPage:
     title_clean = (title or "").strip()
     summary_clean = (summary or "").strip()

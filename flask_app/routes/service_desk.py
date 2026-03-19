@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import hmac
 import os
@@ -26,7 +27,9 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app_db import (
+    Organization,
     User,
+    get_internal_org_id,
     get_role_display_name,
     is_admin,
     is_requestor,
@@ -49,7 +52,6 @@ from app_db.service_desk import (
     compute_current_paused_seconds,
     compute_sla_state,
     create_ticket,
-    delete_comment as delete_comment_sd,
     delete_ticket,
     get_all_categories,
     get_comment_by_id,
@@ -65,7 +67,9 @@ from app_db.service_desk import (
     set_ticket_status,
     update_ticket,
 )
-
+from app_db.service_desk import (
+    delete_comment as delete_comment_sd,
+)
 
 bp = Blueprint("service_desk", __name__)
 
@@ -114,9 +118,7 @@ def _can_edit(ticket, user):
         "in_progress",
     }:
         return True
-    if ticket.assignee_id == user.id:
-        return True
-    return False
+    return ticket.assignee_id == user.id
 
 
 def _can_delete(ticket, user):
@@ -126,9 +128,7 @@ def _can_delete(ticket, user):
         return False
     if is_admin(_role(user)):
         return True
-    if ticket.requester_id == user.id and ticket.status in {"open", "pending"}:
-        return True
-    return False
+    return ticket.requester_id == user.id and ticket.status in {"open", "pending"}
 
 
 def _parse_datetime(raw: str | None):
@@ -153,16 +153,11 @@ def _handle_attachment_upload(field_name: str = "attachments"):
         if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
             continue
         size = file.content_length
-        try:
+        with contextlib.suppress(AttributeError, OSError):
             file.stream.seek(0, os.SEEK_END)
             size = file.stream.tell()
-        except (AttributeError, OSError):
-            pass
-        finally:
-            try:
-                file.stream.seek(0)
-            except (AttributeError, OSError):
-                pass
+        with contextlib.suppress(AttributeError, OSError):
+            file.stream.seek(0)
         if size is not None and size > MAX_ATTACHMENT_UPLOAD_BYTES:
             continue
         stored_name = f"{uuid.uuid4().hex}{ext}"
@@ -255,6 +250,7 @@ def _service_desk_list_context():
         unassigned=unassigned,
         requester_id=requester_filter,
         sla=sla or None,
+        viewer_user=current_user,
         per_page=per_page,
         page=page,
     )
@@ -269,6 +265,13 @@ def _service_desk_list_context():
     users = (
         {user.id: user.username for user in User.query.filter(User.id.in_(user_ids)).all()}
         if user_ids
+        else {}
+    )
+
+    org_ids = {ticket.organization_id for ticket in result["items"] if getattr(ticket, "organization_id", None)}
+    orgs = (
+        {org.id: org for org in Organization.query.filter(Organization.id.in_(org_ids)).all()}
+        if org_ids
         else {}
     )
     sla_states = {}
@@ -306,6 +309,7 @@ def _service_desk_list_context():
         "assignee_id": assignee_id,
         "unassigned": unassigned,
         "users": users,
+        "orgs": orgs,
         "sla_states": sla_states,
         "is_requestor_portal": _is_requestor(current_user),
         "pagination_display": pagination_display,
@@ -363,6 +367,9 @@ def create():
         category = (request.form.get("category") or "").strip() or None
         # Only parse due_at if it's a request
         due_at = _parse_datetime(request.form.get("due_at")) if ticket_type == "request" else None
+        organization_id: str | None = None
+        if _is_staff(current_user):
+            organization_id = (request.form.get("organization_id") or "").strip() or None
         attachments_payload = _handle_attachment_upload()
 
         ticket = create_ticket(
@@ -373,6 +380,7 @@ def create():
             requester_id=current_user.id,
             category=category,
             due_at=due_at,
+            organization_id=organization_id,
         )
         if attachments_payload:
             add_attachments(ticket.id, attachments_payload)
@@ -390,6 +398,8 @@ def create():
         priorities=VALID_PRIORITIES,
         available_categories=get_all_categories(),
         preselected_type=preselected_type,
+        internal_org_id=get_internal_org_id(),
+        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
     )
 
 
@@ -434,7 +444,7 @@ def view(ticket_id: int):
             }
         )
     # For the assignee dropdown, only show active users
-    staff_users = User.query.filter(User.is_active == True).order_by(User.username).all()
+    staff_users = User.query.filter(User.is_active).order_by(User.username).all()
     current_assignee = next(
         (user for user in staff_users if user.id == ticket.assignee_id),
         None,
@@ -442,7 +452,7 @@ def view(ticket_id: int):
     user_map = {user.id: user.username for user in staff_users}
     pending_logs = get_pending_logs(ticket_id)
     activity_log = list_ticket_activity(ticket_id)
-    
+
     # Build unified timeline events starting with creation
     timeline_events = [
         {
@@ -535,11 +545,14 @@ def edit(ticket_id: int):
         if not title or not description:
             flash("Title and description are required.")
             return redirect(url_for("service_desk.edit", ticket_id=ticket_id))
-        
+
         ticket_type = (request.form.get("type") or ticket.type).lower()
         priority = (request.form.get("priority") or ticket.priority).lower()
         category = (request.form.get("category") or "").strip() or None
         due_at = _parse_datetime(request.form.get("due_at"))
+        organization_id: str | None = None
+        if _is_staff(current_user):
+            organization_id = (request.form.get("organization_id") or "").strip() or None
         update_ticket(
             ticket_id,
             title=title,
@@ -548,6 +561,7 @@ def edit(ticket_id: int):
             priority=priority,
             due_at=due_at,
             ticket_type=ticket_type,
+            organization_id=organization_id,
         )
         attachments_payload = _handle_attachment_upload()
         if attachments_payload:
@@ -562,6 +576,8 @@ def edit(ticket_id: int):
         priorities=VALID_PRIORITIES,
         statuses=VALID_STATUSES,
         available_categories=get_all_categories(),
+        internal_org_id=get_internal_org_id(),
+        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
     )
 
 
@@ -599,9 +615,12 @@ def assign(ticket_id: int):
             return redirect(url_for("service_desk.view", ticket_id=ticket_id))
         assignee_id = requested_assignee_id
     assign_ticket(ticket_id, assignee_id, performed_by_id=current_user.id)
-    if _is_operator_role(current_user):
-        if ticket.status in ("open", "pending"):
-            set_ticket_status(ticket_id, "in_progress", performed_by_id=current_user.id)
+    if _is_operator_role(current_user) and ticket.status in ("open", "pending"):
+        set_ticket_status(
+            ticket_id,
+            "in_progress",
+            performed_by_id=current_user.id,
+        )
     flash("Ticket assignment updated.")
     return redirect(url_for("service_desk.view", ticket_id=ticket_id))
 
@@ -697,4 +716,4 @@ def attachment(filename: str):
     if not current_user.is_authenticated:
         return redirect(url_for("auth.login", next=request.url))
     return _serve_attachment(filename)
- 
+

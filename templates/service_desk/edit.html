@@ -90,6 +90,19 @@
                                     {% endfor %}
                                 </select>
                             </div>
+                            {% if current_user_is_staff %}
+                            <div class="form-group">
+                                <label class="form-label" for="organization_id">Organization</label>
+                                <select class="form-control form-select" name="organization_id" id="organization_id">
+                                    {% for org in organizations %}
+                                        <option value="{{ org.id }}" {% if ticket.organization_id == org.id %}selected{% endif %}>
+                                            {{ org.org_id_display }} ({{ org.org_type }})
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <p class="form-hint">Switching to an external org makes the ticket customer-visible by default.</p>
+                            </div>
+                            {% endif %}
                             <div class="form-group" id="due-at-group" style="display: none;">
                                 <label class="form-label" for="due_at">Due at</label>
                                 <input class="form-control" type="datetime-local" name="due_at" id="due_at" value="{{ ticket.due_at.strftime('%Y-%m-%dT%H:%M') if ticket.due_at else '' }}">

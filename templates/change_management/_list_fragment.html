@@ -16,6 +16,12 @@
                 <td class="cell-id">#{{ item.display_id }}</td>
                 <td class="cell-title">
                     <a href="{{ url_for('change_management.view', request_id=item.id) }}" class="change-mgmt-title-link">{{ item.title }}</a>
+                    {% if orgs and item.organization_id %}
+                      {% set o = orgs.get(item.organization_id) %}
+                      {% if o %}
+                        <span class="text-muted">· {{ o.org_id_display }}</span>
+                      {% endif %}
+                    {% endif %}
                 </td>
                 <td class="cell-severity">
                     <span class="change-mgmt-severity change-mgmt-severity-{{ item.severity }}">{{ item.severity }}</span>

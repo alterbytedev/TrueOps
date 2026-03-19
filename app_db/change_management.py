@@ -3,13 +3,13 @@ import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Set
 
 from sqlalchemy import or_, text
 
 from app_db.base import db
 from app_db.engine import get_sql_engine
-from app_db.models import ChangeRequest, ChangeRequestActivity
+from app_db.models import ChangeRequest, ChangeRequestActivity, Organization
+from app_db.organizations import get_internal_org_id
 
 
 def get_project_root() -> Path:
@@ -28,13 +28,13 @@ def get_change_management_trash_dir() -> Path:
     return target
 
 
-def _list_files(dir_path: Path) -> List[Path]:
+def _list_files(dir_path: Path) -> list[Path]:
     if not dir_path.exists():
         return []
     return [p for p in dir_path.iterdir() if p.is_file()]
 
 
-def collect_referenced_filenames() -> Set[str]:
+def collect_referenced_filenames() -> set[str]:
     refs = set()
     rows = ChangeRequest.query.with_entities(ChangeRequest.attachment_filename).all()
     for (fn,) in rows:
@@ -54,7 +54,7 @@ def collect_referenced_filenames() -> Set[str]:
     return refs
 
 
-def find_orphaned_files() -> Dict[str, List[str]]:
+def find_orphaned_files() -> dict[str, list[str]]:
     referenced = collect_referenced_filenames()
     scan_dir = get_change_management_attachments_dir()
     orphaned = []
@@ -77,7 +77,7 @@ def cleanup_orphaned_files(
     apply_changes: bool,
     delete_permanently: bool,
     min_age_minutes: int,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     referenced = collect_referenced_filenames()
     scan_dir = get_change_management_attachments_dir()
     trash_dir = get_change_management_trash_dir()
@@ -146,6 +146,7 @@ def list_change_requests(
     status: str | None = None,
     created_by: int | None = None,
     *,
+    viewer_user=None,
     per_page: int = 24,
     after_id: int | None = None,
     after_updated_at: str | None = None,
@@ -176,6 +177,18 @@ def list_change_requests(
         q = q.filter(ChangeRequest.status == status.strip().lower())
     if created_by is not None:
         q = q.filter(ChangeRequest.created_by == created_by)
+
+    # Visibility boundary:
+    # - Staff sees everything (internal org or NULL org).
+    # - External customers can only see records in their org that are marked visible.
+    org_id = getattr(viewer_user, "organization_id", None) if viewer_user else None
+    if org_id:
+        org = Organization.query.get(org_id)
+        if org and org.org_type == "external":
+            q = q.filter(
+                ChangeRequest.organization_id == org_id,
+                ChangeRequest.is_customer_visible.is_(True),
+            )
 
     safe_per_page = max(1, min(100, int(per_page or 24)))
     base_q = q
@@ -287,7 +300,16 @@ def create_change_request(
     execute_at=None,
     severity: str = "medium",
     attachment_filename: str | None = None,
+    organization_id: str | None = None,
+    is_customer_visible: bool | None = None,
 ) -> ChangeRequest:
+    if not organization_id:
+        organization_id = get_internal_org_id()
+
+    if is_customer_visible is None:
+        org = Organization.query.get(organization_id)
+        is_customer_visible = bool(org and org.org_type == "external")
+
     cr = ChangeRequest(
         title=title,
         background=background,
@@ -297,6 +319,8 @@ def create_change_request(
         execute_at=execute_at,
         severity=severity,
         attachment_filename=attachment_filename,
+        organization_id=organization_id,
+        is_customer_visible=is_customer_visible,
         status="draft",
         created_by=created_by,
     )
@@ -310,7 +334,7 @@ def create_change_request(
         new_status="draft",
     )
     db.session.commit()
-    
+
     # Notify stage 1 approvers (exclude creator if they are also an approver)
     from app_db.notifications import create_notifications_for_users, get_approver_user_ids
     approver_ids = get_approver_user_ids(stage=1)
@@ -340,6 +364,8 @@ def update_change_request(
     execute_at=None,
     severity: str = "medium",
     attachment_filename: str | None = None,
+    organization_id: str | None = None,
+    is_customer_visible: bool | None = None,
     performed_by_id: int | None = None,
 ) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
@@ -354,7 +380,15 @@ def update_change_request(
     cr.severity = severity
     if attachment_filename is not None:
         cr.attachment_filename = attachment_filename
-    
+
+    if organization_id:
+        cr.organization_id = organization_id
+        if is_customer_visible is None:
+            org = Organization.query.get(organization_id)
+            is_customer_visible = bool(org and org.org_type == "external")
+    if is_customer_visible is not None:
+        cr.is_customer_visible = is_customer_visible
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="edit",
@@ -585,7 +619,7 @@ def ensure_change_request_comments_tables():
         conn.close()
 
 
-def add_change_request_attachments(cr_id: int, attachments: List[Dict[str, str]]):
+def add_change_request_attachments(cr_id: int, attachments: list[dict[str, str]]):
     """Add multiple attachments to a change request."""
     from app_db.models import ChangeRequestAttachment
     for att_data in attachments:
@@ -619,7 +653,7 @@ def log_change_request_activity(
     # Note: caller is responsible for committing the session or letting it commit later
 
 
-def list_change_request_activity(request_id: int) -> List[ChangeRequestActivity]:
+def list_change_request_activity(request_id: int) -> list[ChangeRequestActivity]:
     """Return activity logs for a change request, oldest first."""
     return (
         ChangeRequestActivity.query.filter_by(change_request_id=request_id)
@@ -638,7 +672,7 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     cr.rejection_reason = None
     cr.rejected_by = None
     cr.rejected_at = None
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="approval1",
@@ -648,9 +682,13 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
-    
+
     # Notify stage 2 approvers (exclude the approver who just approved at stage 1)
-    from app_db.notifications import create_notification, create_notifications_for_users, get_approver_user_ids
+    from app_db.notifications import (
+        create_notification,
+        create_notifications_for_users,
+        get_approver_user_ids,
+    )
     approver_ids = get_approver_user_ids(stage=2)
     if approver_ids:
         create_notifications_for_users(
@@ -689,7 +727,7 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     cr.rejection_reason = None
     cr.rejected_by = None
     cr.rejected_at = None
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="approval2",
@@ -699,7 +737,7 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
-    
+
     # Notify requester
     from app_db.notifications import create_notification
     create_notification(
@@ -711,7 +749,7 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
         source_type="change_request",
         source_id=cr.id,
     )
-    
+
     return cr
 
 
@@ -723,7 +761,7 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     cr.rejection_reason = reason
     cr.rejected_by = user_id
     cr.rejected_at = datetime.now(timezone.utc)
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="rejection",
@@ -734,7 +772,7 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
-    
+
     # Notify requester
     from app_db.notifications import create_notification
     create_notification(
@@ -746,7 +784,7 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
         source_type="change_request",
         source_id=cr.id,
     )
-    
+
     return cr
 
 
@@ -762,7 +800,7 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     cr.rejection_reason = reason
     cr.rejected_by = user_id
     cr.rejected_at = datetime.now(timezone.utc)
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="rejection",
@@ -773,7 +811,7 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     )
     from app_db.base import db
     db.session.commit()
-    
+
     # Notify requester
     from app_db.notifications import create_notification
     create_notification(
@@ -785,7 +823,7 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
         source_type="change_request",
         source_id=cr.id,
     )
-    
+
     return cr
 
 
@@ -811,7 +849,7 @@ def mark_change_request_complete(
     old_status = cr.status
     cr.status = "complete"
     cr.completion_notes = (completion_notes or "").strip() or None
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="complete",
@@ -822,9 +860,12 @@ def mark_change_request_complete(
     )
     from app_db.base import db
     db.session.commit()
-    
+
     # Notify involved parties of completion
-    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
+    from app_db.notifications import (
+        create_notifications_for_users,
+        get_change_request_involved_user_ids,
+    )
     involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
     if involved_users:
         create_notifications_for_users(
@@ -837,7 +878,7 @@ def mark_change_request_complete(
             source_id=cr.id,
             exclude_user_id=user_id,
         )
-    
+
     return cr
 
 
@@ -853,7 +894,7 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
         cr.approved_by_2 = None
     elif new_status == "approved_first_approval":
         cr.approved_by_2 = None
-    
+
     log_change_request_activity(
         cr_id=request_id,
         event_type="status_change",
@@ -865,7 +906,10 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
     db.session.commit()
 
     # Notify involved users of admin status change (exclude admin who performed it)
-    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
+    from app_db.notifications import (
+        create_notifications_for_users,
+        get_change_request_involved_user_ids,
+    )
     involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
     if involved_users:
         create_notifications_for_users(
@@ -891,8 +935,11 @@ def add_comment(
 ):
     """Add a comment to a change request."""
     from app_db.models import ChangeRequestComment
-    from app_db.notifications import create_notifications_for_users, get_change_request_involved_user_ids
-    
+    from app_db.notifications import (
+        create_notifications_for_users,
+        get_change_request_involved_user_ids,
+    )
+
     cr = get_change_request_by_id(change_request_id)
     if not cr:
         return None
@@ -904,7 +951,7 @@ def add_comment(
     )
     db.session.add(comment)
     db.session.commit()
-    
+
     # Create notifications for involved users (exclude author)
     involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=is_internal)
     if involved_users:
@@ -918,11 +965,11 @@ def add_comment(
             source_id=cr.id,
             exclude_user_id=user_id,
         )
-    
+
     return comment
 
 
-def list_comments(change_request_id: int) -> List:
+def list_comments(change_request_id: int) -> list:
     """List all comments for a change request, newest first."""
     from app_db.models import ChangeRequestComment
     return (
@@ -940,7 +987,6 @@ def get_comment_by_id(comment_id: int):
 
 def delete_comment(comment_id: int, user_id: int) -> bool:
     """Delete a comment if the user is the author. Removes DB rows and physical files."""
-    from app_db.models import ChangeRequestComment
     comment = get_comment_by_id(comment_id)
     if not comment or comment.user_id != user_id:
         return False
@@ -955,7 +1001,7 @@ def delete_comment(comment_id: int, user_id: int) -> bool:
     return True
 
 
-def add_comment_attachments(comment_id: int, files: List[Dict[str, str | None]]) -> List:
+def add_comment_attachments(comment_id: int, files: list[dict[str, str | None]]) -> list:
     """Add multiple attachments to a comment."""
     from app_db.models import ChangeRequestCommentAttachment
     created = []
@@ -975,7 +1021,7 @@ def add_comment_attachments(comment_id: int, files: List[Dict[str, str | None]])
     return created
 
 
-def list_comment_attachments_for_request(change_request_id: int) -> List:
+def list_comment_attachments_for_request(change_request_id: int) -> list:
     """Return all comment attachments for comments on this change request (for building view context)."""
     from app_db.models import ChangeRequestComment, ChangeRequestCommentAttachment
     return (

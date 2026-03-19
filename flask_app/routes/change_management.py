@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import hmac
 import os
@@ -7,37 +8,62 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app_db import User, can_change_full_crud, can_mark_change_complete, is_admin
+from app_db import (
+    Organization,
+    User,
+    can_change_full_crud,
+    can_mark_change_complete,
+    get_internal_org_id,
+    is_admin,
+)
 from app_db.change_management import (
     STATUS_DISPLAY_LABELS,
     VALID_STATUSES,
     add_change_request_attachments,
     add_comment,
     add_comment_attachments,
-    approve1 as db_approve1,
-    approve2 as db_approve2,
     cleanup_orphaned_files,
     create_change_request,
     delete_change_request,
     delete_change_request_attachment,
     delete_comment,
     find_orphaned_files,
+    get_change_management_attachments_dir,
     get_change_request_by_id,
     get_comment_by_id,
-    get_change_management_attachments_dir,
-    list_change_requests,
     list_change_request_activity,
-    list_comments,
+    list_change_requests,
     list_comment_attachments_for_request,
+    list_comments,
     mark_change_request_complete,
-    reject1 as db_reject1,
-    reject2 as db_reject2,
     set_change_request_status,
     update_change_request,
+)
+from app_db.change_management import (
+    approve1 as db_approve1,
+)
+from app_db.change_management import (
+    approve2 as db_approve2,
+)
+from app_db.change_management import (
+    reject1 as db_reject1,
+)
+from app_db.change_management import (
+    reject2 as db_reject2,
 )
 from flask_app.routes.permissions import admin_required, role_required
 
@@ -121,16 +147,11 @@ def _handle_comment_attachment_upload():
         if ext not in COMMENT_ATTACHMENT_EXTENSIONS:
             continue
         size = f.content_length
-        try:
+        with contextlib.suppress(AttributeError, OSError):
             f.stream.seek(0, os.SEEK_END)
             size = f.stream.tell()
-        except (AttributeError, OSError):
-            pass
-        finally:
-            try:
-                f.stream.seek(0)
-            except (AttributeError, OSError):
-                pass
+        with contextlib.suppress(AttributeError, OSError):
+            f.stream.seek(0)
         if size is not None and size > MAX_ATTACHMENT_UPLOAD_BYTES:
             continue
         stored_name = f"{uuid.uuid4().hex}{ext}"
@@ -160,6 +181,7 @@ def _change_mgmt_list_context():
         severity=severity,
         status=status,
         created_by=created_by,
+        viewer_user=current_user,
         per_page=per_page,
         after_id=after_id,
         after_updated_at=after_updated_at,
@@ -179,9 +201,17 @@ def _change_mgmt_list_context():
         if creator_ids
         else {}
     )
+
+    org_ids = {cr.organization_id for cr in result["items"] if getattr(cr, "organization_id", None)}
+    orgs = (
+        {org.id: org for org in Organization.query.filter(Organization.id.in_(org_ids)).all()}
+        if org_ids
+        else {}
+    )
     return {
         "result": result,
         "creators": creators,
+        "orgs": orgs,
         "search": search or "",
         "severity": severity or "",
         "status": status or "",
@@ -230,6 +260,9 @@ def fragment_list():
 @login_required
 def create():
     if request.method == "POST":
+        user_role = getattr(current_user, "role", "viewer")
+        is_staff = can_change_full_crud(user_role) or is_admin(user_role)
+
         title = (request.form.get("title") or "").strip()
         if not title:
             flash("Title is required.")
@@ -244,6 +277,9 @@ def create():
         # we store the first file's name there too if any.
         first_filename = new_attachments[0]["stored_filename"] if new_attachments else None
 
+        organization_id = (
+            (request.form.get("organization_id") or "").strip() or None if is_staff else None
+        )
         cr = create_change_request(
             title=title,
             background=(request.form.get("background") or "").strip() or None,
@@ -254,13 +290,18 @@ def create():
             severity=severity,
             attachment_filename=first_filename,
             created_by=current_user.id,
+            organization_id=organization_id,
         )
         if new_attachments:
             add_change_request_attachments(cr.id, new_attachments)
         flash("Change request created.")
         return redirect(url_for("change_management.index"))
 
-    return render_template("change_management/create.html")
+    return render_template(
+        "change_management/create.html",
+        internal_org_id=get_internal_org_id(),
+        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+    )
 
 
 @bp.route("/change-management/<int:request_id>")
@@ -273,7 +314,7 @@ def view(request_id: int):
     approver1 = User.query.get(cr.approved_by_1) if cr.approved_by_1 else None
     approver2 = User.query.get(cr.approved_by_2) if cr.approved_by_2 else None
     rejector = User.query.get(cr.rejected_by) if cr.rejected_by else None
-    
+
     attachments_data = []
     # Multifile attachments
     for att in cr.attachments:
@@ -285,7 +326,7 @@ def view(request_id: int):
             "url": url_for("change_management.attachment", filename=att.stored_filename, token=token),
             "is_pdf": att.stored_filename.lower().endswith(".pdf")
         })
-    
+
     # Backward compatibility: only use legacy attachment_filename when there are no
     # rows in change_request_attachments (old CRs). Otherwise we'd show the same file
     # twice (once with original filename from the table, once with stored name from legacy).
@@ -325,14 +366,14 @@ def view(request_id: int):
                 "new_status": entry.new_status,
                 "extra": entry.extra,
             })
-    
+
     # Fetch comments
     comments = list_comments(request_id)
     user_role = getattr(current_user, "role", "viewer")
     is_change_mgmt_staff = can_change_full_crud(user_role) or is_admin(user_role)
     if not is_change_mgmt_staff:
         comments = [c for c in comments if not c.is_internal]
-    
+
     # Build comment attachments dict
     comment_attachments = {}
     for att in list_comment_attachments_for_request(request_id):
@@ -342,7 +383,7 @@ def view(request_id: int):
             "label": att.original_filename or att.stored_filename,
             "created_at": att.created_at,
         })
-    
+
     # Collect all user IDs involved for user_map
     user_ids = {cr.created_by, cr.approved_by_1, cr.approved_by_2, cr.rejected_by}
     for e in timeline_events:
@@ -350,7 +391,7 @@ def view(request_id: int):
             user_ids.add(e["performed_by_id"])
     for c in comments:
         user_ids.add(c.user_id)
-    
+
     users = User.query.filter(User.id.in_(filter(None, user_ids))).all()
     user_map = {u.id: u.username for u in users}
 
@@ -387,6 +428,9 @@ def edit(request_id: int):
         return redirect(url_for("change_management.index"))
 
     if request.method == "POST":
+        user_role = getattr(current_user, "role", "viewer")
+        is_staff = can_change_full_crud(user_role) or is_admin(user_role)
+
         title = (request.form.get("title") or "").strip()
         if not title:
             flash("Title is required.")
@@ -397,7 +441,7 @@ def edit(request_id: int):
             severity = "medium"
 
         new_attachments = _handle_attachment_uploads()
-        
+
         # Determine current attachment_filename for backward compatibility
         attachment_filename = cr.attachment_filename
         if new_attachments:
@@ -414,15 +458,23 @@ def edit(request_id: int):
             severity=severity,
             attachment_filename=attachment_filename,
             performed_by_id=current_user.id,
+            organization_id=(
+                (request.form.get("organization_id") or "").strip() or None if is_staff else None
+            ),
         )
-        
+
         if new_attachments:
             add_change_request_attachments(cr.id, new_attachments)
 
         flash("Change request updated.")
         return redirect(url_for("change_management.view", request_id=request_id))
 
-    return render_template("change_management/edit.html", cr=cr)
+    return render_template(
+        "change_management/edit.html",
+        cr=cr,
+        internal_org_id=get_internal_org_id(),
+        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+    )
 
 
 @bp.route("/change-management/delete/<int:request_id>", methods=["POST"])
@@ -448,12 +500,12 @@ def delete_attachment(attachment_id: int):
     if not att:
         flash("Attachment not found.")
         return redirect(request.referrer or url_for("change_management.index"))
-    
+
     cr = get_change_request_by_id(att.change_request_id)
     if not cr or not _can_edit(cr, current_user):
         flash("Access denied.")
         return redirect(url_for("change_management.index"))
-    
+
     request_id = cr.id
     delete_change_request_attachment(attachment_id)
     flash("Attachment removed.")
@@ -467,22 +519,22 @@ def comment(request_id: int):
     if not cr:
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
-    
+
     body = (request.form.get("comment_body") or "").strip()
     if not body:
         flash("Comment body is required.")
         return redirect(url_for("change_management.view", request_id=request_id))
-    
+
     user_role = getattr(current_user, "role", "viewer")
     is_change_mgmt_staff = can_change_full_crud(user_role) or is_admin(user_role)
     is_internal = is_change_mgmt_staff and (request.form.get("is_internal") or "") == "1"
-    
+
     new_comment = add_comment(request_id, current_user.id, body, is_internal=is_internal)
     if new_comment:
         comment_files = _handle_comment_attachment_upload()
         if comment_files:
             add_comment_attachments(new_comment.id, comment_files)
-    
+
     flash("Comment added.")
     return redirect(url_for("change_management.view", request_id=request_id))
 
@@ -494,12 +546,12 @@ def delete_comment_route(request_id: int, comment_id: int):
     if not cr:
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
-    
+
     comment_obj = get_comment_by_id(comment_id)
     if not comment_obj or comment_obj.change_request_id != request_id or comment_obj.user_id != current_user.id:
         flash("Comment not found or you cannot delete it.")
         return redirect(url_for("change_management.view", request_id=request_id))
-    
+
     delete_comment(comment_id, current_user.id)
     flash("Comment removed.")
     return redirect(url_for("change_management.view", request_id=request_id))

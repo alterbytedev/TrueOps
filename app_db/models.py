@@ -6,6 +6,8 @@ or in a dedicated `app_db/<feature>.py` for feature-scoped tables.
 
 from __future__ import annotations
 
+import uuid
+
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -38,6 +40,65 @@ def validate_password(password: str) -> str | None:
     return None
 
 
+class Organization(db.Model):
+    """Organization anchor for internal and customer-visible records.
+
+    Notes
+    -----
+    - `id` is a UUID v4 string (36 chars) for isolation and portability.
+    - `org_type` is critical for visibility boundary logic.
+    """
+
+    __tablename__ = "organizations"
+
+    id: str = db.Column(
+        db.String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    org_id_display: str = db.Column(db.String(50), unique=True, nullable=False)
+    org_type: str = db.Column(db.String(16), nullable=False)  # "internal" | "external"
+
+    legal_name: str = db.Column(db.String(200), nullable=False)
+    short_name: str = db.Column(db.String(100), nullable=False)
+    tax_id: str | None = db.Column(db.String(64), nullable=True)
+    sla_tier: str = db.Column(db.String(50), nullable=False, default="Standard")
+    status: str = db.Column(db.String(32), nullable=False, default="active")
+
+    address_street: str | None = db.Column(db.String(255), nullable=True)
+    city: str | None = db.Column(db.String(100), nullable=True)
+    province: str | None = db.Column(db.String(100), nullable=True)
+    postal_code: str | None = db.Column(db.String(32), nullable=True)
+    website_url: str | None = db.Column(db.String(255), nullable=True)
+
+    # Optional anchor for who manages the org in the UI.
+    account_manager_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+
+    # --- Relationships ---
+    members = db.relationship(
+        "User",
+        back_populates="organization",
+        foreign_keys="User.organization_id",
+    )
+    tickets = db.relationship(
+        "ServiceDeskTicket",
+        back_populates="organization",
+        foreign_keys="ServiceDeskTicket.organization_id",
+    )
+    change_requests = db.relationship(
+        "ChangeRequest",
+        back_populates="organization",
+        foreign_keys="ChangeRequest.organization_id",
+    )
+    account_manager = db.relationship(
+        "User",
+        foreign_keys=[account_manager_id],
+    )
+
+    def __repr__(self) -> str:
+        return f"<Organization id={self.id!r} display={self.org_id_display!r} type={self.org_type!r}>"
+
+
 class User(UserMixin, db.Model):
     """Authenticated user account with role-based access control."""
 
@@ -54,6 +115,17 @@ class User(UserMixin, db.Model):
     teams_url: str | None = db.Column(db.String(512), nullable=True)
     zoom_url: str | None = db.Column(db.String(512), nullable=True)
     other_url: str | None = db.Column(db.String(512), nullable=True)
+
+    # Optional organization anchor; if NULL the user is treated as "internal staff"
+    # for visibility purposes.
+    organization_id: str | None = db.Column(
+        db.String(36), db.ForeignKey("organizations.id"), nullable=True
+    )
+    organization = db.relationship(
+        "Organization",
+        back_populates="members",
+        foreign_keys=[organization_id],
+    )
 
     def set_password(self, password: str) -> None:
         """Hash and store the password. Raises ValueError for blank input."""
@@ -108,6 +180,11 @@ class ChangeRequest(db.Model):
     rejected_at = db.Column(db.DateTime(timezone=True), nullable=True)
     completion_notes: str | None = db.Column(db.Text, nullable=True)
 
+    organization_id: str = db.Column(
+        db.String(36), db.ForeignKey("organizations.id"), nullable=False
+    )
+    is_customer_visible: bool = db.Column(db.Boolean, nullable=False, default=False)
+
     attachments = db.relationship(
         "ChangeRequestAttachment",
         back_populates="change_request",
@@ -118,6 +195,11 @@ class ChangeRequest(db.Model):
         "ChangeRequestComment",
         back_populates="change_request",
         cascade="all, delete-orphan",
+    )
+    organization = db.relationship(
+        "Organization",
+        back_populates="change_requests",
+        foreign_keys=[organization_id],
     )
 
     @property
@@ -297,9 +379,20 @@ class ServiceDeskTicket(db.Model):
         nullable=False,
     )
 
+    organization_id: str = db.Column(
+        db.String(36), db.ForeignKey("organizations.id"), nullable=False
+    )
+    is_customer_visible: bool = db.Column(db.Boolean, nullable=False, default=False)
+
     @property
     def display_number(self) -> str:
         return f"SD-{self.id:04d}"
+
+    organization = db.relationship(
+        "Organization",
+        back_populates="tickets",
+        foreign_keys=[organization_id],
+    )
 
     def __repr__(self) -> str:
         return f"<ServiceDeskTicket id={self.id} status={self.status!r}>"

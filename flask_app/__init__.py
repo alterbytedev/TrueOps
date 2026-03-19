@@ -24,6 +24,7 @@ from flask_wtf.csrf import CSRFError, generate_csrf
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from app_db import (
+    backfill_organization_ids,
     build_database_uri,
     can_approve_change_stage1,
     can_approve_change_stage2,
@@ -35,7 +36,10 @@ from app_db import (
     can_view_shifts,
     count_unread,
     db,
+    enforce_organization_not_null,
+    ensure_internal_org,
     ensure_notifications_table,
+    ensure_organizations_table,
     ensure_user_contact_columns,
     ensure_user_role_column,
     get_role_display_name,
@@ -70,6 +74,7 @@ from flask_app.routes.health import bp as health_bp
 from flask_app.routes.home import bp as home_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
 from flask_app.routes.notifications import bp as notifications_bp
+from flask_app.routes.organizations import bp as organizations_bp
 from flask_app.routes.service_desk import bp as service_desk_bp
 from flask_app.routes.shift_scheduler import bp as shift_scheduler_bp
 from lib.markdown_utils import markdown_to_safe_html
@@ -259,6 +264,7 @@ def create_app() -> Flask:
     app.register_blueprint(service_desk_bp)
     app.register_blueprint(shift_scheduler_bp)
     app.register_blueprint(notifications_bp)
+    app.register_blueprint(organizations_bp)
 
     # ── Jinja filters ─────────────────────────────────────────────────────────
     app.jinja_env.filters["markdown"] = markdown_to_safe_html
@@ -271,6 +277,10 @@ def create_app() -> Flask:
         ensure_user_contact_columns()
         migrate_legacy_role_values()
         ensure_app_settings_table()
+        ensure_organizations_table()
+        ensure_internal_org()
+        backfill_organization_ids()
+        enforce_organization_not_null()
         ensure_change_request_rejection_columns()
         ensure_change_request_status_migration()
         ensure_change_request_completion_notes_column()

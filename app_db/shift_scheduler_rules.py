@@ -1,9 +1,9 @@
 """Shift scheduler analytics and rules engine. Pure read-only operations on shift assignments."""
 
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime, time, timedelta
-from typing import Iterable, List, Optional, Sequence, Tuple
 
-from app_db.models import ShiftAssignment, ShiftTemplate, User
+from app_db.models import ShiftAssignment, ShiftTemplate
 from app_db.shift_scheduler import (
     WORK_MODE_24H,
     WORK_MODE_BUSINESS_HOURS,
@@ -22,7 +22,7 @@ MAX_CONSECUTIVE_WORK_DAYS = 6
 NIGHT_SHIFT_THRESHOLD = 3  # 3+ consecutive night shifts triggers mandatory rest warning
 
 
-def get_iso_week_bounds(d: date) -> Tuple[date, date]:
+def get_iso_week_bounds(d: date) -> tuple[date, date]:
     """Return (Monday, Sunday) of the ISO week containing date d."""
     monday = d - timedelta(days=d.weekday())
     sunday = monday + timedelta(days=6)
@@ -120,7 +120,7 @@ def get_nights_since_last_rest(user_id: int, up_to_date: date) -> int:
     return count
 
 
-def can_add_day_off(user_id: int, target_date: date, ignore_overnight: bool = False) -> Tuple[bool, Optional[str]]:
+def can_add_day_off(user_id: int, target_date: date, ignore_overnight: bool = False) -> tuple[bool, str | None]:
     """
     Check if a day-off can be placed on target_date.
     Returns (True, None) if allowed, else (False, reason_str).
@@ -131,16 +131,23 @@ def can_add_day_off(user_id: int, target_date: date, ignore_overnight: bool = Fa
     prior_day = target_date - timedelta(days=1)
     prior_a = ShiftAssignment.query.filter_by(user_id=user_id, date=prior_day).first()
 
-    if prior_a and not prior_a.is_off and prior_a.shift_template:
-        if is_overnight_shift(prior_a.shift_template):
-            if ignore_overnight:
-                return True, None
-            return False, f"Cannot add day-off; overnight shift from {prior_day} extends into {target_date}"
+    if (
+        prior_a
+        and not prior_a.is_off
+        and prior_a.shift_template
+        and is_overnight_shift(prior_a.shift_template)
+    ):
+        if ignore_overnight:
+            return True, None
+        return (
+            False,
+            f"Cannot add day-off; overnight shift from {prior_day} extends into {target_date}",
+        )
 
     return True, None
 
 
-def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
+def check_rule_violations(user_id: int, reference_date: date) -> list[dict]:
     """
     Check all rule violations for a user in the ISO week containing reference_date.
     Returns list of violation dicts, each with keys: type, severity, message, affected_dates, details.
@@ -148,15 +155,6 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
     """
     violations = []
     metrics = get_schedule_metrics(user_id, reference_date)
-
-    user = ShiftAssignment.query.filter_by(user_id=user_id).first()
-    if user:
-        user_obj = user.user
-    else:
-        user_obj = User.query.get(user_id)
-
-    # Template already renders the username; keep rule messages username-free.
-    username = user_obj.username if user_obj else f"User {user_id}"
 
     # Rule 1: max_weekly_hours (>48)
     if metrics["total_hours"] > MAX_WEEKLY_HOURS:
@@ -241,7 +239,7 @@ def check_rule_violations(user_id: int, reference_date: date) -> List[dict]:
     return violations
 
 
-def _merge_hour_ranges(hours: Sequence[int]) -> List[str]:
+def _merge_hour_ranges(hours: Sequence[int]) -> list[str]:
     """
     Convert sorted unique hour integers (0-23) into merged ranges like:
     - [9,10,11] -> ["09:00–12:00"]
@@ -252,7 +250,7 @@ def _merge_hour_ranges(hours: Sequence[int]) -> List[str]:
     hrs = sorted({h for h in hours if 0 <= int(h) <= 23})
     if not hrs:
         return []
-    ranges: List[Tuple[int, int]] = []
+    ranges: list[tuple[int, int]] = []
     start = prev = hrs[0]
     for h in hrs[1:]:
         if h == prev + 1:
@@ -261,7 +259,7 @@ def _merge_hour_ranges(hours: Sequence[int]) -> List[str]:
         ranges.append((start, prev + 1))
         start = prev = h
     ranges.append((start, prev + 1))
-    out: List[str] = []
+    out: list[str] = []
     for a, b in ranges:
         out.append(f"{a:02d}:00–{b:02d}:00")
     return out
@@ -271,9 +269,9 @@ def _required_hours_for_date(
     *,
     day: date,
     work_mode: str,
-    business_start_time: Optional[time],
-    business_end_time: Optional[time],
-) -> List[int]:
+    business_start_time: time | None,
+    business_end_time: time | None,
+) -> list[int]:
     if work_mode == WORK_MODE_24H:
         return list(range(24))
     # Business hours mode
@@ -309,7 +307,7 @@ def _covered_hours_for_assignment_on_date(
     assignment_date: date,
     template: ShiftTemplate,
     day: date,
-) -> List[int]:
+) -> list[int]:
     """
     Return list of hour buckets (0-23) on `day` that are overlapped by the shift
     that starts on `assignment_date` with `template`.
@@ -331,7 +329,7 @@ def _covered_hours_for_assignment_on_date(
     # Ensure we start at the first hour block that intersects overlap.
     if cursor + timedelta(hours=1) <= overlap_start:
         cursor += timedelta(hours=1)
-    hours: List[int] = []
+    hours: list[int] = []
     while cursor < overlap_end:
         hours.append(cursor.hour)
         cursor += timedelta(hours=1)
@@ -343,10 +341,10 @@ def find_hourly_coverage_gaps(
     start_date: date,
     end_date: date,
     work_mode: str,
-    business_start_time: Optional[time] = None,
-    business_end_time: Optional[time] = None,
-    operator_user_ids: Optional[Iterable[int]] = None,
-) -> List[dict]:
+    business_start_time: time | None = None,
+    business_end_time: time | None = None,
+    operator_user_ids: Iterable[int] | None = None,
+) -> list[dict]:
     """
     Find days within [start_date, end_date] where any required hour bucket has no operator coverage.
 
@@ -368,7 +366,9 @@ def find_hourly_coverage_gaps(
     if work_mode not in (WORK_MODE_24H, WORK_MODE_BUSINESS_HOURS):
         work_mode = WORK_MODE_24H
 
-    operator_ids = set(int(x) for x in operator_user_ids) if operator_user_ids is not None else None
+    operator_ids = (
+        {int(x) for x in operator_user_ids} if operator_user_ids is not None else None
+    )
 
     assignments = list_assignments(start_date=start_date - timedelta(days=1), end_date=end_date)
     # Collect templates we need (avoid lazy relationship queries).
@@ -379,7 +379,7 @@ def find_hourly_coverage_gaps(
         templates_by_id = {t.id: t for t in templates}
 
     # Pre-filter candidate assignments to those that can contribute to coverage.
-    candidate_assignments: List[ShiftAssignment] = []
+    candidate_assignments: list[ShiftAssignment] = []
     for a in assignments:
         if operator_ids is not None and int(a.user_id) not in operator_ids:
             continue
@@ -391,7 +391,7 @@ def find_hourly_coverage_gaps(
             continue
         candidate_assignments.append(a)
 
-    gaps: List[dict] = []
+    gaps: list[dict] = []
     day = start_date
     while day <= end_date:
         required_hours = set(

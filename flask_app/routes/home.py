@@ -32,21 +32,27 @@ def _is_ajax() -> bool:
 @bp.route("/")
 @login_required
 def index():
-    upcoming_events = get_upcoming_events(limit=10)
+    upcoming_events = get_upcoming_events(limit=10, viewer_user=current_user)
 
     # Dashboard stats for the current user
-    my_open_tickets = count_open_tickets_assigned_to(current_user.id)
+    my_open_tickets = count_open_tickets_assigned_to(
+        current_user.id, viewer_user=current_user
+    )
     pending_approvals_count, pending_approvals_link_status = count_pending_approvals_for(
         current_user
     )
-    my_change_requests_count = count_my_change_requests(current_user.id)
-    unassigned_open_tickets = count_unassigned_open_tickets()
+    my_change_requests_count = count_my_change_requests(
+        current_user.id, viewer_user=current_user
+    )
+    unassigned_open_tickets = count_unassigned_open_tickets(viewer_user=current_user)
     sla_on_track_count = count_sla_on_track()
     sla_warning_count = count_sla_warning()
     sla_breached_count = count_sla_breached()
 
     # For requestors (who might not be staff)
-    my_requested_tickets = count_my_open_tickets(current_user.id)
+    my_requested_tickets = count_my_open_tickets(
+        current_user.id, viewer_user=current_user
+    )
 
     # Personal Notes & Todos
     todo_items = get_todo_items(current_user.id)

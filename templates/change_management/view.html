@@ -41,6 +41,10 @@
                                     <span class="change-mgmt-meta-value">{{ creator_name }}</span>
                                 </div>
                                 <div class="change-mgmt-meta-item" role="listitem">
+                                    <span class="change-mgmt-meta-label"><i data-lucide="building" aria-hidden="true"></i> Organization</span>
+                                    <span class="change-mgmt-meta-value">{{ cr.organization.org_id_display if cr.organization else "—" }}</span>
+                                </div>
+                                <div class="change-mgmt-meta-item" role="listitem">
                                     <span class="change-mgmt-meta-label"><i data-lucide="shield" aria-hidden="true"></i> Severity</span>
                                     <span class="change-mgmt-severity change-mgmt-severity-{{ cr.severity }}">{{ cr.severity }}</span>
                                 </div>

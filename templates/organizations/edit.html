@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Edit Organization{% endblock %}
+{% block body_class %}content-top organizations-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+  <div class="organizations-wrapper">
+    <nav class="organizations-breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('organizations.organizations_view', org_id=organization.id) }}" class="organizations-back">
+        <i data-lucide="arrow-left" aria-hidden="true"></i>
+        Back to Details
+      </a>
+      <span class="organizations-breadcrumb-sep" aria-hidden="true">/</span>
+      <span class="organizations-breadcrumb-current">Edit</span>
+    </nav>
+
+    <div class="organizations-card">
+      <header class="organizations-header">
+        <div class="organizations-header-icon" aria-hidden="true">
+          <i data-lucide="edit-3"></i>
+        </div>
+        <div>
+          <h1 class="organizations-title">Edit Organization</h1>
+          <p class="organizations-subtitle">{{ organization.org_id_display }}</p>
+        </div>
+      </header>
+
+      <form action="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}" method="POST" class="organizations-form" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="organizations-grid">
+          <section class="organizations-main">
+            <section class="organizations-section">
+              <h2 class="organizations-section-title">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                Identity
+              </h2>
+
+              <div class="form-group">
+                <label class="form-label" for="org_id_display">Display ID</label>
+                <input class="form-control" type="text" name="org_id_display" id="org_id_display" maxlength="50" required value="{{ organization.org_id_display }}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="org_type">Organization Type</label>
+                <select class="form-control form-select" name="org_type" id="org_type" required>
+                  <option value="internal" {% if organization.org_type == 'internal' %}selected{% endif %}>internal</option>
+                  <option value="external" {% if organization.org_type == 'external' %}selected{% endif %}>external</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="legal_name">Legal Name</label>
+                <input class="form-control" type="text" name="legal_name" id="legal_name" maxlength="200" required value="{{ organization.legal_name }}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="short_name">Short Name</label>
+                <input class="form-control" type="text" name="short_name" id="short_name" maxlength="100" required value="{{ organization.short_name }}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="tax_id">Tax ID (NPWP)</label>
+                <input class="form-control" type="text" name="tax_id" id="tax_id" maxlength="64" value="{{ organization.tax_id or '' }}" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="sla_tier">SLA Tier</label>
+                <input class="form-control" type="text" name="sla_tier" id="sla_tier" maxlength="50" value="{{ organization.sla_tier or 'Standard' }}" />
+              </div>
+            </section>
+
+            <section class="organizations-section">
+              <h2 class="organizations-section-title">
+                <i data-lucide="map-pin" aria-hidden="true"></i>
+                Address
+              </h2>
+
+              <div class="form-group">
+                <label class="form-label" for="address_street">Street</label>
+                <input class="form-control" type="text" name="address_street" id="address_street" maxlength="255" value="{{ organization.address_street or '' }}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="city">City</label>
+                <input class="form-control" type="text" name="city" id="city" maxlength="100" value="{{ organization.city or '' }}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="province">Province</label>
+                <input class="form-control" type="text" name="province" id="province" maxlength="100" value="{{ organization.province or '' }}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="postal_code">Postal Code</label>
+                <input class="form-control" type="text" name="postal_code" id="postal_code" maxlength="32" value="{{ organization.postal_code or '' }}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="website_url">Website URL</label>
+                <input class="form-control" type="text" name="website_url" id="website_url" maxlength="255" value="{{ organization.website_url or '' }}" />
+              </div>
+            </section>
+          </section>
+
+          <aside class="organizations-sidebar">
+            <section class="organizations-section">
+              <h2 class="organizations-section-title">
+                <i data-lucide="settings" aria-hidden="true"></i>
+                Settings
+              </h2>
+
+              <div class="form-group">
+                <label class="form-label" for="status">Status</label>
+                <select class="form-control form-select" name="status" id="status">
+                  <option value="active" {% if organization.status == 'active' %}selected{% endif %}>active</option>
+                  <option value="inactive" {% if organization.status == 'inactive' %}selected{% endif %}>inactive</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="account_manager_id">Account Manager</label>
+                <select class="form-control form-select" name="account_manager_id" id="account_manager_id">
+                  <option value="">-- None --</option>
+                  {% for u in users %}
+                    <option value="{{ u.id }}" {% if organization.account_manager_id == u.id %}selected{% endif %}>
+                      {{ u.username }} ({{ u.role }})
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              {% if is_internal %}
+                <p class="form-hint">Internal org is protected.</p>
+              {% endif %}
+            </section>
+          </aside>
+        </div>
+
+        <footer class="organizations-footer">
+          <div class="organizations-actions">
+            <button type="submit" class="btn btn-primary">
+              <i data-lucide="save" aria-hidden="true"></i>
+              Save Changes
+            </button>
+            <a href="{{ url_for('organizations.organizations_view', org_id=organization.id) }}" class="btn btn-secondary">Cancel</a>
+          </div>
+        </footer>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

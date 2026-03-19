@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Organizations{% endblock %}
+{% block body_class %}content-top organizations-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+  <div class="organizations-wrapper">
+    <nav class="organizations-breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('home.index') }}" class="organizations-back">
+        <i data-lucide="arrow-left" aria-hidden="true"></i>
+        Back to Home
+      </a>
+      <span class="organizations-breadcrumb-sep" aria-hidden="true">/</span>
+      <span class="organizations-breadcrumb-current">Organizations</span>
+    </nav>
+
+    <div class="organizations-card">
+      <header class="organizations-header">
+        <div class="organizations-header-icon" aria-hidden="true">
+          <i data-lucide="building-2"></i>
+        </div>
+        <div>
+          <h1 class="organizations-title">Organizations</h1>
+          <p class="organizations-subtitle">Internal operations and customer-visible boundaries.</p>
+        </div>
+      </header>
+
+      <div class="organizations-toolbar">
+        <form class="organizations-search-form" method="get" action="{{ url_for('organizations.organizations_index') }}">
+          <div class="form-group">
+            <label class="form-label" for="search">
+              <i data-lucide="search" class="label-icon"></i>
+              Search
+            </label>
+            <input class="form-control" type="text" name="search" id="search" value="{{ search or '' }}" placeholder="ORG-INT-001 or legal name" />
+          </div>
+          <div class="organizations-filters">
+            <div class="form-group">
+              <label class="form-label" for="org_type">Type</label>
+              <select class="form-control form-select" name="org_type" id="org_type">
+                <option value="" {% if not org_type %}selected{% endif %}>All</option>
+                <option value="internal" {% if org_type == 'internal' %}selected{% endif %}>Internal</option>
+                <option value="external" {% if org_type == 'external' %}selected{% endif %}>External</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="status">Status</label>
+              <select class="form-control form-select" name="status" id="status">
+                <option value="" {% if not status %}selected{% endif %}>All</option>
+                <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="filter" aria-hidden="true"></i>
+            Apply
+          </button>
+          <a href="{{ url_for('organizations.organizations_index') }}" class="btn btn-secondary">Reset</a>
+        </form>
+      </div>
+
+      <div class="organizations-table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Display ID</th>
+              <th>Type</th>
+              <th>Legal Name</th>
+              <th>Status</th>
+              <th style="width: 220px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for org in organizations %}
+            <tr>
+              <td>{{ org.org_id_display }}</td>
+              <td>{{ org.org_type }}</td>
+              <td>{{ org.legal_name }}</td>
+              <td>{{ org.status }}</td>
+              <td class="organizations-row-actions">
+                <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_view', org_id=org.id) }}">
+                  <i data-lucide="info" aria-hidden="true"></i>
+                  View
+                </a>
+                <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=org.id) }}">
+                  <i data-lucide="edit" aria-hidden="true"></i>
+                  Edit
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5">No organizations found.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="organizations-pagination">
+        {% if has_prev %}
+          <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_index', search=search, org_type=org_type, status=status, page=page-1) }}">Prev</a>
+        {% endif %}
+        <span class="organizations-pagination-meta">Page {{ page }} / {{ total_pages }}</span>
+        {% if has_next %}
+          <a class="btn btn-secondary" href="{{ url_for('organizations.organizations_index', search=search, org_type=org_type, status=status, page=page+1) }}">Next</a>
+        {% endif %}
+      </div>
+
+      <footer class="organizations-footer">
+        <div class="organizations-actions">
+          <a href="{{ url_for('organizations.organizations_create') }}" class="btn btn-primary">
+            <i data-lucide="plus" aria-hidden="true"></i>
+            Create Organization
+          </a>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

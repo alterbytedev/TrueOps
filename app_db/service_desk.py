@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-import re
-from typing import Dict, List
 
 from sqlalchemy import or_, text
 
@@ -16,6 +14,7 @@ from app_db.app_settings import get_sla_target_hours
 from app_db.base import db
 from app_db.engine import get_sql_engine
 from app_db.models import (
+    Organization,
     ServiceDeskActivityLog,
     ServiceDeskAttachment,
     ServiceDeskComment,
@@ -23,6 +22,7 @@ from app_db.models import (
     ServiceDeskPendingLog,
     ServiceDeskTicket,
 )
+from app_db.organizations import get_internal_org_id
 
 MAX_ATTACHMENT_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 ALLOWED_ATTACHMENT_EXTENSIONS = {
@@ -105,6 +105,8 @@ def ensure_service_desk_tables():
                     category VARCHAR(100),
                     requester_id INTEGER NOT NULL REFERENCES "user"(id),
                     assignee_id INTEGER REFERENCES "user"(id),
+                    organization_id VARCHAR(36) REFERENCES organizations(id),
+                    is_customer_visible BOOLEAN NOT NULL DEFAULT false,
                     due_at TIMESTAMP WITH TIME ZONE,
                     resolved_at TIMESTAMP WITH TIME ZONE,
                     closed_at TIMESTAMP WITH TIME ZONE,
@@ -134,6 +136,23 @@ def ensure_service_desk_tables():
                 """
                 CREATE INDEX IF NOT EXISTS ix_service_desk_tickets_updated_at_id
                 ON service_desk_tickets (updated_at, id)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                ALTER TABLE service_desk_tickets
+                ADD COLUMN IF NOT EXISTS organization_id VARCHAR(36)
+                REFERENCES organizations(id)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                ALTER TABLE service_desk_tickets
+                ADD COLUMN IF NOT EXISTS is_customer_visible BOOLEAN NOT NULL DEFAULT false
                 """
             )
         )
@@ -272,20 +291,20 @@ def ensure_service_desk_tables():
                         -- Drop any foreign key constraints on the ticket_id column to service_desk_tickets
                         -- This handles cases where constraints have different names or don't have CASCADE.
                         FOR r IN (
-                            SELECT conname 
-                            FROM pg_constraint 
-                            WHERE conrelid = '{table}'::regclass 
+                            SELECT conname
+                            FROM pg_constraint
+                            WHERE conrelid = '{table}'::regclass
                             AND confrelid = 'service_desk_tickets'::regclass
                             AND contype = 'f'
                         ) LOOP
                             EXECUTE 'ALTER TABLE {table} DROP CONSTRAINT ' || quote_ident(r.conname);
                         END LOOP;
-                        
+
                         -- Add/Re-add standard named constraint with ON DELETE CASCADE
-                        ALTER TABLE {table} 
-                        ADD CONSTRAINT {table}_ticket_id_fkey 
-                        FOREIGN KEY (ticket_id) 
-                        REFERENCES service_desk_tickets(id) 
+                        ALTER TABLE {table}
+                        ADD CONSTRAINT {table}_ticket_id_fkey
+                        FOREIGN KEY (ticket_id)
+                        REFERENCES service_desk_tickets(id)
                         ON DELETE CASCADE;
                     END $$;
                     """
@@ -306,9 +325,10 @@ def list_tickets(
     requester_id: int | None = None,
     unassigned: bool = False,
     sla: str | None = None,
+    viewer_user=None,
     per_page: int = 12,
     page: int = 1,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     q = ServiceDeskTicket.query
     if search:
         stripped = search.strip()
@@ -344,6 +364,19 @@ def list_tickets(
     if requester_id:
         q = q.filter(ServiceDeskTicket.requester_id == requester_id)
 
+    # Visibility boundary:
+    # - Staff sees everything.
+    # - External customers can only see records in their org AND marked visible.
+    # - Users with NULL org are treated as staff.
+    org_id = getattr(viewer_user, "organization_id", None) if viewer_user else None
+    if org_id:
+        org = Organization.query.get(org_id)
+        if org and org.org_type == "external":
+            q = q.filter(
+                ServiceDeskTicket.organization_id == org_id,
+                ServiceDeskTicket.is_customer_visible.is_(True),
+            )
+
     q = q.order_by(ServiceDeskTicket.updated_at.desc(), ServiceDeskTicket.id.desc())
 
     safe_per_page = max(1, min(100, per_page or 12))
@@ -360,9 +393,7 @@ def list_tickets(
             target = state["target_seconds"]
             elapsed = state["elapsed_seconds"]
             if sla == "on_track":
-                if state.get("sla_met"):
-                    filtered.append(ticket)
-                elif not state["breached"] and target > 0 and elapsed < SLA_WARNING_RATIO * target:
+                if state.get("sla_met") or not state["breached"] and target > 0 and elapsed < SLA_WARNING_RATIO * target:
                     filtered.append(ticket)
             elif sla == "warning":
                 if not state["breached"] and state.get("at_risk"):
@@ -420,6 +451,8 @@ def create_ticket(
     requester_id: int,
     category: str | None = None,
     due_at=None,
+    organization_id: str | None = None,
+    is_customer_visible: bool | None = None,
 ) -> ServiceDeskTicket:
     ticket_type = ticket_type if ticket_type in VALID_TYPES else "incident"
     # Incidents do not have due dates
@@ -427,6 +460,14 @@ def create_ticket(
         due_at = None
     priority = priority if priority in VALID_PRIORITIES else "medium"
     now = datetime.now(timezone.utc)
+
+    if not organization_id:
+        organization_id = get_internal_org_id()
+
+    if is_customer_visible is None:
+        org = Organization.query.get(organization_id)
+        is_customer_visible = bool(org and org.org_type == "external")
+
     ticket = ServiceDeskTicket(
         type=ticket_type,
         title=title,
@@ -436,6 +477,8 @@ def create_ticket(
         category=category,
         due_at=due_at,
         timer_started_at=now,
+        organization_id=organization_id,
+        is_customer_visible=is_customer_visible,
     )
     db.session.add(ticket)
     db.session.commit()
@@ -451,6 +494,8 @@ def update_ticket(
     priority: str | None = None,
     due_at=None,
     ticket_type: str | None = None,
+    organization_id: str | None = None,
+    is_customer_visible: bool | None = None,
 ) -> ServiceDeskTicket | None:
     ticket = get_ticket_by_id(ticket_id)
     if not ticket:
@@ -468,6 +513,14 @@ def update_ticket(
         ticket.due_at = due_at
     else:
         ticket.due_at = None
+
+    if organization_id:
+        ticket.organization_id = organization_id
+        if is_customer_visible is None:
+            org = Organization.query.get(organization_id)
+            is_customer_visible = bool(org and org.org_type == "external")
+    if is_customer_visible is not None:
+        ticket.is_customer_visible = is_customer_visible
 
     db.session.commit()
     return ticket
@@ -510,7 +563,7 @@ def add_comment(
     )
     db.session.add(comment)
     db.session.commit()
-    
+
     # Create notifications for involved users (exclude author)
     from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
     involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=is_internal)
@@ -525,11 +578,11 @@ def add_comment(
             source_id=ticket.id,
             exclude_user_id=user_id,
         )
-    
+
     return comment
 
 
-def list_comments(ticket_id: int) -> List[ServiceDeskComment]:
+def list_comments(ticket_id: int) -> list[ServiceDeskComment]:
     return (
         ServiceDeskComment.query.filter_by(ticket_id=ticket_id)
         .order_by(ServiceDeskComment.created_at.desc())
@@ -560,13 +613,13 @@ def assign_ticket(
     )
     ticket.assignee_id = assignee_id
     db.session.commit()
-    
+
     # Notify new assignee and requester
-    from app_db.notifications import create_notification, create_notifications_for_users
+    from app_db.notifications import create_notification
     notify_users = {assignee_id}
     if ticket.requester_id:
         notify_users.add(ticket.requester_id)
-    
+
     if assignee_id:
         create_notification(
             assignee_id,
@@ -577,7 +630,7 @@ def assign_ticket(
             source_type="service_desk_ticket",
             source_id=ticket.id,
         )
-    
+
     # Notify requester of assignment change
     if ticket.requester_id and ticket.requester_id != assignee_id:
         create_notification(
@@ -589,7 +642,7 @@ def assign_ticket(
             source_type="service_desk_ticket",
             source_id=ticket.id,
         )
-    
+
     return ticket
 
 
@@ -607,7 +660,7 @@ def _bank_paused_seconds(ticket: ServiceDeskTicket, now: datetime) -> None:
         ticket.timer_paused_at = None
 
 
-def get_pending_logs(ticket_id: int) -> List[ServiceDeskPendingLog]:
+def get_pending_logs(ticket_id: int) -> list[ServiceDeskPendingLog]:
     return (
         ServiceDeskPendingLog.query.filter_by(ticket_id=ticket_id)
         .order_by(ServiceDeskPendingLog.paused_at.desc())
@@ -615,7 +668,7 @@ def get_pending_logs(ticket_id: int) -> List[ServiceDeskPendingLog]:
     )
 
 
-def list_ticket_activity(ticket_id: int) -> List[ServiceDeskActivityLog]:
+def list_ticket_activity(ticket_id: int) -> list[ServiceDeskActivityLog]:
     """Return assignment and status change events for a ticket, oldest first (for timeline)."""
     return (
         ServiceDeskActivityLog.query.filter_by(ticket_id=ticket_id)
@@ -656,7 +709,7 @@ def get_sla_target_seconds(priority: str) -> int:
     return int(get_sla_target_hours(priority) * 3600)
 
 
-def _compute_sla_state_incident(ticket: ServiceDeskTicket) -> Dict[str, object]:
+def _compute_sla_state_incident(ticket: ServiceDeskTicket) -> dict[str, object]:
     """SLA state for incidents: priority-based target hours, elapsed active time."""
     elapsed = compute_current_active_seconds(ticket)
     target = get_sla_target_seconds(ticket.priority or "medium")
@@ -676,7 +729,7 @@ def _compute_sla_state_incident(ticket: ServiceDeskTicket) -> Dict[str, object]:
     }
 
 
-def _compute_sla_state_request(ticket: ServiceDeskTicket) -> Dict[str, object]:
+def _compute_sla_state_request(ticket: ServiceDeskTicket) -> dict[str, object]:
     """SLA state for service requests: due-date-based. Achievement = completed on or before due_at."""
     now = datetime.now(timezone.utc)
     due_at = ticket.due_at
@@ -740,7 +793,7 @@ def _compute_sla_state_request(ticket: ServiceDeskTicket) -> Dict[str, object]:
     }
 
 
-def compute_sla_state(ticket: ServiceDeskTicket) -> Dict[str, object]:
+def compute_sla_state(ticket: ServiceDeskTicket) -> dict[str, object]:
     """Return SLA state for a ticket: target_seconds, elapsed_seconds, remaining_seconds, at_risk, breached, escalated.
     Incidents use priority-based target hours and elapsed active time.
     Service requests use due_at: achievement = completed on or before due date; open tickets use time until due.
@@ -750,7 +803,7 @@ def compute_sla_state(ticket: ServiceDeskTicket) -> Dict[str, object]:
     return _compute_sla_state_incident(ticket)
 
 
-def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: Dict[str, object]) -> None:
+def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: dict[str, object]) -> None:
     """If ticket is at_risk or breached and not yet escalated, set escalated_at and commit."""
     if not sla_state.get("at_risk") and not sla_state.get("breached"):
         return
@@ -890,7 +943,7 @@ def set_ticket_status(
     if new_status == "closed":
         ticket.closed_at = closed_at or now
     db.session.commit()
-    
+
     # Notify requester and assignee of status change
     from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
     involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=False)
@@ -905,11 +958,11 @@ def set_ticket_status(
             source_id=ticket.id,
             exclude_user_id=performed_by_id,
         )
-    
+
     return ticket
 
 
-def list_attachments(ticket_id: int) -> List[ServiceDeskAttachment]:
+def list_attachments(ticket_id: int) -> list[ServiceDeskAttachment]:
     return (
         ServiceDeskAttachment.query.filter_by(ticket_id=ticket_id)
         .order_by(ServiceDeskAttachment.created_at.desc())
@@ -918,8 +971,8 @@ def list_attachments(ticket_id: int) -> List[ServiceDeskAttachment]:
 
 
 def add_attachments(
-    ticket_id: int, files: List[Dict[str, str | None]]
-) -> List[ServiceDeskAttachment]:
+    ticket_id: int, files: list[dict[str, str | None]]
+) -> list[ServiceDeskAttachment]:
     created = []
     for data in files:
         stored = data.get("stored_filename")
@@ -938,8 +991,8 @@ def add_attachments(
 
 
 def add_comment_attachments(
-    comment_id: int, files: List[Dict[str, str | None]]
-) -> List[ServiceDeskCommentAttachment]:
+    comment_id: int, files: list[dict[str, str | None]]
+) -> list[ServiceDeskCommentAttachment]:
     created = []
     for data in files:
         stored = data.get("stored_filename")
@@ -959,7 +1012,7 @@ def add_comment_attachments(
 
 def list_comment_attachments(
     comment_id: int,
-) -> List[ServiceDeskCommentAttachment]:
+) -> list[ServiceDeskCommentAttachment]:
     return (
         ServiceDeskCommentAttachment.query.filter_by(comment_id=comment_id)
         .order_by(ServiceDeskCommentAttachment.created_at.desc())
@@ -969,7 +1022,7 @@ def list_comment_attachments(
 
 def list_comment_attachments_for_ticket(
     ticket_id: int,
-) -> List[ServiceDeskCommentAttachment]:
+) -> list[ServiceDeskCommentAttachment]:
     """Return all comment attachments for comments on this ticket (for building view context)."""
     return (
         ServiceDeskCommentAttachment.query.join(ServiceDeskComment)
@@ -999,7 +1052,7 @@ def delete_comment(comment_id: int, user_id: int) -> bool:
     return True
 
 
-def collect_attachment_filenames() -> List[str]:
+def collect_attachment_filenames() -> list[str]:
     filenames = [
         fn
         for (fn,) in ServiceDeskTicket.query.with_entities(
@@ -1024,7 +1077,7 @@ def collect_attachment_filenames() -> List[str]:
     return filenames
 
 
-def find_orphaned_attachments() -> Dict[str, List[str]]:
+def find_orphaned_attachments() -> dict[str, list[str]]:
     referenced = set(collect_attachment_filenames())
     attachments = get_service_desk_attachments_dir()
     orphaned = []
@@ -1038,7 +1091,7 @@ def find_orphaned_attachments() -> Dict[str, List[str]]:
     return {"referenced": sorted(referenced), "existing": sorted(existing), "orphaned": sorted(orphaned)}
 
 
-def cleanup_orphaned_attachments(*, apply_changes: bool, delete_permanently: bool, min_age_minutes: int) -> Dict[str, List[str]]:
+def cleanup_orphaned_attachments(*, apply_changes: bool, delete_permanently: bool, min_age_minutes: int) -> dict[str, list[str]]:
     referenced = set(collect_attachment_filenames())
     scan_dir = get_service_desk_attachments_dir()
     trash_dir = get_service_desk_trash_dir()

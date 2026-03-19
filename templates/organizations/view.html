@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Organization Details{% endblock %}
+{% block body_class %}content-top organizations-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+  <div class="organizations-wrapper">
+    <nav class="organizations-breadcrumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('organizations.organizations_index') }}" class="organizations-back">
+        <i data-lucide="arrow-left" aria-hidden="true"></i>
+        Back to List
+      </a>
+      <span class="organizations-breadcrumb-sep" aria-hidden="true">/</span>
+      <span class="organizations-breadcrumb-current">{{ organization.org_id_display }}</span>
+    </nav>
+
+    <div class="organizations-card">
+      <header class="organizations-header">
+        <div class="organizations-header-icon" aria-hidden="true">
+          <i data-lucide="building"></i>
+        </div>
+        <div>
+          <h1 class="organizations-title">{{ organization.legal_name }}</h1>
+          <p class="organizations-subtitle">
+            {{ organization.org_id_display }} · {{ organization.org_type }}
+          </p>
+        </div>
+      </header>
+
+      <div class="organizations-detail-grid">
+        <div class="organizations-main">
+          <section class="organizations-section">
+            <h2 class="organizations-section-title">
+              <i data-lucide="info" aria-hidden="true"></i>
+              Summary
+            </h2>
+            <dl class="organizations-dl">
+              <div class="detail-row"><dt>Type</dt><dd>{{ organization.org_type }}</dd></div>
+              <div class="detail-row"><dt>Status</dt><dd>{{ organization.status }}</dd></div>
+              <div class="detail-row"><dt>Short Name</dt><dd>{{ organization.short_name }}</dd></div>
+              <div class="detail-row"><dt>SLA Tier</dt><dd>{{ organization.sla_tier }}</dd></div>
+              <div class="detail-row"><dt>Tax ID</dt><dd>{{ organization.tax_id or '-' }}</dd></div>
+              <div class="detail-row"><dt>Website</dt><dd>{{ organization.website_url or '-' }}</dd></div>
+              <div class="detail-row"><dt>Address</dt><dd>{{ organization.address_street or '-' }}, {{ organization.city or '' }}, {{ organization.province or '' }} {{ organization.postal_code or '' }}</dd></div>
+            </dl>
+          </section>
+
+          <section class="organizations-section">
+            <h2 class="organizations-section-title">
+              <i data-lucide="users" aria-hidden="true"></i>
+              Members
+            </h2>
+            {% if members %}
+              <ul class="organizations-members">
+                {% for u in members %}
+                  <li>{{ u.username }} ({{ u.role }})</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="form-hint">No members assigned.</p>
+            {% endif %}
+          </section>
+        </div>
+
+        <aside class="organizations-sidebar">
+          <section class="organizations-section">
+            <h2 class="organizations-section-title">
+              <i data-lucide="shield-check" aria-hidden="true"></i>
+              Visibility Counters
+            </h2>
+
+            <div class="organizations-counter">
+              <div class="counter-label">Tickets (all)</div>
+              <div class="counter-value">{{ tickets_count }}</div>
+            </div>
+            <div class="organizations-counter">
+              <div class="counter-label">Tickets (customer visible)</div>
+              <div class="counter-value">{{ visible_tickets_count }}</div>
+            </div>
+            <div class="organizations-counter">
+              <div class="counter-label">Change Requests (all)</div>
+              <div class="counter-value">{{ changes_count }}</div>
+            </div>
+            <div class="organizations-counter">
+              <div class="counter-label">Change Requests (customer visible)</div>
+              <div class="counter-value">{{ visible_changes_count }}</div>
+            </div>
+          </section>
+
+          <section class="organizations-section">
+            <h2 class="organizations-section-title">
+              <i data-lucide="settings" aria-hidden="true"></i>
+              Actions
+            </h2>
+
+            {% if organization.id != internal_org_id %}
+              <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}">
+                <i data-lucide="edit" aria-hidden="true"></i>
+                Edit
+              </a>
+              <form method="post" action="{{ url_for('organizations.organizations_delete', org_id=organization.id) }}" class="organizations-delete-form" onsubmit="return confirm('Set organization to inactive?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary btn-danger">
+                  <i data-lucide="trash-2" aria-hidden="true"></i>
+                  Set Inactive
+                </button>
+              </form>
+            {% endif %}
+          </section>
+        </aside>
+      </div>
+
+      <div class="organizations-lists">
+        <div class="organizations-list-col">
+          <h2 class="organizations-section-title">
+            <i data-lucide="life-buoy" aria-hidden="true"></i>
+            Recent Tickets
+          </h2>
+          <div class="organizations-mini-table">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Number</th>
+                  <th>Title</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for t in recent_tickets %}
+                  <tr>
+                    <td>SD-{{ "%04d"|format(t.id) }}</td>
+                    <td>{{ t.title }}</td>
+                    <td>{{ t.status }}</td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td colspan="3">No tickets.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="organizations-list-col">
+          <h2 class="organizations-section-title">
+            <i data-lucide="git-pull-request" aria-hidden="true"></i>
+            Recent Changes
+          </h2>
+          <div class="organizations-mini-table">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Request</th>
+                  <th>Title</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for cr in recent_changes %}
+                  <tr>
+                    <td>{{ cr.display_id }}</td>
+                    <td>{{ cr.title }}</td>
+                    <td>{{ cr.status }}</td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td colspan="3">No changes.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+

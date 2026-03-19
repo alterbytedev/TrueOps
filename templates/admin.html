@@ -87,7 +87,8 @@
                                 {% if current_user_is_admin %}
                                 <button class="action-btn edit-user-btn" data-id="{{ user.id }}" data-username="{{ user.username }}"
                                     data-email="{{ user.email }}"
-                                    data-role="{{ user.role or 'viewer' }}">Edit</button>
+                                    data-role="{{ user.role or 'viewer' }}"
+                                    data-organization-id="{{ user.organization_id or '' }}">Edit</button>
                                 {% if user.id != current_user.id %}
                                     {% if user.is_active %}
                                     <button class="action-btn btn-delete suspend-user-btn" data-id="{{ user.id }}"
@@ -237,6 +238,15 @@
                     {% endfor %}
                 </select>
             </div>
+            <div class="form-group">
+                <label class="form-label" for="add_organization_id">Organization</label>
+                <select class="form-control form-select" name="organization_id" id="add_organization_id">
+                    <option value="" selected>-- None (Internal by default) --</option>
+                    {% for org in organizations %}
+                        <option value="{{ org.id }}">{{ org.org_id_display }} ({{ org.org_type }})</option>
+                    {% endfor %}
+                </select>
+            </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Create User</button>
                 <button type="button" class="btn btn-secondary" onclick="AppModal.close('addModal')">Cancel</button>
@@ -266,6 +276,15 @@
                 <select class="form-control form-select" name="role" id="edit_role" required>
                     {% for role in roles %}
                     <option value="{{ role }}">{{ role | role_display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="edit_organization_id">Organization</label>
+                <select class="form-control form-select" name="organization_id" id="edit_organization_id">
+                    <option value="">-- None (Internal by default) --</option>
+                    {% for org in organizations %}
+                        <option value="{{ org.id }}">{{ org.org_id_display }} ({{ org.org_type }})</option>
                     {% endfor %}
                 </select>
             </div>
@@ -387,10 +406,12 @@
             const username = button.getAttribute('data-username');
             const email = button.getAttribute('data-email');
             const role = button.getAttribute('data-role') || 'viewer';
+            const orgId = button.getAttribute('data-organization-id') || '';
 
             document.getElementById('edit_username').value = username;
             document.getElementById('edit_email').value = email;
             document.getElementById('edit_role').value = role;
+            document.getElementById('edit_organization_id').value = orgId;
             document.getElementById('editForm').action = "/admin/edit/" + id;
             AppModal.open('editModal');
         });

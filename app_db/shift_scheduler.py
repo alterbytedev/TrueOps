@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import text
 
@@ -16,7 +15,6 @@ from app_db.models import (
     User,
 )
 from app_db.user_roles import ROLES_SERVICE_DESK_STAFF
-
 
 WORK_MODE_24H = "24h"
 WORK_MODE_BUSINESS_HOURS = "business_hours"
@@ -97,17 +95,17 @@ def _ensure_config_row() -> None:
 
 # --- Config CRUD ---
 
-def get_shift_config() -> Optional[ShiftScheduleConfig]:
+def get_shift_config() -> ShiftScheduleConfig | None:
     """Return the singleton shift schedule config, or None."""
     return ShiftScheduleConfig.query.first()
 
 
 def update_shift_config(
     *,
-    work_mode: Optional[str] = None,
-    business_start_time: Optional[time] = None,
-    business_end_time: Optional[time] = None,
-    timezone: Optional[str] = None,
+    work_mode: str | None = None,
+    business_start_time: time | None = None,
+    business_end_time: time | None = None,
+    timezone: str | None = None,
 ) -> ShiftScheduleConfig:
     """Update shift config. Creates row if missing. Returns the config."""
     cfg = get_shift_config()
@@ -128,12 +126,12 @@ def update_shift_config(
 
 # --- Shift templates CRUD ---
 
-def list_shift_templates() -> List[ShiftTemplate]:
+def list_shift_templates() -> list[ShiftTemplate]:
     """Return all shift templates ordered by start_time."""
     return ShiftTemplate.query.order_by(ShiftTemplate.start_time).all()
 
 
-def get_shift_template(template_id: int) -> Optional[ShiftTemplate]:
+def get_shift_template(template_id: int) -> ShiftTemplate | None:
     """Return shift template by id."""
     return ShiftTemplate.query.get(template_id)
 
@@ -142,7 +140,7 @@ def create_shift_template(
     name: str,
     start_time: time,
     end_time: time,
-    color: Optional[str] = None,
+    color: str | None = None,
 ) -> ShiftTemplate:
     """Create a shift template."""
     t = ShiftTemplate(name=name, start_time=start_time, end_time=end_time, color=color)
@@ -154,11 +152,11 @@ def create_shift_template(
 def update_shift_template(
     template_id: int,
     *,
-    name: Optional[str] = None,
-    start_time: Optional[time] = None,
-    end_time: Optional[time] = None,
-    color: Optional[str] = None,
-) -> Optional[ShiftTemplate]:
+    name: str | None = None,
+    start_time: time | None = None,
+    end_time: time | None = None,
+    color: str | None = None,
+) -> ShiftTemplate | None:
     """Update shift template. Returns the template or None if not found."""
     t = ShiftTemplate.query.get(template_id)
     if t is None:
@@ -188,9 +186,9 @@ def delete_shift_template(template_id: int) -> bool:
 # --- Assignments CRUD ---
 
 def list_assignments(
-    start_date: Optional[date] = None,
-    end_date: Optional[date] = None,
-) -> List[ShiftAssignment]:
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> list[ShiftAssignment]:
     """List assignments in optional date range. If no range, returns all."""
     q = ShiftAssignment.query
     if start_date is not None:
@@ -200,7 +198,7 @@ def list_assignments(
     return q.order_by(ShiftAssignment.date, ShiftAssignment.user_id).all()
 
 
-def get_assignment(assignment_id: int) -> Optional[ShiftAssignment]:
+def get_assignment(assignment_id: int) -> ShiftAssignment | None:
     """Return assignment by id."""
     return ShiftAssignment.query.get(assignment_id)
 
@@ -210,7 +208,7 @@ def create_assignment(
     assignment_date: date,
     created_by: int,
     *,
-    shift_template_id: Optional[int] = None,
+    shift_template_id: int | None = None,
     is_off: bool = False,
 ) -> ShiftAssignment:
     """Create a shift assignment. Replaces any existing assignment for same user+date.
@@ -238,9 +236,9 @@ def create_assignment(
 def update_assignment(
     assignment_id: int,
     *,
-    shift_template_id: Optional[int] = None,
-    is_off: Optional[bool] = None,
-) -> Optional[ShiftAssignment]:
+    shift_template_id: int | None = None,
+    is_off: bool | None = None,
+) -> ShiftAssignment | None:
     """Update assignment (e.g. change template or set off day). Returns assignment or None."""
     a = ShiftAssignment.query.get(assignment_id)
     if a is None:
@@ -357,12 +355,12 @@ def copy_assignments_range(
     }
 
 
-def get_assignable_users() -> List[User]:
+def get_assignable_users() -> list[User]:
     """Return active users whose role is in ROLES_SERVICE_DESK_STAFF (assignable to shifts)."""
     return (
         User.query.filter(
             User.role.in_(ROLES_SERVICE_DESK_STAFF),
-            User.is_active == True,
+            User.is_active,
         )
         .order_by(User.username)
         .all()
@@ -370,7 +368,7 @@ def get_assignable_users() -> List[User]:
 
 
 def auto_assign_for_period(
-    user_ids: List[int],
+    user_ids: list[int],
     start_date: date,
     end_date: date,
     shift_template_id: int,
@@ -379,7 +377,7 @@ def auto_assign_for_period(
     off_days_per_week: int = 0,
     week_start_weekday: int = 0,
     prefer_weekend: bool = False,
-    off_days_per_month: Optional[int] = None,
+    off_days_per_month: int | None = None,
 ) -> dict:
     """Auto-assign shifts for each user in the date range. Working days get the given template;
     off days are set according to off_days_per_week (and optionally off_days_per_month).
@@ -396,10 +394,10 @@ def auto_assign_for_period(
         if uid not in assignable_ids:
             return {"created_count": 0, "user_count": 0, "errors": ["Invalid or non-assignable user selected."]}
 
-    errors: List[str] = []
+    errors: list[str] = []
     created_count = 0
     current = start_date
-    all_dates: List[date] = []
+    all_dates: list[date] = []
     while current <= end_date:
         all_dates.append(current)
         current += timedelta(days=1)
@@ -413,7 +411,7 @@ def auto_assign_for_period(
             days_back = (w + 1) % 7
         return d - timedelta(days=days_back)
 
-    def pick_off_days_in_week(dates_in_week: List[date], n: int) -> List[date]:
+    def pick_off_days_in_week(dates_in_week: list[date], n: int) -> list[date]:
         if n <= 0 or not dates_in_week:
             return []
         # Prefer weekend: weekday() 5=Saturday, 6=Sunday — sort so 6,5 come first then 0,1,2,3,4
@@ -471,10 +469,10 @@ def auto_assign_for_period(
     }
 
 
-def _iter_dates_inclusive(start_date: date, end_date: date) -> List[date]:
+def _iter_dates_inclusive(start_date: date, end_date: date) -> list[date]:
     if start_date > end_date:
         return []
-    days: List[date] = []
+    days: list[date] = []
     cursor = start_date
     while cursor <= end_date:
         days.append(cursor)
@@ -487,7 +485,7 @@ def _week_key_monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
-def _shift_start_end_datetimes(d: date, t: ShiftTemplate) -> Tuple[datetime, datetime]:
+def _shift_start_end_datetimes(d: date, t: ShiftTemplate) -> tuple[datetime, datetime]:
     start_dt = datetime.combine(d, t.start_time)
     end_dt = datetime.combine(d, t.end_time)
     if t.end_time <= t.start_time:
@@ -497,14 +495,14 @@ def _shift_start_end_datetimes(d: date, t: ShiftTemplate) -> Tuple[datetime, dat
 
 def auto_distribute_for_period(
     *,
-    user_ids: List[int],
+    user_ids: list[int],
     start_date: date,
     end_date: date,
-    shift_template_ids: List[int],
+    shift_template_ids: list[int],
     created_by: int,
     off_days_per_week: int = 2,
     fill_all_staff_each_day: bool = False,
-    max_people_per_slot: Optional[int] = None,
+    max_people_per_slot: int | None = None,
 ) -> dict:
     """
     Distribute operators across multiple shift slots per day.
@@ -538,7 +536,7 @@ def auto_distribute_for_period(
 
     # Validate templates exist.
     templates = ShiftTemplate.query.filter(ShiftTemplate.id.in_(set(shift_template_ids))).all()
-    tmpl_by_id: Dict[int, ShiftTemplate] = {t.id: t for t in templates}
+    tmpl_by_id: dict[int, ShiftTemplate] = {t.id: t for t in templates}
     missing_templates = [tid for tid in shift_template_ids if tid not in tmpl_by_id]
     if missing_templates:
         return {"created_count": 0, "user_count": len(user_ids), "errors": ["Invalid shift template selected."]}
@@ -571,11 +569,11 @@ def auto_distribute_for_period(
     # Feasibility signal (week capacity): each user can work at most max_work_days_per_week days/week, and each
     # slot/day needs at least one user to have full coverage. If this fails, we'll still run (creating OFF days
     # as required), but we will expect some unfilled slots and surface a summary error.
-    by_week: Dict[date, int] = {}
+    by_week: dict[date, int] = {}
     for d in dates:
         wk = _week_key_monday(d)
         by_week[wk] = by_week.get(wk, 0) + 1
-    impossible_weeks: List[str] = []
+    impossible_weeks: list[str] = []
     for wk, days_in_week in sorted(by_week.items()):
         required = days_in_week * slots_per_day
         available = len(user_ids) * max_work_days_per_week
@@ -586,7 +584,7 @@ def auto_distribute_for_period(
                 f"({len(user_ids)} staff × {max_work_days_per_week} workdays/week)"
             )
 
-    errors: List[str] = []
+    errors: list[str] = []
     if impossible_weeks:
         errors.append("Some weeks cannot be fully covered with the selected off-days/week; expect unfilled slots.")
         errors.extend(impossible_weeks[:3])
@@ -599,22 +597,22 @@ def auto_distribute_for_period(
 
     # Build a week-first plan in memory, then persist.
     # planned[(day, template_id)] = [uid, uid, ...] (list order matters: first is minimum coverage fill)
-    planned: Dict[Tuple[date, int], List[int]] = {}
-    planned_off: Dict[Tuple[date, int], bool] = {}  # (day, uid) -> off?
+    planned: dict[tuple[date, int], list[int]] = {}
+    planned_off: dict[tuple[date, int], bool] = {}  # (day, uid) -> off?
 
     # Global state across the whole range (rest and consecutive work carry across week boundaries).
-    last_end_dt: Dict[int, Optional[datetime]] = {uid: None for uid in user_ids}
-    consecutive_work_days: Dict[int, int] = {uid: 0 for uid in user_ids}
-    consecutive_night_shifts: Dict[int, int] = {uid: 0 for uid in user_ids}
-    must_rest_next_day: Dict[int, bool] = {uid: False for uid in user_ids}
+    last_end_dt: dict[int, datetime | None] = dict.fromkeys(user_ids)
+    consecutive_work_days: dict[int, int] = dict.fromkeys(user_ids, 0)
+    consecutive_night_shifts: dict[int, int] = dict.fromkeys(user_ids, 0)
+    must_rest_next_day: dict[int, bool] = dict.fromkeys(user_ids, False)
 
-    def slot_sort_key(template_id: int) -> Tuple[int, int, int]:
+    def slot_sort_key(template_id: int) -> tuple[int, int, int]:
         t = tmpl_by_id[template_id]
         night = 1 if is_night_shift(t.start_time, t.end_time) else 0
         return (-night, t.start_time.hour, t.start_time.minute)
 
     # Week loop: group dates by ISO week (Monday key).
-    dates_by_week: Dict[date, List[date]] = {}
+    dates_by_week: dict[date, list[date]] = {}
     for d in dates:
         wk = _week_key_monday(d)
         dates_by_week.setdefault(wk, []).append(d)
@@ -624,11 +622,11 @@ def auto_distribute_for_period(
 
         # Quotas: exactly off_days_per_week OFF days (=> target work days).
         target_work_days = max(0, week_len - off_days_per_week)
-        remaining_work: Dict[int, int] = {uid: target_work_days for uid in user_ids}
-        remaining_off: Dict[int, int] = {uid: off_days_per_week for uid in user_ids}
+        remaining_work: dict[int, int] = dict.fromkeys(user_ids, target_work_days)
+        remaining_off: dict[int, int] = dict.fromkeys(user_ids, off_days_per_week)
 
         # Track weekly workdays assigned (count days with any shift assigned).
-        worked_days: Dict[int, int] = {uid: 0 for uid in user_ids}
+        worked_days: dict[int, int] = dict.fromkeys(user_ids, 0)
 
         # For each day in the week, fill minimum coverage first.
         for day_idx, day in enumerate(week_dates):
@@ -646,27 +644,42 @@ def auto_distribute_for_period(
 
             # Track who is already assigned today.
             assigned_today: set = set()
-            slot_heads: Dict[int, int] = {tid: 0 for tid in shift_template_ids}
+            slot_heads: dict[int, int] = dict.fromkeys(shift_template_ids, 0)
 
-            def user_must_work_today(uid: int) -> bool:
+            def user_must_work_today(
+                uid: int,
+                *,
+                remaining_off=remaining_off,
+                remaining_work=remaining_work,
+                days_left_in_week=days_left_in_week,
+            ) -> bool:
                 # If user has no OFF days left, they should work if they still have remaining work.
-                if remaining_off.get(uid, 0) <= 0 and remaining_work.get(uid, 0) > 0:
-                    return True
-                # If remaining_work equals days left, they must work every remaining day.
-                if remaining_work.get(uid, 0) >= days_left_in_week and remaining_work.get(uid, 0) > 0:
-                    return True
-                return False
+                return (
+                    (remaining_off.get(uid, 0) <= 0 and remaining_work.get(uid, 0) > 0)
+                    or (
+                        remaining_work.get(uid, 0) >= days_left_in_week
+                        and remaining_work.get(uid, 0) > 0
+                    )
+                )
 
-            def user_must_off_today(uid: int) -> bool:
+            def user_must_off_today(
+                uid: int,
+                *,
+                must_rest_next_day=must_rest_next_day,
+                remaining_work=remaining_work,
+            ) -> bool:
                 # Forced rest after night threshold.
-                if must_rest_next_day.get(uid, False):
-                    return True
-                # No remaining work days this week.
-                if remaining_work.get(uid, 0) <= 0:
-                    return True
-                return False
+                return must_rest_next_day.get(uid, False) or (
+                    remaining_work.get(uid, 0) <= 0
+                )
 
-            def candidate_ok_for_slot(uid: int, template_id: int, day_start_dt: datetime) -> Tuple[bool, Optional[str]]:
+            def candidate_ok_for_slot(
+                uid: int,
+                template_id: int,
+                day_start_dt: datetime,
+                *,
+                assigned_today=assigned_today,
+            ) -> tuple[bool, str | None]:
                 if uid in assigned_today:
                     return False, "already_assigned_today"
                 if user_must_off_today(uid):
@@ -688,13 +701,16 @@ def auto_distribute_for_period(
                 return True, None
 
             # Fill minimum coverage (1 per slot).
-            block_counts: Dict[str, int] = {}
-            for slot_idx, template_id in sorted(list(enumerate(shift_template_ids)), key=lambda x: slot_sort_key(x[1])):
+            block_counts: dict[str, int] = {}
+            for _slot_idx, template_id in sorted(
+                enumerate(shift_template_ids),
+                key=lambda x: slot_sort_key(x[1]),
+            ):
                 t = tmpl_by_id[template_id]
                 start_dt, end_dt = _shift_start_end_datetimes(day, t)
 
                 # Candidates are those who can work today and still have remaining_work.
-                candidates: List[int] = []
+                candidates: list[int] = []
                 for uid in user_ids:
                     if remaining_work.get(uid, 0) <= 0:
                         continue
@@ -718,11 +734,22 @@ def auto_distribute_for_period(
                         errors.append(f"{day.isoformat()}: cannot fill slot '{t.name}'")
                     continue
 
-                def pick_key(uid: int) -> Tuple[int, int, int, int]:
+                def pick_key(
+                    uid: int,
+                    *,
+                    user_must_work_today=user_must_work_today,
+                    remaining_work=remaining_work,
+                    worked_days=worked_days,
+                ) -> tuple[int, int, int, int]:
                     # Higher priority for must-work, then higher remaining_work (avoid underutilize),
                     # then lower worked_days (avoid overutilize skew), then uid stable.
                     must = 1 if user_must_work_today(uid) else 0
-                    return (-must, -remaining_work.get(uid, 0), worked_days.get(uid, 0), uid)
+                    return (
+                        -must,
+                        -remaining_work.get(uid, 0),
+                        worked_days.get(uid, 0),
+                        uid,
+                    )
 
                 chosen_uid = sorted(candidates, key=pick_key)[0]
                 planned.setdefault((day, template_id), []).append(chosen_uid)
@@ -816,7 +843,7 @@ def auto_distribute_for_period(
     # Persist: create shift assignments and OFF days (one record per user/day).
     for day in dates:
         # Determine per-user shift assignment for this day (if multiple planned, pick the first slot they appear in).
-        assigned_user_to_tid: Dict[int, int] = {}
+        assigned_user_to_tid: dict[int, int] = {}
         for tid in shift_template_ids:
             for uid in planned.get((day, tid), []):
                 # One assignment per user/day; if multiple slots (shouldn’t happen), keep first.
