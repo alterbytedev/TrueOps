@@ -471,7 +471,7 @@ if not staff_df.empty:
         raw_rows.append({
             "Member": username,
             "SD open": open_assigned,
-            "SD resolved": sd_res,
+            "SD closed": sd_res,
             "SD comments": comments,
             "SD actions": actions,
             "CR created": cr_created,
@@ -496,7 +496,7 @@ if not staff_df.empty:
             "Score": round(r["_score"], 1),
             "Vs team avg": format_vs_team_avg(r["_score"], team_avg),
             "SD open": r["SD open"],
-            "SD resolved": r["SD resolved"],
+            "SD closed": r["SD closed"],
             "SD comments": r["SD comments"],
             "SD actions": r["SD actions"],
             "CR created": r["CR created"],
@@ -592,7 +592,7 @@ with st.expander("How to read this section"):
     - **CR created (weight 0.15):** Change requests submitted × severity weight (low=1, medium=2, high=3).
     - **CR approvals (weight 0.05):** L1 + L2 approvals. Kept lower so that reviewers don't outrank doers.
 
-    Formula: *Score = (SD resolved weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05*
+    Formula: *Score = (SD closed weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05*
 
     Rank is by this score (highest = #1). Tie-break: weighted SD resolved, then weighted CR completed, then Docs created.
 
@@ -635,11 +635,11 @@ with st.expander("How to read this section"):
     - **Unassigned** — Open/active tickets with no assignee.
     - **SLA breached** — Tickets where the active work time exceeded the target for their priority (critical/high/medium/low).
     - **SLA at risk** — Tickets at or above 75% of their SLA target (not yet breached).
-    - **Resolved in period** — Tickets resolved or closed within the selected period.
+    - **Closed ticket in period** — Tickets resolved or closed within the selected period.
 
     **Team KPI table (all columns are for the selected period unless noted):**
     - **Open (assigned)** — Number of open/active tickets currently assigned to this person (current snapshot, not period).
-    - **Resolved (period)** — Count of completed tickets in the period where they received **any apportioned delivery credit** (staff only).
+    - **Closed ticket (period)** — Count of completed tickets in the period where they received **any apportioned delivery credit** (staff only).
       **Ranking** uses **priority-weighted delivery points** apportioned per ticket using the hybrid method (closer bonus + capped actions + capped comments within the selected period).
     - **Comments (period)** — Count of comments they posted on any ticket in the period (engagement).
     - **Actions (period)** — Count of actions they performed: assigning tickets or changing ticket status (from the activity log).
@@ -663,7 +663,7 @@ else:
     c2.metric("Unassigned", unassigned, help="Open/active tickets with no assignee")
     c3.metric("SLA breached", breached, help="Tickets that exceeded SLA target for their priority")
     c4.metric("SLA at risk", at_risk, help="Tickets at or above 75% of SLA target")
-    c5.metric("Resolved in period", resolved_in_period, help="Tickets resolved or closed in the selected period")
+    c5.metric("Closed ticket in period", resolved_in_period, help="Tickets resolved or closed in the selected period")
 
     # Team KPI table (staff only)
     rows = []
@@ -694,7 +694,7 @@ else:
         rows.append({
             "Member": username,
             "Open (assigned)": open_assigned,
-            "Resolved (period)": resolved,
+            "Closed ticket (period)": resolved,
             "Comments (period)": comments,
             "Actions (period)": actions,
             "Assignments received": assignments_received,
@@ -712,7 +712,7 @@ else:
                 "Rank": rank_display(rank),
                 "Member": r["Member"],
                 "Open (assigned)": r["Open (assigned)"],
-                "Resolved (period)": r["Resolved (period)"],
+                "Closed ticket (period)": r["Closed ticket (period)"],
                 "Comments (period)": r["Comments (period)"],
                 "Actions (period)": r["Actions (period)"],
                 "Assignments received": r["Assignments received"],
@@ -731,12 +731,12 @@ else:
         st.caption("No staff users found for Service Desk KPIs.")
 
     # Charts
-    st.write("**Resolved in period by assignee**")
+    st.write("**Closed ticket in period by assignee**")
     assignee_resolved = sd_tickets[resolved_mask].copy()
     assignee_resolved["assignee_name"] = assignee_resolved["assignee_name"].fillna("Unassigned")
     workload = assignee_resolved.groupby("assignee_name").size().reset_index(name="count").sort_values("count", ascending=False)
     if not workload.empty:
-        fig1 = px.bar(workload, y="assignee_name", x="count", orientation="h", labels={"count": "Resolved", "assignee_name": "Assignee"})
+        fig1 = px.bar(workload, y="assignee_name", x="count", orientation="h", labels={"count": "Closed ticket", "assignee_name": "Assignee"})
         fig1.update_layout(height=350, yaxis={"categoryorder": "total ascending"})
         st.plotly_chart(fig1, use_container_width=True)
     else:
@@ -984,16 +984,16 @@ with st.expander("How to read this section"):
     - **Score** — Weighted contribution score (see formula above).
     - **Vs team avg** — Comparison to team average (e.g. +20%, At avg).
     - **SD open** — Service Desk tickets currently assigned (current snapshot).
-    - **SD resolved** / **SD comments** / **SD actions** — Service Desk activity in the period.
+    - **SD closed** / **SD comments** / **SD actions** — Service Desk activity in the period.
     - **CR created** / **CR approved L1** / **CR approved L2** / **CR completed** — Change Management activity in the period.
     - **Docs created** — Documentation pages created in the period.
-    - **Total impact** — SD resolved + CR completed + Docs created in the period.
+    - **Total impact** — SD closed + CR completed + Docs created in the period.
     """)
 if not combined_ranked:
     st.caption("No staff users.")
 else:
     combined_df = pd.DataFrame(combined_ranked)
-    display_cols = ["Rank display", "Member", "Score", "Vs team avg", "SD open", "SD resolved", "SD comments", "SD actions", "CR created", "CR approved L1", "CR approved L2", "CR completed", "Docs created", "Total impact"]
+    display_cols = ["Rank display", "Member", "Score", "Vs team avg", "SD open", "SD closed", "SD comments", "SD actions", "CR created", "CR approved L1", "CR approved L2", "CR completed", "Docs created", "Total impact"]
     combined_display = combined_df[display_cols].rename(columns={"Rank display": "Rank"})
     st.dataframe(combined_display, use_container_width=True, hide_index=True)
     buf2 = io.StringIO()
@@ -1011,7 +1011,7 @@ with st.expander("How to read this section"):
     
     **Metrics per Organization (in period):**
     - **Open tickets**: Active tickets (open, in progress, pending).
-    - **Resolved tickets**: Tickets resolved or closed in the selected period.
+    - **Closed tickets**: Tickets resolved or closed in the selected period.
     - **Open changes**: Change requests in progress.
     - **Completed changes**: Change requests marked complete in the selected period.
     """)
@@ -1058,7 +1058,7 @@ else:
             "SLA Tier": org["sla_tier"],
             "Status": str(org["status"]).title() if pd.notna(org["status"]) else "—",
             "Open Tickets": sd_open_org,
-            "Resolved Tickets (period)": sd_resolved_org,
+            "Closed Tickets (period)": sd_resolved_org,
             "Open Changes": cm_open_org,
             "Completed Changes (period)": cm_completed_org,
             "_total_activity": total_activity
