@@ -146,6 +146,16 @@ def admin_edit_user(user_id):
     role_raw = (request.form.get("role") or "").strip().lower()
     role = normalize_role(role_raw)
 
+    def _blank_to_none(value: str | None) -> str | None:
+        cleaned = (value or "").strip()
+        return cleaned if cleaned else None
+
+    # Contact fields
+    phone_whatsapp = _blank_to_none(request.form.get("phone_whatsapp"))
+    teams_url = _blank_to_none(request.form.get("teams_url"))
+    zoom_url = _blank_to_none(request.form.get("zoom_url"))
+    other_url = _blank_to_none(request.form.get("other_url"))
+
     if not username:
         flash("Username is required.")
         return redirect(url_for("admin.admin"))
@@ -171,45 +181,6 @@ def admin_edit_user(user_id):
         flash("Password must be at least 8 characters, or leave blank to keep current.")
         return redirect(url_for("admin.admin"))
 
-    user.username = username
-    user.email = email
-    user.organization_id = (request.form.get("organization_id") or "").strip() or None
-    user.set_role(role)
-    if password:
-        try:
-            user.set_password(password)
-        except ValueError:
-            flash("Invalid password.")
-            return redirect(url_for("admin.admin"))
-
-    db.session.commit()
-    log_audit(
-        action="user.edit",
-        resource_type="user",
-        resource_id=user.id,
-        details=f"Admin updated user '{user.username}' — role='{role}'",
-    )
-    flash(f"User {user.username} updated with role '{role}'")
-    return redirect(url_for("admin.admin"))
-
-
-@bp.route("/admin/edit-contact/<int:user_id>", methods=["POST"])
-@login_required
-@role_required("admin", message="Access denied: Admins only.")
-def admin_edit_contact(user_id: int):
-    """Update optional user contact details for a user (admin-only)."""
-
-    user = User.query.get_or_404(user_id)
-
-    def _blank_to_none(value: str | None) -> str | None:
-        cleaned = (value or "").strip()
-        return cleaned if cleaned else None
-
-    phone_whatsapp = _blank_to_none(request.form.get("phone_whatsapp"))
-    teams_url = _blank_to_none(request.form.get("teams_url"))
-    zoom_url = _blank_to_none(request.form.get("zoom_url"))
-    other_url = _blank_to_none(request.form.get("other_url"))
-
     def _validate_http_url(value: str | None, field_name: str) -> bool:
         if value is None:
             return True
@@ -223,19 +194,30 @@ def admin_edit_contact(user_id: int):
     ) or not _validate_http_url(other_url, "Other"):
         return redirect(url_for("admin.admin"))
 
+    user.username = username
+    user.email = email
+    user.organization_id = (request.form.get("organization_id") or "").strip() or None
     user.phone_whatsapp = phone_whatsapp
     user.teams_url = teams_url
     user.zoom_url = zoom_url
     user.other_url = other_url
+    user.set_role(role)
+    
+    if password:
+        try:
+            user.set_password(password)
+        except ValueError:
+            flash("Invalid password.")
+            return redirect(url_for("admin.admin"))
 
     db.session.commit()
     log_audit(
-        action="user.edit_contact",
+        action="user.edit",
         resource_type="user",
         resource_id=user.id,
-        details=f"Updated contact details for '{user.username}'",
+        details=f"Admin updated user '{user.username}' (including possible contact changes) — role='{role}'",
     )
-    flash("Contact details updated.")
+    flash(f"User {user.username} updated with role '{role}'")
     return redirect(url_for("admin.admin"))
 
 

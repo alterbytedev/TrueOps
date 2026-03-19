@@ -112,7 +112,7 @@ class TestUserContactEditing:
         assert before is not None
 
         resp = logged_in_viewer_client.post(
-            f"/admin/edit-contact/{admin_id}",
+            f"/admin/edit/{admin_id}",
             data={
                 "phone_whatsapp": "+6281111111111",
                 "teams_url": "https://teams.microsoft.com/l/chat/0/0?users=admin@example.com",

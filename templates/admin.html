@@ -88,7 +88,11 @@
                                 <button class="action-btn edit-user-btn" data-id="{{ user.id }}" data-username="{{ user.username }}"
                                     data-email="{{ user.email }}"
                                     data-role="{{ user.role or 'viewer' }}"
-                                    data-organization-id="{{ user.organization_id or '' }}">Edit</button>
+                                    data-organization-id="{{ user.organization_id or '' }}"
+                                    data-phone-whatsapp="{{ user.phone_whatsapp or '' }}"
+                                    data-teams-url="{{ user.teams_url or '' }}"
+                                    data-zoom-url="{{ user.zoom_url or '' }}"
+                                    data-other-url="{{ user.other_url or '' }}">Edit</button>
                                 {% if user.id != current_user.id %}
                                     {% if user.is_active %}
                                     <button class="action-btn btn-delete suspend-user-btn" data-id="{{ user.id }}"
@@ -98,21 +102,6 @@
                                         data-username="{{ user.username }}">Reactivate</button>
                                     {% endif %}
                                 {% endif %}
-                                {% endif %}
-
-                                {% if current_user_is_admin or user.id == current_user.id %}
-                                <button type="button"
-                                    class="action-btn edit-contact-btn"
-                                    data-id="{{ user.id }}"
-                                    data-phone-whatsapp="{{ user.phone_whatsapp or '' }}"
-                                    data-teams-url="{{ user.teams_url or '' }}"
-                                    data-zoom-url="{{ user.zoom_url or '' }}"
-                                    data-other-url="{{ user.other_url or '' }}"
-                                >
-                                    Edit Contact
-                                </button>
-                                {% else %}
-                                <span class="text-muted small">—</span>
                                 {% endif %}
                             </div>
                         </td>
@@ -288,6 +277,22 @@
                     {% endfor %}
                 </select>
             </div>
+            <div class="form-group">
+                <label class="form-label" for="edit_phone_whatsapp">WhatsApp phone (optional)</label>
+                <input class="form-control" type="text" name="phone_whatsapp" id="edit_phone_whatsapp" placeholder="e.g. 62812xxxxxxx">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="edit_teams_url">Ms Teams URL (optional)</label>
+                <input class="form-control" type="url" name="teams_url" id="edit_teams_url" placeholder="https://teams.microsoft.com/...">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="edit_zoom_url">Zoom URL (optional)</label>
+                <input class="form-control" type="url" name="zoom_url" id="edit_zoom_url" placeholder="https://zoom.us/...">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="edit_other_url">Other manual link (optional)</label>
+                <input class="form-control" type="url" name="other_url" id="edit_other_url" placeholder="https://...">
+            </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Update User</button>
                 <button type="button" class="btn btn-secondary" onclick="AppModal.close('editModal')">Cancel</button>
@@ -295,38 +300,7 @@
         </form>
 {% endcall %}
 
-<!-- Edit Contact Modal -->
-{% call modal('editContactModal') %}
-        <h2>Edit Contact Details</h2>
-        <form id="editContactForm" method="POST" class="modal-form" action="#">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-            <div class="form-group">
-                <label class="form-label" for="contact_phone_whatsapp">WhatsApp phone (optional)</label>
-                <input class="form-control" type="text" name="phone_whatsapp" id="contact_phone_whatsapp" placeholder="e.g. 62812xxxxxxx">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="contact_teams_url">Ms Teams URL (optional)</label>
-                <input class="form-control" type="url" name="teams_url" id="contact_teams_url" placeholder="https://teams.microsoft.com/...">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="contact_zoom_url">Zoom URL (optional)</label>
-                <input class="form-control" type="url" name="zoom_url" id="contact_zoom_url" placeholder="https://zoom.us/...">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="contact_other_url">Other manual link (optional)</label>
-                <input class="form-control" type="url" name="other_url" id="contact_other_url" placeholder="https://...">
-            </div>
-
-            <div class="modal-actions">
-                <button type="submit" class="btn btn-primary">Save Contact</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('editContactModal')">Cancel</button>
-            </div>
-        </form>
-{% endcall %}
 
 <!-- Suspend Confirmation Modal -->
 {% call modal('suspendModal', 'modal-compact') %}
@@ -407,11 +381,20 @@
             const email = button.getAttribute('data-email');
             const role = button.getAttribute('data-role') || 'viewer';
             const orgId = button.getAttribute('data-organization-id') || '';
+            const phone = button.getAttribute('data-phone-whatsapp') || '';
+            const teamsUrl = button.getAttribute('data-teams-url') || '';
+            const zoomUrl = button.getAttribute('data-zoom-url') || '';
+            const otherUrl = button.getAttribute('data-other-url') || '';
 
             document.getElementById('edit_username').value = username;
             document.getElementById('edit_email').value = email;
             document.getElementById('edit_role').value = role;
             document.getElementById('edit_organization_id').value = orgId;
+            document.getElementById('edit_phone_whatsapp').value = phone;
+            document.getElementById('edit_teams_url').value = teamsUrl;
+            document.getElementById('edit_zoom_url').value = zoomUrl;
+            document.getElementById('edit_other_url').value = otherUrl;
+
             document.getElementById('editForm').action = "/admin/edit/" + id;
             AppModal.open('editModal');
         });
@@ -441,23 +424,6 @@
         });
     });
 
-    // Handle Edit Contact Clicks
-    document.querySelectorAll('.edit-contact-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            const id = button.getAttribute('data-id');
-            const phone = button.getAttribute('data-phone-whatsapp') || '';
-            const teamsUrl = button.getAttribute('data-teams-url') || '';
-            const zoomUrl = button.getAttribute('data-zoom-url') || '';
-            const otherUrl = button.getAttribute('data-other-url') || '';
 
-            document.getElementById('contact_phone_whatsapp').value = phone;
-            document.getElementById('contact_teams_url').value = teamsUrl;
-            document.getElementById('contact_zoom_url').value = zoomUrl;
-            document.getElementById('contact_other_url').value = otherUrl;
-
-            document.getElementById('editContactForm').action = "/admin/edit-contact/" + id;
-            AppModal.open('editContactModal');
-        });
-    });
 </script>
 {% endblock %}
