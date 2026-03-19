@@ -860,6 +860,74 @@ Heavy inline JavaScript in base and home templates hurt readability and maintain
 
 ### Verification Evidence
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+
+---
+## SPEC-sd-analytics-sla-align: Align Service Desk Analytics SLA buckets
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Draft
+- Priority: P1
+- Target date: 2026-03-19
+- Related files:
+  - [`streamlit_pages/service_desk_analytics.py`](streamlit_pages/service_desk_analytics.py)
+  - [`app_db/service_desk.py`](app_db/service_desk.py)
+
+### Problem Statement
+`streamlit_pages/service_desk_analytics.py` currently derives SLA compliance using a simplified priority-based rule applied to all tickets and counts SLA breaches across all ticket statuses.
+
+In contrast, `app_db/service_desk.py` defines the authoritative SLA computation via `compute_sla_state(ticket)` and bucket counters (`count_sla_on_track`, `count_sla_warning`, `count_sla_breached`) that:
+- Differentiate between `incident` and `request` tickets
+- Account for live timer deltas (`timer_started_at`/`timer_paused_at`) for incidents
+- Scope bucket counting to `ACTIVE_STATUSES`
+
+This leads to divergences between Streamlit analytics and the rest of the application’s SLA terminology/numbers.
+
+### Goals
+- Make Streamlit “SLA Breached” KPI and the SLA compliance chart match the same bucket logic as `count_sla_*` in `app_db/service_desk.py`.
+- Rework the Streamlit SLA chart to show `On track`, `Warning`, and `Breached` counts using the same predicates and terminology as the app.
+
+### Non-Goals
+- No DB schema/model changes.
+- No Flask route/template changes.
+
+### Constraints
+- Streamlit should not rely on Flask/ORM helpers that require Flask app context; SLA state should be computed from the SQL-loaded dataframe using the same math as `compute_sla_state` / `count_sla_*`.
+
+### Current State Notes
+- Streamlit computes `df['sla_status']` using priority-based targets and `accumulated_active_seconds` only.
+- Streamlit counts breached tickets as `len(df[df['sla_status'] == 'Breached'])` (not scoped to `ACTIVE_STATUSES`).
+
+### Proposed Design
+#### Streamlit changes
+- Parse SLA-related timestamps in `load_ticket_data()` as UTC (`pd.to_datetime(..., utc=True)`).
+- Replace current `sla_status` derivation with a `compute_sla_state`-equivalent implementation for dataframe rows:
+  - `incident` uses priority target + active-time elapsed (including live delta while running)
+  - `request` uses due-date logic with completion rules
+- Compute `on_track`, `warning`, `breached` counts by applying the same predicates as `count_sla_on_track`, `count_sla_warning`, `count_sla_breached`, scoped to `ACTIVE_STATUSES`.
+- Update KPI and SLA chart to use those bucket counts directly (not per-ticket pie/bar derived from a simplified status label).
+
+### Implementation Plan
+1. Add UTC-safe timestamp parsing in `load_ticket_data()`.
+2. Implement dataframe SLA state + bucket counters faithful to `compute_sla_state` and `count_sla_*`.
+3. Update KPI “SLA Breached” to use computed `breached` bucket count.
+4. Rework “SLA Compliance Status” chart to plot `On track` / `Warning` / `Breached` counts from computed buckets.
+5. Cleanup unused imports and run `ruff check`.
+
+### Acceptance Criteria
+- Streamlit KPI “SLA Breached” equals the bucket count definition used by `count_sla_breached()` in `app_db/service_desk.py`.
+- Streamlit SLA chart `On track`/`Warning`/`Breached` counts match the respective `count_sla_on_track` / `count_sla_warning` / `count_sla_breached` logic.
+
+### Verification Plan
+- `ruff check .`
+- `python3 -m compileall -q streamlit_pages app_db`
+- Manual: open Service Desk Analytics page and confirm SLA bucket numbers track the app’s home tiles.
+
+### Verification Evidence
+- Command output summary:
+- Manual test summary:
+
 - Local vendor files present: `static/js/vendor/alpine-3.14.3.min.js`, `lucide-0.460.0.min.js`, `quill-1.3.7.min.js`; `static/css/vendor/quill.snow-1.3.7.css`; `static/fonts/` (Inter, Aref Ruqaa, Roboto, Mirza).
 - `variables.css` uses `@font-face` with `../fonts/`; no `@import` from fonts.googleapis.com.
 - Manual: Nav, notifications, home todo and undo toast exercised; modals and docs editor/view load.
