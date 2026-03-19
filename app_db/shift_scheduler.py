@@ -545,7 +545,7 @@ def auto_distribute_for_period(
     - min/max capacity is taken from each selected shift template.
     - Overwrites existing assignments for ALL users in the date range.
 
-    Returns dict: {created_count, user_count, errors, warnings, diagnostics}
+    Returns dict: {created_count, user_count, errors, warnings, diagnostics, capacity_gaps}
     """
     from app_db.shift_scheduler_rules import (
         MAX_CONSECUTIVE_WORK_DAYS,
@@ -561,6 +561,7 @@ def auto_distribute_for_period(
         errors: list[str],
         warnings: list[str] | None = None,
         diagnostics: list[dict[str, object]] | None = None,
+        capacity_gaps: list[dict[str, object]] | None = None,
     ) -> dict:
         return {
             "created_count": created_count,
@@ -568,6 +569,7 @@ def auto_distribute_for_period(
             "errors": errors,
             "warnings": warnings or [],
             "diagnostics": diagnostics or [],
+            "capacity_gaps": capacity_gaps or [],
         }
 
     if not user_ids:
@@ -641,6 +643,7 @@ def auto_distribute_for_period(
         wk = _week_key_monday(d)
         by_week[wk] = by_week.get(wk, 0) + 1
     impossible_weeks: list[str] = []
+    capacity_gaps: list[dict[str, object]] = []
     warnings: list[str] = []
     for wk, days_in_week in sorted(by_week.items()):
         effective_off_days = int(round(off_days_per_week * (days_in_week / 7.0)))
@@ -653,6 +656,18 @@ def auto_distribute_for_period(
             impossible_weeks.append(
                 f"{wk.isoformat()}–{week_end.isoformat()}: need {required} slots but capacity is {available} "
                 f"({len(user_ids)} staff × {target_work_days} workdays/{days_in_week}-day week segment)"
+            )
+            capacity_gaps.append(
+                {
+                    "week_start": wk.isoformat(),
+                    "week_end": week_end.isoformat(),
+                    "days_in_week_segment": days_in_week,
+                    "staff_count": len(user_ids),
+                    "target_work_days": target_work_days,
+                    "required_slots": required,
+                    "available_slots": available,
+                    "shortage_slots": required - available,
+                }
             )
 
     errors: list[str] = []
@@ -1041,5 +1056,6 @@ def auto_distribute_for_period(
         "errors": errors,
         "warnings": warnings,
         "diagnostics": diagnostics,
+        "capacity_gaps": capacity_gaps,
     }
 

@@ -434,6 +434,8 @@ def test_auto_distribute_partial_week_capacity_warning(monkeypatch):
 
     assert res["warnings"]
     assert any("cannot be fully covered" in w for w in res["warnings"])
+    assert res["capacity_gaps"]
+    assert res["capacity_gaps"][0]["shortage_slots"] > 0
 
 
 def test_auto_distribute_min_people_unfilled_has_diagnostics(monkeypatch):

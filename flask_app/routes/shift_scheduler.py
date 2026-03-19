@@ -753,6 +753,7 @@ def auto_assign():
         )
         warnings = list(result.get("warnings", []))
         diagnostics = list(result.get("diagnostics", []))
+        capacity_gaps = list(result.get("capacity_gaps", []))
         if result["errors"]:
             msg = "Created {} assignments for {} users, but some shifts could not be fully covered.".format(
                 result["created_count"], result["user_count"]
@@ -769,14 +770,47 @@ def auto_assign():
             details.append("Tip: add more staff, reduce minimum people per shift, or lower off-days per week.")
             tone = "warning"
         elif warnings:
-            msg = "Created {} assignments for {} users with coverage-first fallback.".format(
+            msg = "Created {} assignments for {} users with staffing warnings.".format(
                 result["created_count"], result["user_count"]
             )
-            details = list(warnings[:5])
+            details = []
+            if capacity_gaps:
+                total_shortage = sum(int(g.get("shortage_slots", 0)) for g in capacity_gaps)
+                max_single_gap = max(int(g.get("shortage_slots", 0)) for g in capacity_gaps)
+                if total_shortage > 0:
+                    details.append(
+                        f"Minimum coverage is short by {total_shortage} shift slot(s) in total for the selected period."
+                    )
+                    details.append(
+                        f"Action: add at least {max_single_gap} more staff member(s), or reduce minimum people per shift by {max_single_gap} on affected days."
+                    )
+                for gap in capacity_gaps[:2]:
+                    start_iso = str(gap.get("week_start", ""))
+                    end_iso = str(gap.get("week_end", ""))
+                    try:
+                        start_fmt = datetime.strptime(start_iso, "%Y-%m-%d").strftime("%d %b %Y")
+                        end_fmt = datetime.strptime(end_iso, "%Y-%m-%d").strftime("%d %b %Y")
+                    except ValueError:
+                        start_fmt = start_iso
+                        end_fmt = end_iso
+                    required = int(gap.get("required_slots", 0))
+                    available = int(gap.get("available_slots", 0))
+                    shortage = int(gap.get("shortage_slots", 0))
+                    details.append(
+                        f"{start_fmt} to {end_fmt}: need {required} slots, capacity {available} (short by {shortage})."
+                    )
+                if len(capacity_gaps) > 2:
+                    details.append(f"...and {len(capacity_gaps) - 2} more period(s) with shortage.")
+            details.extend(warnings[:3])
             if diagnostics:
                 relaxed = [d for d in diagnostics if d.get("phase") == "fallback"]
                 if relaxed:
-                    details.append(f"Fallback placements: {len(relaxed)}")
+                    details.append(
+                        f"Coverage-first fallback was used {len(relaxed)} time(s) to keep shifts filled."
+                    )
+                    details.append(
+                        "Action: review affected days and consider adding backup staff or lowering off-days target for that week."
+                    )
             tone = "warning"
         else:
             msg = "Created {} assignments for {} users.".format(result["created_count"], result["user_count"])
