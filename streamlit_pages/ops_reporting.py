@@ -172,7 +172,7 @@ def load_change_requests():
     engine = get_sql_engine()
     q = """
         SELECT id, title, status, severity, created_by, created_at, updated_at,
-               approved_by_1, approved_by_2, rejected_by, rejected_at
+               approved_by_1, approved_by_2, rejected_by, rejected_at, organization_id
         FROM change_requests
     """
     with engine.connect() as conn:
@@ -230,6 +230,17 @@ def load_staff_users():
     return df
 
 
+@st.cache_data(ttl=60)
+def load_organizations():
+    engine = get_sql_engine()
+    q = """
+        SELECT id, org_id_display, org_type, legal_name, short_name, sla_tier, status
+        FROM organizations
+    """
+    with engine.connect() as conn:
+        df = pd.read_sql(text(q), conn)
+    return df
+
 # ----- UI -----
 
 st.set_page_config(layout="wide", page_title="IT Ops Reporting")
@@ -261,6 +272,7 @@ cr_df = load_change_requests()
 cr_activity = load_cr_activity()
 docs_df = load_docs_pages()
 staff_df = load_staff_users()
+org_df = load_organizations()
 
 # SLA for SD: incidents = priority-based hours; service requests = due-date-based (achievement = completed before due_at)
 sla_targets = {p: get_sla_target_hours(p) * 3600 for p in ["critical", "high", "medium", "low"]}
@@ -874,28 +886,39 @@ else:
         else:
             st.caption("No change requests created in this period.")
 
-    # Trend: created / completed per day in period
-    st.write("**Created vs completed in period (by day)**")
+    # Trend: created / resolved / close per day in period
+    st.write("**Created vs resolved vs close in period (by day)**")
     cr_period = cr_df[(cr_df["created_at"] >= period_start) & (cr_df["created_at"] <= period_end)].copy()
     cr_period["created_date"] = cr_period["created_at"].dt.date
     created_daily = cr_period.groupby("created_date").size().reset_index(name="created")
-    completed_cr = cr_df[cr_df["status"] == "resolved"]
-    if not completed_cr.empty:
-        completed_cr = completed_cr[(completed_cr["updated_at"] >= period_start) & (completed_cr["updated_at"] <= period_end)].copy()
-        completed_cr["completed_date"] = completed_cr["updated_at"].dt.date
-        completed_daily = completed_cr.groupby("completed_date").size().reset_index(name="completed")
-        completed_daily = completed_daily.rename(columns={"completed_date": "date"})
-    else:
-        completed_daily = pd.DataFrame(columns=["date", "completed"])
     created_daily = created_daily.rename(columns={"created_date": "date"})
-    trend_cr = created_daily.merge(completed_daily, on="date", how="outer").fillna(0).sort_values("date")
+
+    resolved_cr = cr_df[cr_df["status"] == "resolved"]
+    if not resolved_cr.empty:
+        resolved_cr = resolved_cr[(resolved_cr["updated_at"] >= period_start) & (resolved_cr["updated_at"] <= period_end)].copy()
+        resolved_cr["resolved_date"] = resolved_cr["updated_at"].dt.date
+        resolved_daily = resolved_cr.groupby("resolved_date").size().reset_index(name="resolved")
+        resolved_daily = resolved_daily.rename(columns={"resolved_date": "date"})
+    else:
+        resolved_daily = pd.DataFrame(columns=["date", "resolved"])
+
+    closed_cr = cr_df[cr_df["status"] == "closed"]
+    if not closed_cr.empty:
+        closed_cr = closed_cr[(closed_cr["updated_at"] >= period_start) & (closed_cr["updated_at"] <= period_end)].copy()
+        closed_cr["closed_date"] = closed_cr["updated_at"].dt.date
+        closed_daily = closed_cr.groupby("closed_date").size().reset_index(name="close")
+        closed_daily = closed_daily.rename(columns={"closed_date": "date"})
+    else:
+        closed_daily = pd.DataFrame(columns=["date", "close"])
+
+    trend_cr = created_daily.merge(resolved_daily, on="date", how="outer").merge(closed_daily, on="date", how="outer").fillna(0).sort_values("date")
     trend_cr["date"] = pd.to_datetime(trend_cr["date"])
     if not trend_cr.empty:
-        fig_trend = px.line(trend_cr, x="date", y=["created", "completed"], markers=True, labels={"value": "Count", "date": "Date"})
+        fig_trend = px.line(trend_cr, x="date", y=["created", "resolved", "close"], markers=True, labels={"value": "Count", "date": "Date"})
         fig_trend.update_layout(height=320)
         st.plotly_chart(fig_trend, use_container_width=True)
     else:
-        st.caption("No created/completed in this period.")
+        st.caption("No created/resolved/close in this period.")
 
     # Per-person CM table: created, approved L1, L2, completed (from activity)
     st.write("**Per person (period)**")
@@ -976,3 +999,76 @@ else:
     buf2 = io.StringIO()
     combined_display.to_csv(buf2, index=False)
     st.download_button("Download combined KPIs (CSV)", buf2.getvalue(), file_name="combined_kpis.csv", mime="text/csv", key="dl_combined")
+
+
+st.divider()
+
+# ----- Section 4: Organizations -----
+st.subheader("Organizations")
+with st.expander("How to read this section"):
+    st.markdown("""
+    **What this shows:** A breakdown of Service Desk tickets and Change Requests by Organization.
+    
+    **Metrics per Organization (in period):**
+    - **Open tickets**: Active tickets (open, in progress, pending).
+    - **Resolved tickets**: Tickets resolved or closed in the selected period.
+    - **Open changes**: Change requests in progress.
+    - **Completed changes**: Change requests marked complete in the selected period.
+    """)
+
+if org_df.empty:
+    st.info("No Organizations data yet.")
+else:
+    active_orgs = len(org_df[org_df["status"] == "active"])
+    st.metric("Active organizations", active_orgs)
+    
+    org_stats = []
+    for _, org in org_df.iterrows():
+        oid = org["id"]
+        
+        # SD tickets
+        if not sd_tickets.empty and "organization_id" in sd_tickets.columns:
+            org_sd = sd_tickets[sd_tickets["organization_id"] == oid]
+            sd_open_org = len(org_sd[org_sd["status"].isin(["open", "in_progress", "pending"])])
+            sd_resolved_org = len(org_sd[resolved_mask]) if not resolved_mask.empty else 0
+        else:
+            sd_open_org = 0
+            sd_resolved_org = 0
+            
+        # CR tickets
+        if not cr_df.empty and "organization_id" in cr_df.columns:
+            org_cr = cr_df[cr_df["organization_id"] == oid]
+            cm_open_org = len(org_cr[(org_cr["status"].isin(cm_in_progress_statuses)) & (org_cr["rejected_at"].isna())])
+            
+            cm_completed_org = 0
+            cr_completed = org_cr[org_cr["status"] == "resolved"]
+            if not cr_completed.empty:
+                comp_mask = (cr_completed["updated_at"] >= period_start) & (cr_completed["updated_at"] <= period_end)
+                cm_completed_org = comp_mask.sum()
+        else:
+            cm_open_org = 0
+            cm_completed_org = 0
+            
+        total_activity = sd_open_org + sd_resolved_org + cm_open_org + cm_completed_org
+        
+        org_stats.append({
+            "Organization": org["legal_name"],
+            "Display ID": org["org_id_display"],
+            "Type": str(org["org_type"]).title() if pd.notna(org["org_type"]) else "—",
+            "SLA Tier": org["sla_tier"],
+            "Status": str(org["status"]).title() if pd.notna(org["status"]) else "—",
+            "Open Tickets": sd_open_org,
+            "Resolved Tickets (period)": sd_resolved_org,
+            "Open Changes": cm_open_org,
+            "Completed Changes (period)": cm_completed_org,
+            "_total_activity": total_activity
+        })
+        
+    org_stats_df = pd.DataFrame(org_stats)
+    org_stats_df = org_stats_df.sort_values(by=["Status", "_total_activity", "Organization"], ascending=[True, False, True]).drop(columns=["_total_activity"])
+    
+    st.dataframe(org_stats_df, use_container_width=True, hide_index=True)
+    
+    buf3 = io.StringIO()
+    org_stats_df.to_csv(buf3, index=False)
+    st.download_button("Download Organization KPIs (CSV)", buf3.getvalue(), file_name="organization_kpis.csv", mime="text/csv", key="dl_organizations")

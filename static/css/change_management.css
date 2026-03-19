@@ -1525,9 +1525,10 @@ body.change-mgmt-edit-page .container .container {
 }
 
 .change-mgmt-stepper-step.is-current .change-mgmt-stepper-icon {
-    border-color: var(--status-info);
-    color: var(--status-info);
-    box-shadow: 0 0 0 4px var(--background), 0 0 14px color-mix(in srgb, var(--status-info) 30%, transparent);
+    border-color: var(--status-success);
+    background: var(--status-success);
+    color: white;
+    box-shadow: 0 0 0 4px var(--background), 0 0 14px color-mix(in srgb, var(--status-success) 30%, transparent);
 }
 
 .change-mgmt-stepper-step.is-complete.is-current .change-mgmt-stepper-icon {
@@ -1588,7 +1589,7 @@ body.change-mgmt-edit-page .container .container {
 }
 
 .change-mgmt-stepper-step.is-current .change-mgmt-stepper-label {
-    color: var(--foreground);
+    color: var(--status-success-dark);
 }
 
 .change-mgmt-stepper-step.is-complete .change-mgmt-stepper-label {
@@ -2249,7 +2250,6 @@ body.change-mgmt-edit-page .container .container {
         flex: 1 1 calc(50% - 0.75rem);
         min-width: 140px;
     }
-}
 
     .change-mgmt-view-sidebar {
         position: static;
@@ -2757,18 +2757,18 @@ body.change-mgmt-edit-page .container .container {
 }
 
 .change-mgmt-approval-stepper--vertical .is-current .change-mgmt-stepper-icon {
-    border-color: var(--status-info);
-    color: var(--status-info);
-    background: var(--background);
+    border-color: var(--status-success);
+    color: white;
+    background: var(--status-success);
     animation: change-mgmt-stepper-current-pulse 2s ease-in-out infinite;
 }
 
 @keyframes change-mgmt-stepper-current-pulse {
     0%, 100% {
-        box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--status-info);
+        box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--status-success);
     }
     50% {
-        box-shadow: 0 0 0 2px var(--background), 0 0 12px 4px color-mix(in srgb, var(--status-info) 40%, transparent);
+        box-shadow: 0 0 0 2px var(--background), 0 0 12px 4px color-mix(in srgb, var(--status-success) 40%, transparent);
     }
 }
 

@@ -14,18 +14,6 @@
         <header class="home-dashboard-bar-header">
             <h2 class="home-dashboard-bar-title">Today</h2>
             <div class="home-dashboard-bar-stats">
-                <a href="{{ url_for('service_desk.index', sla='on_track', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets within SLA (on track)">
-                    <span class="home-dashboard-stat-dot" aria-hidden="true"></span>
-                    <span>{{ sla_on_track_count }} Tickets on Track</span>
-                </a>
-                <a href="{{ url_for('service_desk.index', sla='warning', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets at 90% of SLA (warning)">
-                    <span class="home-dashboard-stat-dot warning" aria-hidden="true"></span>
-                    <span>{{ sla_warning_count }} Tickets at 90% of SLA (warning)</span>
-                </a>
-                <a href="{{ url_for('service_desk.index', sla='breached', status='active') }}" class="home-dashboard-stat home-dashboard-stat-link" title="Tickets over SLA (breached)">
-                    <span class="home-dashboard-stat-dot critical" aria-hidden="true"></span>
-                    <span>{{ sla_breached_count }} Tickets over SLA (breached)</span>
-                </a>
             </div>
         </header>
         <div class="home-dashboard-bar-body">
@@ -118,6 +106,22 @@
                             <span class="home-work-stat-label">My changes</span>
                         </a>
                         {% endif %}
+
+                        <a href="{{ url_for('service_desk.index', sla='on_track', status='active') }}" class="home-work-stat-chip" title="Tickets within SLA (on track)">
+                            <i data-lucide="check-circle" class="home-work-stat-icon" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ sla_on_track_count }}</span>
+                            <span class="home-work-stat-label">Tickets on Track</span>
+                        </a>
+                        <a href="{{ url_for('service_desk.index', sla='warning', status='active') }}" class="home-work-stat-chip home-work-stat-chip-warning" title="Tickets at 90% of SLA (warning)">
+                            <i data-lucide="alert-triangle" class="home-work-stat-icon warning" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ sla_warning_count }}</span>
+                            <span class="home-work-stat-label">90% of SLA</span>
+                        </a>
+                        <a href="{{ url_for('service_desk.index', sla='breached', status='active') }}" class="home-work-stat-chip home-work-stat-chip-critical" title="Tickets over SLA (breached)">
+                            <i data-lucide="alert-octagon" class="home-work-stat-icon critical" aria-hidden="true"></i>
+                            <span class="home-work-stat-value">{{ sla_breached_count }}</span>
+                            <span class="home-work-stat-label">Over SLA</span>
+                        </a>
 
                     {% else %}
                         {# Requestor view #}
