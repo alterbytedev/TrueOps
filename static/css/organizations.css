@@ -1,10 +1,10 @@
 /* Organization pages (create/edit/index/view) */
 
 body.organizations-page .container {
-  max-width: 100%;
-  width: 100%;
-  padding-left: var(--content-padding);
-  padding-right: var(--content-padding);
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: var(--content-padding) !important;
+  padding-right: var(--content-padding) !important;
 }
 
 body.organizations-page .container .container {
@@ -13,8 +13,55 @@ body.organizations-page .container .container {
 }
 
 body.organizations-page .organizations-wrapper {
-  max-width: 100%;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
   padding: 0 var(--content-padding) 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* ===== Breadcrumb (index + detail) ===== */
+body.organizations-page .organizations-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
+
+body.organizations-page .organizations-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0.35rem 0;
+  border-radius: var(--radius);
+  transition: color var(--transition), background var(--transition);
+}
+
+body.organizations-page .organizations-back:hover {
+  color: var(--foreground);
+}
+
+body.organizations-page .organizations-back .lucide {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.8;
+}
+
+body.organizations-page .organizations-breadcrumb-sep {
+  color: var(--border);
+  font-weight: 300;
+}
+
+body.organizations-page .organizations-breadcrumb-current {
+  color: var(--foreground);
+  font-weight: 600;
 }
 
 body.organizations-page .organizations-card {
@@ -39,7 +86,13 @@ body.organizations-page .organizations-header-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--secondary);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+body.organizations-page .organizations-header-icon .lucide {
+  width: 24px;
+  height: 24px;
 }
 
 body.organizations-page .organizations-title {
@@ -73,6 +126,9 @@ body.organizations-page .organizations-grid {
 body.organizations-page .organizations-sidebar {
   position: sticky;
   top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
 body.organizations-page .organizations-section {
@@ -84,10 +140,29 @@ body.organizations-page .organizations-section-title {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  margin: 0 0 1rem;
+  margin: 0 0 1.25rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+body.organizations-page .organizations-section-title .lucide {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.7;
+}
+
+/* Sidebar “card” look for view pages */
+body.organizations-page .organizations-sidebar .organizations-section {
+  margin-bottom: 0;
+  padding: 1.5rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-sm);
 }
 
 body.organizations-page .organizations-table-wrap {
@@ -116,30 +191,138 @@ body.organizations-page .organizations-actions {
 body.organizations-page .organizations-detail-grid {
   display: grid;
   grid-template-columns: 1fr minmax(280px, 360px);
-  gap: 2rem;
+  gap: 1.5rem;
 }
 
 body.organizations-page .organizations-counter {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px dashed var(--border);
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+}
+
+body.organizations-page .organizations-counter:not(:last-child) {
+  margin-bottom: 0.75rem;
+}
+
+body.organizations-page .organizations-members {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+body.organizations-page .organizations-members li {
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius);
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--muted) 4%, transparent);
 }
 
 body.organizations-page .counter-label {
   color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 
-body.organizations-page .organizations-members {
+body.organizations-page .organizations-counter .counter-value {
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  color: var(--foreground);
+}
+
+body.organizations-page .organizations-dl {
   margin: 0;
-  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+body.organizations-page .organizations-dl .detail-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+body.organizations-page .organizations-dl dt {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+body.organizations-page .organizations-dl dd {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+body.organizations-page .organizations-lists {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.75rem;
+}
+
+/* Index + mini tables */
+body.organizations-page .organizations-table-wrap .table,
+body.organizations-page .organizations-mini-table .table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+body.organizations-page .organizations-table-wrap .table th,
+body.organizations-page .organizations-mini-table .table th,
+body.organizations-page .organizations-table-wrap .table td,
+body.organizations-page .organizations-mini-table .table td {
+  padding: 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+body.organizations-page .organizations-table-wrap .table th,
+body.organizations-page .organizations-mini-table .table th {
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 8%, var(--background));
+}
+
+body.organizations-page .organizations-table-wrap .table tr:last-child td,
+body.organizations-page .organizations-mini-table .table tr:last-child td {
+  border-bottom: none;
+}
+
+body.organizations-page .organizations-row-actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 @media (max-width: 960px) {
   body.organizations-page .organizations-wrapper {
     padding-left: var(--content-padding);
     padding-right: var(--content-padding);
+    gap: 1.25rem;
   }
 
   body.organizations-page .organizations-card {
@@ -157,6 +340,11 @@ body.organizations-page .organizations-members {
 
   body.organizations-page .organizations-sidebar {
     position: static;
+  }
+
+  body.organizations-page .organizations-lists {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
   }
 }
 
