@@ -19,7 +19,6 @@
     <div class="card admin-card">
         <header class="admin-header">
             <div class="admin-header-content">
-                <div class="admin-header-icon" aria-hidden="true"><i data-lucide="shield"></i></div>
                 <div>
                     <h1>Admin Panel</h1>
                     <p class="subtitle">Manage system access and roles{% if current_user_is_auditor %} <span class="text-muted">(view only)</span>{% endif %}</p>
@@ -34,11 +33,10 @@
 
         <div class="admin-card-body">
 
-    <div class="crud-panel" x-data="{}" @admin-open-edit.window="openEdit($event.detail)" @admin-open-suspend.window="openSuspend($event.detail)" @admin-open-reactivate.window="openReactivate($event.detail)" x-cloak>
+    <div class="crud-panel" x-data="{}" @admin-open-edit.window="openEdit($event.detail)" @admin-open-suspend.window="openSuspend($event.detail)" @admin-open-reactivate.window="openReactivate($event.detail)">
         <form id="admin-user-filters" class="admin-filters" method="GET">
             <div class="admin-filters-row">
                 <div class="admin-search-wrapper">
-                    <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
                     <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search username or email..." class="form-control admin-search-input" autocomplete="off">
                 </div>
                 <select name="role" class="form-control form-select admin-filter-select">

@@ -85,7 +85,34 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
     # Merge and sort by date
     events.sort(key=lambda x: x['date'])
 
-    return events[:limit]
+    result = events[:limit]
+
+    return result
+
+
+def count_changes_for_status_board(*, viewer_user=None) -> dict:
+    """
+    Return counts for change statuses used on the home dashboard.
+    Returns dict with keys: open, approved_first_approval, approved_second_approval, resolved
+    Respects customer org scoping like other helpers.
+    """
+    scope_org_id = _customer_scope_org_id(viewer_user)
+
+    q = ChangeRequest.query
+    if scope_org_id:
+        q = q.filter(
+            ChangeRequest.organization_id == scope_org_id,
+            ChangeRequest.is_customer_visible.is_(True),
+        )
+
+    counts = {
+        'open': q.filter(ChangeRequest.status == 'open').count(),
+        'approved_first_approval': q.filter(ChangeRequest.status == 'approved_first_approval').count(),
+        'approved_second_approval': q.filter(ChangeRequest.status == 'approved_second_approval').count(),
+        'resolved': q.filter(ChangeRequest.status == 'resolved').count(),
+    }
+
+    return counts
 
 def count_open_tickets_assigned_to(user_id: int, *, viewer_user=None) -> int:
     """Count open tickets assigned to a specific user."""

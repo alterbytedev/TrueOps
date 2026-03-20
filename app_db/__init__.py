@@ -16,6 +16,7 @@ from app_db.home import (
     count_pending_approvals_for,
     count_unassigned_open_tickets,
     get_upcoming_events,
+    count_changes_for_status_board,
 )
 from app_db.models import (
     ChangeRequest,
@@ -178,6 +179,7 @@ __all__ = [
     "count_my_change_requests",
     "count_my_open_tickets",
     "count_unassigned_open_tickets",
+    "count_changes_for_status_board",
     "count_sla_breached",
     "count_sla_on_track",
     "count_sla_warning",

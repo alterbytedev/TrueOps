@@ -20,6 +20,7 @@ from app_db import (
     list_notepads,
     toggle_todo_item,
     update_notepad,
+    count_changes_for_status_board,
 )
 
 bp = Blueprint("home", __name__)
@@ -74,6 +75,9 @@ def index():
         "archived": [{"id": x.id, "text": x.text} for x in todo_completed],
     }
 
+    # change management status counts for dashboard chips
+    change_status_counts = count_changes_for_status_board(viewer_user=current_user)
+
     return render_template(
         "home.html",
         upcoming_events=upcoming_events,
@@ -86,6 +90,7 @@ def index():
         sla_on_track_count=sla_on_track_count,
         sla_warning_count=sla_warning_count,
         sla_breached_count=sla_breached_count,
+        change_status_counts=change_status_counts,
         todo_active=todo_active,
         todo_completed=todo_completed,
         todo_initial=todo_initial,
