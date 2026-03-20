@@ -179,7 +179,7 @@ pytest tests/unit/
 pytest tests/integration/
 
 # Fast: stop on first failure
-pytest -x -q
+pytest tests/ -v
 ```
 
 ### Code Quality (Lint / Format / Type Check)
