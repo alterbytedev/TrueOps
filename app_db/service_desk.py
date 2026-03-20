@@ -370,7 +370,7 @@ def list_tickets(
     # - Users with NULL org are treated as staff.
     org_id = getattr(viewer_user, "organization_id", None) if viewer_user else None
     if org_id:
-        org = Organization.query.get(org_id)
+        org = db.session.get(Organization, org_id)
         if org and org.org_type == "external":
             q = q.filter(
                 ServiceDeskTicket.organization_id == org_id,
@@ -439,7 +439,7 @@ def get_all_categories():
 
 
 def get_ticket_by_id(ticket_id: int) -> ServiceDeskTicket | None:
-    return ServiceDeskTicket.query.get(ticket_id)
+    return db.session.get(ServiceDeskTicket, ticket_id)
 
 
 def create_ticket(
@@ -465,7 +465,7 @@ def create_ticket(
         organization_id = get_internal_org_id()
 
     if is_customer_visible is None:
-        org = Organization.query.get(organization_id)
+        org = db.session.get(Organization, organization_id)
         is_customer_visible = bool(org and org.org_type == "external")
 
     ticket = ServiceDeskTicket(
@@ -538,7 +538,7 @@ def update_ticket(
     if organization_id:
         ticket.organization_id = organization_id
         if is_customer_visible is None:
-            org = Organization.query.get(organization_id)
+            org = db.session.get(Organization, organization_id)
             is_customer_visible = bool(org and org.org_type == "external")
     if is_customer_visible is not None:
         ticket.is_customer_visible = is_customer_visible
@@ -663,6 +663,26 @@ def assign_ticket(
             source_type="service_desk_ticket",
             source_id=ticket.id,
         )
+
+    # If the ticket has been taken by an operator, other operators should not
+    # keep the "ticket created" notification unread (they were only notified
+    # to ensure intake coverage before assignment).
+    from app_db.notifications import mark_notifications_as_read_for_source
+
+    assignee_user = db.session.get(User, assignee_id)
+
+    if assignee_user and assignee_user.role == "operator":
+        operator_user_ids = {
+            u.id for u in User.query.filter(User.role == "operator", User.is_active).all()
+        }
+        other_operator_ids = operator_user_ids - {assignee_id}
+        if other_operator_ids:
+            mark_notifications_as_read_for_source(
+                user_ids=other_operator_ids,
+                notification_type="ticket_created_service_desk",
+                source_type="service_desk_ticket",
+                source_id=ticket_id,
+            )
 
     return ticket
 
@@ -1054,7 +1074,7 @@ def list_comment_attachments_for_ticket(
 
 
 def get_comment_by_id(comment_id: int) -> ServiceDeskComment | None:
-    return ServiceDeskComment.query.get(comment_id)
+    return db.session.get(ServiceDeskComment, comment_id)
 
 
 def delete_comment(comment_id: int, user_id: int) -> bool:

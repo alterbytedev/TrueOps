@@ -414,6 +414,8 @@ python3 -m compileall -q app_db flask_app flask_server.py scripts
 
 **Tests**: `pytest` when available
 
+Test hygiene: keep `pytest` output warning-free. If you see SQLAlchemy `LegacyAPIWarning` about `Query.get()`, fix production code to use `db.session.get(Model, pk)` / `Session.get(...)` (do not suppress warnings in tests).
+
 **Templates/CSS**: Follow `docs/FRAMEWORK_REFERENCE.md`, `static/css/RULE.md`, §8.5. Use design tokens; no inline styles; touch targets ≥44px; `aria-hidden` on decorative icons.
 
 **Visual checklist** (template/CSS changes):

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 
 from app_db.engine import get_sql_engine
+from app_db.base import db
 from app_db.models import User
 
 # Notification type constants
@@ -103,8 +104,8 @@ def create_notification(
     if notification_type not in NOTIFICATION_TYPES:
         return False
 
-    # Verify user exists
-    user = User.query.get(user_id)
+    # Verify user exists (use Session.get to avoid SQLAlchemy Query.get legacy warnings)
+    user = db.session.get(User, user_id)
     if not user or not user.is_active:
         return False
 
@@ -281,6 +282,48 @@ def mark_all_as_read(user_id: int) -> int:
             "UPDATE user_notifications SET is_read = true WHERE user_id = :user_id AND is_read = false"
         ), {"user_id": user_id})
     return result.rowcount
+
+
+def mark_notifications_as_read_for_source(
+    *,
+    user_ids: set[int] | list[int],
+    notification_type: str,
+    source_type: str,
+    source_id: int,
+) -> int:
+    """
+    Bulk mark notifications as read for specific (type + source) across many users.
+
+    Note: we update row-by-row for portability with SQLAlchemy's simple `text()` binding.
+    """
+    if not user_ids:
+        return 0
+
+    engine = get_sql_engine()
+    total = 0
+    with engine.begin() as conn:
+        for uid in set(user_ids):
+            result = conn.execute(
+                text(
+                    """
+                    UPDATE user_notifications
+                    SET is_read = true
+                    WHERE user_id = :user_id
+                      AND notification_type = :notification_type
+                      AND source_type = :source_type
+                      AND source_id = :source_id
+                      AND is_read = false
+                    """
+                ),
+                {
+                    "user_id": uid,
+                    "notification_type": notification_type,
+                    "source_type": source_type,
+                    "source_id": source_id,
+                },
+            )
+            total += int(result.rowcount or 0)
+    return total
 
 
 def count_unread(user_id: int) -> int:

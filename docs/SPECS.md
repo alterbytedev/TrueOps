@@ -1233,6 +1233,7 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 ### Goals
 - On `POST /service-desk/create`, emit an in-app notification to all active users with role `operator`.
 - Notification copy should include the ticket display number and link to `/service-desk/<id>`.
+- When an operator takes/assigns the ticket, mark the operators' “ticket created” notifications as read for all other operators.
 
 ### Non-Goals
 - Email/push notifications.
@@ -1260,12 +1261,14 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 ### Implementation Plan
 1. Add `ticket_created_service_desk` to `app_db/notifications.py` (labels + icon + allowed types).
 2. Update `app_db/service_desk.py::create_ticket()` to create notifications for all active `operator` users.
-3. Add an integration test that seeds operator users, creates a ticket, and asserts unread notifications are created.
+3. Update `app_db/service_desk.py::assign_ticket()` to mark other operators' “ticket created” notifications as read.
+4. Extend integration tests to cover the assignment/read marking behavior.
 
 ### Acceptance Criteria
 - [ ] Creating a ticket results in unread notifications for all active operators.
 - [ ] Notifications include `link_url` pointing to the created ticket.
 - [ ] Inactive operator users do not receive notifications.
+- [ ] When an operator takes/assigns a ticket, “ticket created” notifications are marked as read for all other operators.
 
 ### Verification Plan
 - Compile check: `python3 -m compileall -q app_db flask_app flask_server.py scripts`
@@ -1282,7 +1285,7 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 - 2026-03-20: Implement operator notifications on Service Desk ticket creation.
 
 ### Verification Evidence
-- Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (5 passed).
+- Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (6 passed).
 - Manual test summary: Not run (covered by integration test).
 - Open follow-ups: None.
 
