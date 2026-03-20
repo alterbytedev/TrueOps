@@ -126,6 +126,84 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-Docs-UX-2026-03-20: Documentation UI refresh
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-20
+- Related files: `templates/docs_index.html`, `templates/docs_editor.html`, `templates/docs_view.html`, `static/css/docs.css`, `tests/integration/test_docs.py`
+
+### Problem Statement
+The docs pages are functional but visually dated. The index, editor, and reading views do not yet feel like a modern knowledge base, which makes writing and scanning documentation less comfortable than it should be.
+
+### Goals
+- Refresh the docs experience with an editorial, readability-first layout.
+- Improve hierarchy, spacing, and reading comfort without changing docs workflow or data flow.
+- Keep permissions and existing route behavior intact.
+
+### Non-Goals
+- No schema or database changes.
+- No backend workflow redesign.
+- No new docs features beyond UI/UX polish.
+
+### Constraints
+- Preserve current routes and auth rules.
+- Keep form submission and tag/search behavior unchanged.
+- Use the existing docs CSS module and repo design tokens.
+
+### Current State Notes
+- The docs templates currently use a custom shell and older spacing/visual hierarchy.
+- Quill editing, tag input, and attachment housekeeping already exist and should keep working as-is.
+
+### Proposed Design
+#### UI / Template changes
+- Rebuild the index around a clearer hero, search/filter panel, improved cards, and stronger empty/pagination states.
+- Rework the editor into a calmer writing workspace with a better top action bar, clearer helper text, and a supportive sidebar.
+- Rework the view page into a more legible article layout with improved metadata and action affordances.
+
+#### CSS changes
+- Modernize `static/css/docs.css` around shared surface, hero, card, reading, and editor patterns.
+- Keep docs-specific button, tag, and Quill overrides scoped to the docs module.
+
+### Implementation Plan
+1. Update the three docs templates to use the new editorial layout and repo-standard page wrapper.
+2. Replace the docs stylesheet with the refreshed docs design system and responsive rules.
+3. Add integration coverage for the index, editor, and view routes.
+
+### Acceptance Criteria
+- [x] `/docs` renders a cleaner hub with search, tag filters, improved cards, and a better empty state.
+- [x] `/docs/editor/<id>` presents a more comfortable writing workspace and still saves through the same form flow.
+- [x] `/docs/<slug>` reads like a polished article page with clear metadata and management actions.
+- [x] Existing permissions and route behavior remain unchanged.
+
+### Verification Plan
+- `pytest tests/integration/test_docs.py -v`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual browser check of the docs index, editor, and view pages.
+
+### Risks and Mitigations
+- Risk: richer layouts could crowd small screens -> mitigate with responsive one-column fallbacks.
+- Risk: editor CSS could interfere with Quill -> mitigate by keeping toolbar/surface overrides scoped to the docs module.
+
+### Rollback Plan
+Revert the docs template, stylesheet, and test changes together if the new layout introduces rendering or usability regressions.
+
+### Change Log
+- 2026-03-20: Started docs UX refresh focused on readability and editorial hierarchy.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/integration/test_docs.py -v` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+  - `ruff check tests/integration/test_docs.py` passed.
+- Manual test summary:
+  - Reviewed the refreshed docs index, editor, and reading views in rendered HTML output.
+  - Confirmed the role-gated editor route still redirects viewers away and allows staff roles.
+- Open follow-ups:
+
 ## SPEC-Shift-Scheduler: Shift Scheduler for Operator Roles
 
 ### Metadata
