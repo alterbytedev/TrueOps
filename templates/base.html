@@ -41,19 +41,7 @@
             {% if current_user_can_view_shifts %}
             <a href="{{ url_for('shift_scheduler.index') }}" @click="menuOpen = false">Shift Scheduler</a>
             {% endif %}
-            <!-- {% if current_user_can_see_example_features %}
-            <div class="nav-dropdown" :class="{ 'open': openDropdownId === 'example' }" @click.outside="openDropdownId = null">
-                <button class="nav-dropdown-toggle" type="button" @click.stop="openDropdownId = openDropdownId === 'example' ? null : 'example'">
-                    Example Features
-                    <span class="nav-dropdown-caret">▾</span>
-                </button>
-                <div class="nav-dropdown-menu">
-                    <a href="{{ url_for('example_crud.example_crud') }}" @click="menuOpen = false">Example CRUD</a>
-                    <a href="{{ url_for('example_crud.example_form') }}" @click="menuOpen = false">Example Form</a>
-                    <a href="{{ url_for('example_api_form.example_api_form') }}" @click="menuOpen = false">Example API Form</a>
-                </div>
-            </div>
-            {% endif %} -->
+            
             {% if current_user_is_admin %}
             <a href="{{ url_for('organizations.organizations_index') }}" @click="menuOpen = false">Organizations</a>
             <a href="{{ url_for('admin.admin') }}" @click="menuOpen = false">Admin Panel</a>

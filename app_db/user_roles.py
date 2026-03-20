@@ -44,12 +44,13 @@ def get_role_display_name(role: str) -> str:
     r = normalize_role(role)
     return ROLE_DISPLAY_NAMES.get(r, r.replace("_", " ").title() if r else "Viewer")
 
+
 # --- Capability sets (named by capability, not by role) ---
-# Roles that see Example Features nav and act as service-desk staff (assign/resolve/close).
-ROLES_SEE_EXAMPLE_FEATURES = frozenset(
+# Roles that act as service-desk staff (assign/resolve/close).
+# Decoupled from example/demo flags — this set defines internal staff privileges.
+ROLES_SERVICE_DESK_STAFF = frozenset(
     {"operator", "editor", "change_approver_1", "change_approver_2", "admin"}
 )
-ROLES_SERVICE_DESK_STAFF = ROLES_SEE_EXAMPLE_FEATURES
 
 # Roles that can create/edit docs
 ROLES_CAN_MANAGE_DOCS = frozenset(
@@ -57,7 +58,8 @@ ROLES_CAN_MANAGE_DOCS = frozenset(
 )
 
 # Roles that can do full CRUD on change requests (any status) and approve.
-ROLES_CHANGE_FULL_CRUD = frozenset({"admin", "change_approver_1", "change_approver_2"})
+ROLES_CHANGE_FULL_CRUD = frozenset(
+    {"admin", "change_approver_1", "change_approver_2"})
 ROLES_CHANGE_APPROVER_1 = frozenset({"change_approver_1", "admin"})
 ROLES_CHANGE_APPROVER_2 = frozenset({"change_approver_2", "admin"})
 
@@ -75,7 +77,8 @@ ROLES_AUDITOR = frozenset({"auditor"})
 ROLES_REQUESTOR = frozenset({"requestor"})
 
 # Shift Scheduler: who can assign/change shifts and configure work hours (same as change approvers).
-ROLES_SHIFT_MANAGE = frozenset({"admin", "change_approver_1", "change_approver_2"})
+ROLES_SHIFT_MANAGE = frozenset(
+    {"admin", "change_approver_1", "change_approver_2"})
 
 
 def normalize_role(value: str | None) -> str:
@@ -96,9 +99,8 @@ def is_service_desk_staff(role: str) -> bool:
     return normalize_role(role) in ROLES_SERVICE_DESK_STAFF
 
 
-def can_see_example_features(role: str) -> bool:
-    """True if this role sees the Example Features nav."""
-    return normalize_role(role) in ROLES_SEE_EXAMPLE_FEATURES
+# NOTE: The example/demo feature visibility helper was removed as the
+# example features are being retired. Keep service-desk helper functions only.
 
 
 def can_change_full_crud(role: str) -> bool:

@@ -31,7 +31,6 @@ from app_db import (
     can_manage_docs,
     can_manage_shifts,
     can_mark_change_complete,
-    can_see_example_features,
     can_view_admin,
     can_view_shifts,
     count_unread,
@@ -68,8 +67,7 @@ from flask_app.routes.admin import bp as admin_bp
 from flask_app.routes.auth import bp as auth_bp
 from flask_app.routes.change_management import bp as change_management_bp
 from flask_app.routes.docs import bp as docs_bp
-from flask_app.routes.example_api_form import bp as example_api_form_bp
-from flask_app.routes.example_crud import bp as example_crud_bp
+# example features removed: example_api_form_bp and example_crud_bp
 from flask_app.routes.health import bp as health_bp
 from flask_app.routes.home import bp as home_bp
 from flask_app.routes.iframe_app_streamlit import bp as iframe_app_streamlit_bp
@@ -117,7 +115,8 @@ def create_app() -> Flask:
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     # Note: we may override per-request below to avoid login redirect loops
     # when the app is accessed over HTTP locally (e.g. prod mode without TLS).
-    app.config["SESSION_COOKIE_SECURE"] = not is_debug  # HTTPS only in production
+    # HTTPS only in production
+    app.config["SESSION_COOKIE_SECURE"] = not is_debug
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
     # Allow large request bodies for service-desk/change-mgmt file uploads (max 20MB per file)
@@ -150,12 +149,13 @@ def create_app() -> Flask:
     @app.context_processor
     def inject_permission_flags():
         """Inject permission booleans for templates. Avoids hardcoded role lists in Jinja."""
-        role = getattr(current_user, "role", "viewer") if current_user.is_authenticated else "viewer"
-        unread_count = count_unread(current_user.id) if current_user.is_authenticated else 0
+        role = getattr(current_user, "role",
+                       "viewer") if current_user.is_authenticated else "viewer"
+        unread_count = count_unread(
+            current_user.id) if current_user.is_authenticated else 0
         return {
             "current_user_can_manage_docs": can_manage_docs(role),
             "current_user_is_staff": is_service_desk_staff(role),
-            "current_user_can_see_example_features": can_see_example_features(role),
             "current_user_is_admin": is_admin(role),
             "current_user_can_view_admin": can_view_admin(role),
             "current_user_is_auditor": is_auditor(role),
@@ -195,13 +195,15 @@ def create_app() -> Flask:
             app.config["SESSION_COOKIE_SECURE"] = explicit
             return
 
-        forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        forwarded_proto = request.headers.get(
+            "X-Forwarded-Proto", "").split(",")[0].strip().lower()
         req_secure = forwarded_proto == "https" if forwarded_proto else request.is_secure
         app.config["SESSION_COOKIE_SECURE"] = req_secure
 
     @app.after_request
     def _log_request(response):
-        duration_ms = (time.monotonic() - getattr(request, "_start_time", time.monotonic())) * 1000
+        duration_ms = (time.monotonic() - getattr(request,
+                       "_start_time", time.monotonic())) * 1000
         logger.debug(
             "%s %s → %d  (%.1f ms)",
             request.method,
@@ -256,8 +258,6 @@ def create_app() -> Flask:
     app.register_blueprint(home_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
-    app.register_blueprint(example_crud_bp)
-    app.register_blueprint(example_api_form_bp)
     app.register_blueprint(docs_bp)
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)

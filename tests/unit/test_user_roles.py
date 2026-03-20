@@ -8,7 +8,6 @@ from app_db.user_roles import (
     can_change_full_crud,
     can_manage_docs,
     can_mark_change_complete,
-    can_see_example_features,
     can_view_admin,
     is_admin,
     is_auditor,
@@ -80,13 +79,6 @@ def test_is_service_desk_staff():
     assert is_service_desk_staff("admin") is True
     assert is_service_desk_staff("viewer") is False
     assert is_service_desk_staff("requestor") is False
-
-
-def test_can_see_example_features():
-    assert can_see_example_features("operator") is True
-    assert can_see_example_features("admin") is True
-    assert can_see_example_features("viewer") is False
-    assert can_see_example_features("requestor") is False
 
 
 def test_can_change_full_crud():

@@ -9,7 +9,6 @@ from app_db.docs import (
     list_documents,
 )
 from app_db.engine import get_sql_engine
-from app_db.example_crud import ensure_example_crud_table
 from app_db.home import (
     count_my_change_requests,
     count_my_open_tickets,
@@ -84,7 +83,6 @@ from app_db.user_roles import (
     ROLES_CHANGE_APPROVER_2,
     ROLES_CHANGE_FULL_CRUD,
     ROLES_REQUESTOR,
-    ROLES_SEE_EXAMPLE_FEATURES,
     ROLES_SERVICE_DESK_STAFF,
     ROLES_SHIFT_MANAGE,
     can_approve_change_stage1,
@@ -93,7 +91,6 @@ from app_db.user_roles import (
     can_manage_docs,
     can_manage_shifts,
     can_mark_change_complete,
-    can_see_example_features,
     can_view_admin,
     can_view_shifts,
     ensure_user_role_column,
@@ -118,7 +115,6 @@ __all__ = [
     "DocumentationPage",
     "build_database_uri",
     "get_sql_engine",
-    "ensure_example_crud_table",
     "ensure_organizations_table",
     "ensure_internal_org",
     "backfill_organization_ids",
@@ -153,7 +149,6 @@ __all__ = [
     "ROLES_CHANGE_APPROVER_1",
     "ROLES_CHANGE_APPROVER_2",
     "ROLES_CHANGE_FULL_CRUD",
-    "ROLES_SEE_EXAMPLE_FEATURES",
     "ROLES_SERVICE_DESK_STAFF",
     "ROLES_REQUESTOR",
     "ROLES_SHIFT_MANAGE",
@@ -163,7 +158,6 @@ __all__ = [
     "can_manage_docs",
     "can_manage_shifts",
     "can_mark_change_complete",
-    "can_see_example_features",
     "can_view_admin",
     "can_view_shifts",
     "ensure_user_role_column",
