@@ -124,7 +124,7 @@
                             <span class="home-work-stat-label">Approvals</span>
                         </a>
 
-                        {# Change management status chips: Open, Approval 1, Approval 2, Resolved #}
+                        {# Keep the general change status summary for operational visibility. #}
                         {% set cs = change_status_counts if change_status_counts is defined else {} %}
 
                         <a href="{{ url_for('change_management.index', status='open') }}" class="home-work-stat-chip">
@@ -132,22 +132,6 @@
                             <span class="home-work-stat-value">{{ cs.get('open', 0) }}</span>
                             <span class="home-work-stat-label">Open changes</span>
                         </a>
-
-                        {% if cs.get('approved_first_approval', 0) > 0 %}
-                        <a href="{{ url_for('change_management.index', status='approved_first_approval') }}" class="home-work-stat-chip">
-                            <i data-lucide="circle-check" class="home-work-stat-icon" aria-hidden="true"></i>
-                            <span class="home-work-stat-value">{{ cs.get('approved_first_approval') }}</span>
-                            <span class="home-work-stat-label">Approval 1</span>
-                        </a>
-                        {% endif %}
-
-                        {% if cs.get('approved_second_approval', 0) > 0 %}
-                        <a href="{{ url_for('change_management.index', status='approved_second_approval') }}" class="home-work-stat-chip">
-                            <i data-lucide="check" class="home-work-stat-icon" aria-hidden="true"></i>
-                            <span class="home-work-stat-value">{{ cs.get('approved_second_approval') }}</span>
-                            <span class="home-work-stat-label">Approval 2</span>
-                        </a>
-                        {% endif %}
 
                         {% if cs.get('resolved', 0) > 0 %}
                         <a href="{{ url_for('change_management.index', status='resolved') }}" class="home-work-stat-chip home-work-stat-chip-warning">

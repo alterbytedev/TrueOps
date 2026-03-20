@@ -1357,3 +1357,151 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 - Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (6 passed).
 - Manual test summary: Not run (covered by integration test).
 - Open follow-ups: None.
+
+## SPEC-Home-Approval-Chip-Simplification-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-20
+- Related files:
+  - `templates/home.html`
+  - `flask_app/routes/home.py`
+
+### Problem Statement
+The Home dashboard showed both a generic pending approvals counter and separate Approval 1 / Approval 2 counters. For approvers, those extra stage-specific chips duplicated the same pending work and made the dashboard harder to scan.
+
+### Goals
+- Show one pending-work counter per approver dashboard.
+- Keep the top-level pending approvals chip role-aware.
+- Preserve the general open/resolved change status summary.
+
+### Non-Goals
+- No change to the change-request workflow or approval rules.
+- No notification changes.
+
+### Constraints
+- PostgreSQL only.
+- Customer-scoped viewers must keep the same visibility rules as the rest of the dashboard.
+
+### Current State Notes
+- `count_pending_approvals_for()` already handles the top-level pending approvals chip.
+- The Approval 1 / Approval 2 chips were duplicating the same pending queue information and did not add distinct value.
+
+### Proposed Design
+#### API / Route changes
+- No API changes.
+
+#### UI / Template changes
+- Remove the Approval 1 / Approval 2 chips from Home.
+- Keep the general Open changes and Resolved cards intact.
+
+### Implementation Plan
+1. Remove the duplicate stage-specific approval chips from `templates/home.html`.
+2. Remove any now-unused helper plumbing from the home route and shared exports.
+3. Verify the remaining pending approvals chip and status summary still render correctly.
+
+### Acceptance Criteria
+- [ ] Stage 1 and stage 2 approvers no longer see duplicate Approval 1 / Approval 2 chips.
+- [ ] Open changes and resolved summary cards still render.
+
+### Verification Plan
+- `pytest tests/ -v`
+- `ruff check .`
+- `ruff format . --check`
+
+### Risks and Mitigations
+- Risk: removing the chips could hide useful operational context -> keep the top-level pending approvals chip and the open/resolved summary.
+
+### Rollback Plan
+- Revert the template and route cleanup together.
+
+### Change Log
+- 2026-03-20: Removed duplicate Approval 1 / Approval 2 chips from Home.
+
+### Verification Evidence
+- Command output summary:
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+  - `pytest tests/ -v` -> 46 passed, 43 skipped
+  - `ruff check .`
+  - `ruff format . --check`
+- Manual test summary:
+  - Home dashboard now shows only the general pending approvals chip for approver roles, with no duplicate stage-specific approval chips.
+- Open follow-ups:
+
+## SPEC-Change-Request-Approval-Notifications-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: In Progress
+- Priority: P1
+- Target date: 2026-03-20
+- Related files:
+  - `app_db/change_management.py`
+  - `app_db/notifications.py`
+  - `tests/unit/test_change_management_notifications.py`
+
+### Problem Statement
+Change-request approval notifications stay unread after the work moves to the next stage, so approvers keep seeing counters for items they already handled.
+
+### Goals
+- Clear stage 1 approval notifications when stage 1 is completed.
+- Clear stage 2 approval notifications when stage 2 is completed.
+- Keep the creator/requestor informed when the request reaches stage 2 approval and later completion/closure.
+
+### Non-Goals
+- No change to the notification UI itself.
+- No change to the approval workflow or permissions.
+
+### Constraints
+- Notifications must remain source-aware so only the relevant users are cleared.
+- Keep all changes compatible with the existing unread badge and notification list behavior.
+
+### Current State Notes
+- Stage 1 and stage 2 notifications are created on the respective transitions.
+- Completion and close already notify involved parties.
+- The notification system already has a source-based read helper that can be reused.
+
+### Proposed Design
+#### API / Route changes
+- No route changes.
+
+#### Data model / SQL changes
+- No schema changes.
+
+#### UI / Template changes
+- None.
+
+### Implementation Plan
+1. Mark stage 1 approval notifications as read when stage 1 approves.
+2. Mark stage 2 approval notifications as read when stage 2 approves.
+3. Add unit coverage for the notification lifecycle.
+
+### Acceptance Criteria
+- [ ] Stage 1 approvers stop seeing unread approval notifications after approving.
+- [ ] Stage 2 approvers stop seeing unread approval notifications after approving.
+- [ ] Creators still receive the stage 2 and completion/closure updates.
+
+### Verification Plan
+- `pytest tests/unit/test_change_management_notifications.py -v`
+- `pytest tests/ -v`
+- `ruff check .`
+- `ruff format . --check`
+
+### Risks and Mitigations
+- Risk: clearing the wrong users' notifications -> use source-scoped, stage-specific read marking.
+- Risk: regressions in creator notifications -> keep the existing creator/status notifications intact.
+
+### Rollback Plan
+- Revert the notification read-state changes in `app_db/change_management.py` and the new unit test.
+
+### Change Log
+- 2026-03-20: Added source-aware notification cleanup for approval transitions.
+
+### Verification Evidence
+- Command output summary:
+- Manual test summary:
+- Open follow-ups:

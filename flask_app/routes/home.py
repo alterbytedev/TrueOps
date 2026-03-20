@@ -126,7 +126,6 @@ def index():
         "archived": [{"id": x.id, "text": x.text} for x in todo_completed],
     }
 
-    # change management status counts for dashboard chips
     change_status_counts = count_changes_for_status_board(viewer_user=current_user)
     ticket_assignment_district = build_ticket_assignment_district(
         on_track_count=sla_on_track_count,

@@ -697,6 +697,25 @@ def list_change_request_activity(request_id: int) -> list[ChangeRequestActivity]
     )
 
 
+def _clear_approval_notifications(request_id: int, *, stage: int) -> None:
+    """Mark stale approval notifications as read for a change request stage."""
+    from app_db.notifications import (
+        get_approver_user_ids,
+        mark_notifications_as_read_for_source,
+    )
+
+    approver_ids = get_approver_user_ids(stage=stage)
+    if not approver_ids:
+        return
+
+    mark_notifications_as_read_for_source(
+        user_ids=approver_ids,
+        notification_type=f"approval_request_stage{stage}",
+        source_type="change_request",
+        source_id=request_id,
+    )
+
+
 def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
     cr = get_change_request_by_id(request_id)
     if not cr or cr.status != "open":
@@ -719,7 +738,11 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
 
     db.session.commit()
 
-    # Notify stage 2 approvers (exclude the approver who just approved at stage 1)
+    # Stage 1 is done, so clear stale stage 1 approval notifications before
+    # sending the stage 2 queue.
+    _clear_approval_notifications(request_id, stage=1)
+
+    # Notify stage 2 approvers (exclude the approver who just approved at stage 1).
     from app_db.notifications import (
         create_notification,
         create_notifications_for_users,
@@ -775,6 +798,9 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
     from app_db.base import db
 
     db.session.commit()
+
+    # Stage 2 is done, so clear stale stage 2 approval notifications.
+    _clear_approval_notifications(request_id, stage=2)
 
     # Notify requester
     from app_db.notifications import create_notification
