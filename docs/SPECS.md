@@ -1149,3 +1149,21 @@ The home page currently shows a hardcoded “On Shift” scroller. It should ins
 
 ### Verification Evidence
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+
+## SPEC-ADMIN-UX-001 — Admin Page UI/UX Redesign
+
+Summary:
+Redesign the Admin page to improve UI/UX. Add HTMX-powered user list fragment with search and filters, align page to canonical layout (breadcrumb, card header, container), and avoid large inline vanilla JS by preferring Alpine.js for interactive behavior. Preserve existing modals and POST routes.
+
+Acceptance criteria:
+- body_class includes "content-top admin-page" and content is inside <div class="container page-content-full">.
+- Users list is available via GET /admin/fragments/users which accepts query params: q (search), role, status (active|suspended|all) and returns HTML partial.
+- The fragment endpoint redirects to /admin when HX-Request header is absent.
+- The admin page loads the fragment via HTMX (hx-get + hx-include) and updates results on input/change triggers.
+- Use x-cloak for Alpine-managed content; no new large inline <script> blocks added — prefer Alpine or small listeners for htmx:afterSwap to call lucide.createIcons.
+- Existing modals (Add/Edit/Suspend/Reactivate) remain functional and unchanged.
+
+Notes:
+- Follow AGENTS.md §1.1 (spec-driven) and §8 (HTMX + Alpine patterns).
+- Record verification evidence after implementation in this spec file.
+

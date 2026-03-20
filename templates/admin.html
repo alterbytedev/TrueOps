@@ -3,10 +3,37 @@
 {% from "components/combobox.html" import organization_combobox %}
 
 {% block title %}Admin Settings{% endblock %}
-{% block body_class %}content-top{% endblock %}
+{% block body_class %}content-top admin-page{% endblock %}
 
 {% block content %}
-<div class="admin-container">
+<div class="container page-content-full admin-wrapper">
+    <nav class="admin-breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('home.index') }}" class="admin-back">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+            Back to Home
+        </a>
+        <span class="admin-breadcrumb-sep">/</span>
+        <span class="admin-breadcrumb-current">Admin Panel</span>
+    </nav>
+
+    <div class="card admin-card">
+        <header class="admin-header">
+            <div class="admin-header-content">
+                <div class="admin-header-icon" aria-hidden="true"><i data-lucide="shield"></i></div>
+                <div>
+                    <h1>Admin Panel</h1>
+                    <p class="subtitle">Manage system access and roles{% if current_user_is_auditor %} <span class="text-muted">(view only)</span>{% endif %}</p>
+                </div>
+            </div>
+            <div class="admin-header-actions">
+                {% if current_user_is_admin %}
+                <button type="button" class="btn btn-primary w-auto" onclick="AppModal.open('addModal')">+ Add New User</button>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="admin-card-body">
+
     <div class="admin-header">
         <div>
             <h1>Admin Settings</h1>
@@ -17,100 +44,78 @@
         {% endif %}
     </div>
 
-    <div class="crud-panel">
-        <div class="crud-table-wrapper">
-            <table class="crud-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Username</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>WhatsApp</th>
-                        <th>Ms Teams</th>
-                        <th>Zoom</th>
-                        <th>Other</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td>{{ user.id }}</td>
-                        <td>{{ user.username }}</td>
-                        <td>{{ user.email }}</td>
-                        <td>
-                            {% if (user.role or 'viewer') == 'admin' %}
-                            <span class="badge badge-admin">{{ (user.role or 'viewer') | role_display_name }}</span>
-                            {% else %}
-                            <span class="badge badge-role">{{ (user.role or 'viewer') | role_display_name }}</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if user.is_active %}
-                            <span class="badge badge-success">Active</span>
-                            {% else %}
-                            <span class="badge badge-danger">Suspended</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if user.phone_whatsapp %}
-                            <a href="https://wa.me/{{ user.phone_whatsapp | replace('+', '') | replace(' ', '') | replace('-', '') }}"
-                                target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                            {% else %}
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if user.teams_url %}
-                            <a href="{{ user.teams_url }}" target="_blank" rel="noopener noreferrer">Ms Teams</a>
-                            {% else %}
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if user.zoom_url %}
-                            <a href="{{ user.zoom_url }}" target="_blank" rel="noopener noreferrer">Zoom</a>
-                            {% else %}
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if user.other_url %}
-                            <a href="{{ user.other_url }}" target="_blank" rel="noopener noreferrer">Other</a>
-                            {% else %}
-                            <span class="text-muted small">—</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <div class="actions">
-                                {% if current_user_is_admin %}
-                                <button class="action-btn edit-user-btn" data-id="{{ user.id }}" data-username="{{ user.username }}"
-                                    data-email="{{ user.email }}"
-                                    data-role="{{ user.role or 'viewer' }}"
-                                    data-organization-id="{{ user.organization_id or '' }}"
-                                    data-phone-whatsapp="{{ user.phone_whatsapp or '' }}"
-                                    data-teams-url="{{ user.teams_url or '' }}"
-                                    data-zoom-url="{{ user.zoom_url or '' }}"
-                                    data-other-url="{{ user.other_url or '' }}">Edit</button>
-                                {% if user.id != current_user.id %}
-                                    {% if user.is_active %}
-                                    <button class="action-btn btn-delete suspend-user-btn" data-id="{{ user.id }}"
-                                        data-username="{{ user.username }}">Suspend</button>
-                                    {% else %}
-                                    <button class="action-btn btn-success reactivate-user-btn" data-id="{{ user.id }}"
-                                        data-username="{{ user.username }}">Reactivate</button>
-                                    {% endif %}
-                                {% endif %}
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
+    <div class="crud-panel" x-data @admin-open-edit.window="openEdit($event.detail)" @admin-open-suspend.window="openSuspend($event.detail)" @admin-open-reactivate.window="openReactivate($event.detail)" x-cloak>
+        <form id="admin-user-filters" class="admin-filters" method="GET">
+            <div class="admin-filters-row">
+                <div class="admin-search-wrapper">
+                    <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
+                    <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search username or email..." class="form-control admin-search-input" autocomplete="off">
+                </div>
+                <select name="role" class="form-control form-select admin-filter-select">
+                    <option value="">All roles</option>
+                    {% for role in roles %}
+                    <option value="{{ role }}" {% if request.args.get('role') == role %}selected{% endif %}>{{ role | role_display_name }}</option>
                     {% endfor %}
-                </tbody>
-            </table>
+                </select>
+                <select name="status" class="form-control form-select admin-filter-select">
+                    <option value="all" {% if request.args.get('status','all') == 'all' %}selected{% endif %}>All statuses</option>
+                    <option value="active" {% if request.args.get('status') == 'active' %}selected{% endif %}>Active</option>
+                    <option value="suspended" {% if request.args.get('status') == 'suspended' %}selected{% endif %}>Suspended</option>
+                </select>
+            </div>
+        </form>
+
+        <div id="admin-users-fragment"
+             hx-get="{{ url_for('admin.admin_users_fragment') }}"
+             hx-include="#admin-user-filters"
+             hx-trigger="load, input from:.admin-search-input delay:350ms, change from:.admin-filter-select delay:150ms"
+             hx-swap="innerHTML"
+             hx-push-url="true">
+          <!-- Fragment will load here -->
         </div>
+
+        <script>
+            function openEdit(detail) {
+                try {
+                    const id = detail.id;
+                    document.getElementById('edit_username').value = detail.username || '';
+                    document.getElementById('edit_email').value = detail.email || '';
+                    document.getElementById('edit_role').value = detail.role || 'viewer';
+                    const orgInput = document.getElementById('edit_organization_id');
+                    if (orgInput) {
+                        orgInput.value = detail.organization_id || '';
+                        orgInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    document.getElementById('edit_phone_whatsapp').value = detail.phone_whatsapp || '';
+                    document.getElementById('edit_teams_url').value = detail.teams_url || '';
+                    document.getElementById('edit_zoom_url').value = detail.zoom_url || '';
+                    document.getElementById('edit_other_url').value = detail.other_url || '';
+                    document.getElementById('editForm').action = '/admin/edit/' + id;
+                    AppModal.open('editModal');
+                } catch (e) { console.error(e); }
+            }
+
+            function openSuspend(detail) {
+                try {
+                    document.getElementById('suspend_username_label').innerText = detail.username || '';
+                    document.getElementById('confirm_suspend_form').action = '/admin/suspend/' + detail.id;
+                    AppModal.open('suspendModal');
+                } catch (e) { console.error(e); }
+            }
+
+            function openReactivate(detail) {
+                try {
+                    document.getElementById('reactivate_username_label').innerText = detail.username || '';
+                    document.getElementById('confirm_reactivate_form').action = '/admin/reactivate/' + detail.id;
+                    AppModal.open('reactivateModal');
+                } catch (e) { console.error(e); }
+            }
+
+            // Wire window-level handlers to these functions so Alpine-dispatched events reach them
+            window.addEventListener('admin-open-edit', function(ev){ openEdit(ev.detail); });
+            window.addEventListener('admin-open-suspend', function(ev){ openSuspend(ev.detail); });
+            window.addEventListener('admin-open-reactivate', function(ev){ openReactivate(ev.detail); });
+        </script>
     </div>
 
     <div class="admin-settings-section">
@@ -418,6 +423,19 @@
         });
     });
 
+
+    // HTMX: after swapping admin users fragment, re-initialize Lucide icons
+    document.body.addEventListener('htmx:afterSwap', function (evt) {
+        try {
+            if (evt && evt.detail && evt.detail.target && evt.detail.target.id === 'admin-users-fragment') {
+                if (typeof lucide !== 'undefined' && lucide && lucide.createIcons) {
+                    lucide.createIcons({ nodes: [evt.detail.target] });
+                }
+            }
+        } catch (e) {
+            // no-op
+        }
+    });
 
 </script>
 {% endblock %}

@@ -267,3 +267,31 @@ def admin_delete_user(user_id):
     unless explicit permanent delete is implemented later.
     """
     return admin_suspend_user(user_id)
+
+
+@bp.route("/admin/fragments/users")
+@login_required
+@role_required("admin", message="Access denied: Admins only.")
+def admin_users_fragment():
+    # Redirect to full admin page if not an HTMX request (avoid returning an unstyled fragment)
+    if not request.headers.get("HX-Request"):
+        return redirect(url_for("admin.admin", **request.args.to_dict()))
+
+    q = (request.args.get("q") or "").strip()
+    role = (request.args.get("role") or "").strip().lower()
+    status = (request.args.get("status") or "all").strip().lower()
+
+    users_q = User.query
+    if q:
+        like = f"%{q}%"
+        users_q = users_q.filter((User.username.ilike(like)) | (User.email.ilike(like)))
+    if role:
+        users_q = users_q.filter(User.role == role)
+    if status == "active":
+        users_q = users_q.filter(User.is_active == True)
+    elif status == "suspended":
+        users_q = users_q.filter(User.is_active == False)
+
+    users = users_q.order_by(User.username.asc()).all()
+    return render_template("admin/_users_fragment.html", users=users)
+

@@ -1,0 +1,85 @@
+<div class="crud-table-wrapper">
+    <table class="crud-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>WhatsApp</th>
+                <th>Ms Teams</th>
+                <th>Zoom</th>
+                <th>Other</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr>
+                <td>{{ user.id }}</td>
+                <td>{{ user.username }}</td>
+                <td>{{ user.email }}</td>
+                <td>
+                    {% if (user.role or 'viewer') == 'admin' %}
+                    <span class="badge badge-admin">{{ (user.role or 'viewer') | role_display_name }}</span>
+                    {% else %}
+                    <span class="badge badge-role">{{ (user.role or 'viewer') | role_display_name }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.is_active %}
+                    <span class="badge badge-success">Active</span>
+                    {% else %}
+                    <span class="badge badge-danger">Suspended</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.phone_whatsapp %}
+                    <a href="https://wa.me/{{ user.phone_whatsapp | replace('+', '') | replace(' ', '') | replace('-', '') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    {% else %}
+                    <span class="text-muted small">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.teams_url %}
+                    <a href="{{ user.teams_url }}" target="_blank" rel="noopener noreferrer">Ms Teams</a>
+                    {% else %}
+                    <span class="text-muted small">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.zoom_url %}
+                    <a href="{{ user.zoom_url }}" target="_blank" rel="noopener noreferrer">Zoom</a>
+                    {% else %}
+                    <span class="text-muted small">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if user.other_url %}
+                    <a href="{{ user.other_url }}" target="_blank" rel="noopener noreferrer">Other</a>
+                    {% else %}
+                    <span class="text-muted small">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions">
+                        {% if current_user_is_admin %}
+                        <button class="action-btn edit-user-btn" @click="$dispatch('admin-open-edit', {{ {'id': user.id, 'username': user.username, 'email': user.email, 'role': (user.role or 'viewer'), 'organization_id': (user.organization_id or ''), 'phone_whatsapp': (user.phone_whatsapp or ''), 'teams_url': (user.teams_url or ''), 'zoom_url': (user.zoom_url or ''), 'other_url': (user.other_url or '')}|tojson|forceescape } )">Edit</button>
+                        {% if user.id != current_user.id %}
+                            {% if user.is_active %}
+                            <button class="action-btn btn-delete suspend-user-btn" @click="$dispatch('admin-open-suspend', {{ {'id': user.id, 'username': user.username}|tojson|forceescape } })">Suspend</button>
+                            {% else %}
+                            <button class="action-btn btn-success reactivate-user-btn" @click="$dispatch('admin-open-reactivate', {{ {'id': user.id, 'username': user.username}|tojson|forceescape } })">Reactivate</button>
+                            {% endif %}
+                        {% endif %}
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="text-muted text-center small">No users found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
