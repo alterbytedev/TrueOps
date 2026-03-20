@@ -56,7 +56,8 @@ body.admin-page .container {
 }
 .admin-search-wrapper { position: relative; flex: 1; }
 .admin-search-wrapper .search-icon { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--muted-foreground); }
-.admin-search-wrapper .form-control { padding-left: 2.25rem; }
+.admin-search-wrapper .form-control { padding-left: 2.75rem; position: relative; z-index: 1; }
+.admin-search-wrapper .search-icon { pointer-events: none; z-index: 2; }
 
 .admin-filter-select { width: 12rem; }
 
