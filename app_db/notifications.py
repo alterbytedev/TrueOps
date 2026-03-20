@@ -19,6 +19,7 @@ NOTIFICATION_TYPES = {
     "approval_request_stage2",
     "assignment_ticket",
     "rejection_change_request",
+    "ticket_created_service_desk",
 }
 
 # Display labels for notification types
@@ -31,6 +32,7 @@ NOTIFICATION_TYPE_LABELS = {
     "approval_request_stage2": "Change request needs your approval (Stage 2)",
     "assignment_ticket": "You've been assigned to a ticket",
     "rejection_change_request": "Change request rejected",
+    "ticket_created_service_desk": "New Service Desk ticket",
 }
 
 # Icon mappings for notification types
@@ -43,6 +45,7 @@ NOTIFICATION_ICONS = {
     "approval_request_stage2": "clipboard-check",
     "assignment_ticket": "user-check",
     "rejection_change_request": "x-circle",
+    "ticket_created_service_desk": "ticket",
 }
 
 

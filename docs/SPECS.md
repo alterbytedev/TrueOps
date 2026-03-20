@@ -1167,3 +1167,122 @@ Notes:
 - Follow AGENTS.md §1.1 (spec-driven) and §8 (HTMX + Alpine patterns).
 - Record verification evidence after implementation in this spec file.
 
+---
+## SPEC-Notification-Copy-UX-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P1
+- Target date: 2026-03-20
+- Related files:
+  - `flask_app/routes/notifications.py`
+  - `app_db/home.py`
+  - `templates/notifications/_panel_list.html`
+  - `templates/notifications/index.html`
+  - `templates/home.html`
+
+### Problem Statement
+Notification titles and Home “Work & Upcoming” approval lines were too generic for quick scanning, making it harder to see what action is needed.
+
+### Goals
+- Make in-app notification titles more human-friendly (action-oriented phrasing with ticket IDs).
+- Make Home “Work & Upcoming” approval meta explicitly mention the ticket ID and stage.
+
+### Non-Goals
+- No new notification types.
+- No change to notification delivery logic (who gets notified).
+
+### Implementation Summary
+- Rewrite rendered notification `title` copy at request time in `flask_app/routes/notifications.py` based on `notification_type` and the viewer role.
+- Update change-request `event.meta` for the Home “Work & Upcoming” section in `app_db/home.py` with stage-aware phrasing.
+
+### Acceptance Criteria
+- Approvers see: `The ticket CR-### needs your approval (Stage X)` for approval notifications.
+- Staff see an action-oriented ticket assignment copy for `assignment_ticket` (unassigned vs assigned).
+- Home “Work & Upcoming” shows stage-aware approval meta based on the viewer role.
+
+### Verification Plan
+- Compile check: `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual verification / inspection:
+  - Confirm dropdown uses `templates/notifications/_panel_list.html` and renders `n.title`.
+  - Confirm notifications index uses `templates/notifications/index.html` and renders `n.title` + `n.type_label`.
+  - Confirm Home “Work & Upcoming” uses `event.meta` from `app_db/home.get_upcoming_events()`.
+
+### Verification Evidence
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Helper sanity-check:
+  - `change_approver_1` gets `The ticket CR-001 needs your approval (Stage 1)`
+  - `viewer` gets `The ticket CR-001 needs approval (Stage 1)`
+
+---
+## SPEC-011: Notify Operators on Service Desk Ticket Creation
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P0
+- Target date:
+- Related files: `app_db/service_desk.py`, `app_db/notifications.py`, `tests/integration/test_service_desk.py`
+
+### Problem Statement
+When a user creates a new Service Desk ticket, operators should be informed immediately so they can triage and assign it.
+
+### Goals
+- On `POST /service-desk/create`, emit an in-app notification to all active users with role `operator`.
+- Notification copy should include the ticket display number and link to `/service-desk/<id>`.
+
+### Non-Goals
+- Email/push notifications.
+- Notification batching/digests.
+
+### Constraints
+- Use the existing notifications table and route system (`user_notifications` + `/notifications/...`).
+- Do not introduce new DB tables; extend notification type configuration only.
+- Only active operator users (`User.is_active = true`) should receive the notification.
+
+### Current State Notes
+- `create_ticket()` did not create any notification.
+- Notifications already support multiple types via `app_db/notifications.py` and show via the bell dropdown.
+
+### Proposed Design
+#### API / Route changes
+- None (delivery is backend-driven).
+
+#### Data model / SQL changes
+- Extend `NOTIFICATION_TYPES` with `ticket_created_service_desk`.
+
+#### UI / Template changes
+- None (notification UI renders `title` + `type_label` from configuration).
+
+### Implementation Plan
+1. Add `ticket_created_service_desk` to `app_db/notifications.py` (labels + icon + allowed types).
+2. Update `app_db/service_desk.py::create_ticket()` to create notifications for all active `operator` users.
+3. Add an integration test that seeds operator users, creates a ticket, and asserts unread notifications are created.
+
+### Acceptance Criteria
+- [ ] Creating a ticket results in unread notifications for all active operators.
+- [ ] Notifications include `link_url` pointing to the created ticket.
+- [ ] Inactive operator users do not receive notifications.
+
+### Verification Plan
+- Compile check: `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Run: `pytest tests/integration/test_service_desk.py -q`
+
+### Risks and Mitigations
+- Risk: Operator notification spam -> Mitigation: limited to ticket creation only (one notification per create).
+
+### Rollback Plan
+- Remove `ticket_created_service_desk` from notifications config.
+- Revert the notification creation block in `app_db/service_desk.py::create_ticket()`.
+
+### Change Log
+- 2026-03-20: Implement operator notifications on Service Desk ticket creation.
+
+### Verification Evidence
+- Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (5 passed).
+- Manual test summary: Not run (covered by integration test).
+- Open follow-ups: None.
+

@@ -31,6 +31,10 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
 
     scope_org_id = _customer_scope_org_id(viewer_user)
 
+    viewer_role = getattr(viewer_user, "role", None) or "viewer"
+    viewer_can_stage1 = can_approve_change_stage1(viewer_role)
+    viewer_can_stage2 = can_approve_change_stage2(viewer_role)
+
     # 1. Change Requests
     # Filters: execute_at >= now, status in ('open', 'approved_first_approval', 'approved_second_approval')
     changes_q = ChangeRequest.query.filter(
@@ -61,12 +65,33 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
     events = []
 
     for cr in changes:
+        # Human-friendly approval wording for the dashboard.
+        if cr.status == "open":
+            stage = 1
+            needs_your = viewer_can_stage1
+            approval_phrase = (
+                f"The ticket {cr.display_id} needs your approval (Stage {stage})"
+                if needs_your
+                else f"The ticket {cr.display_id} needs approval (Stage {stage})"
+            )
+        elif cr.status == "approved_first_approval":
+            stage = 2
+            needs_your = viewer_can_stage2
+            approval_phrase = (
+                f"The ticket {cr.display_id} needs your approval (Stage {stage})"
+                if needs_your
+                else f"The ticket {cr.display_id} needs approval (Stage {stage})"
+            )
+        else:
+            # approved_second_approval: approvals done; awaiting completion/close.
+            approval_phrase = f"The ticket {cr.display_id} approvals are complete; awaiting completion"
+
         events.append({
             'date': cr.execute_at,
             'date_str': cr.execute_at.strftime('%b %d'),
             'time_str': cr.execute_at.strftime('%H:%M'),
             'title': cr.title,
-            'meta': f"{cr.execute_at.strftime('%H:%M')} · Change approvals",
+            'meta': f"{cr.execute_at.strftime('%H:%M')} · {approval_phrase}",
             'id': cr.id,
             'source_type': 'change'
         })

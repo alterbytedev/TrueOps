@@ -1,5 +1,6 @@
 """User notifications routes: list, count, mark as read, and index page."""
 
+import re
 from datetime import datetime
 
 from flask import Blueprint, jsonify, make_response, redirect, render_template, request, url_for
@@ -8,12 +9,16 @@ from flask_login import current_user, login_required
 from app_db import (
     NOTIFICATION_ICONS,
     NOTIFICATION_TYPE_LABELS,
+    can_approve_change_stage1,
+    can_approve_change_stage2,
     count_unread,
     get_notification,
     list_notifications,
     mark_all_as_read,
     mark_as_read,
+    is_service_desk_staff,
 )
+from app_db.models import ServiceDeskTicket
 
 bp = Blueprint("notifications", __name__, url_prefix="/notifications")
 
@@ -33,6 +38,175 @@ def _format_notification_dates(notifications):
                 notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
             except (ValueError, TypeError):
                 notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+
+
+_CR_DISPLAY_RE = re.compile(r"\bCR-(\d+)\b", re.IGNORECASE)
+_SD_DISPLAY_RE = re.compile(r"\bSD-(\d+)\b", re.IGNORECASE)
+
+
+def _extract_cr_display_id(text: str | None) -> str | None:
+    if not text:
+        return None
+    m = _CR_DISPLAY_RE.search(text)
+    if not m:
+        return None
+    try:
+        n = int(m.group(1))
+    except (TypeError, ValueError):
+        return None
+    return f"CR-{n:03d}"
+
+
+def _extract_sd_display_id(text: str | None) -> str | None:
+    if not text:
+        return None
+    m = _SD_DISPLAY_RE.search(text)
+    if not m:
+        return None
+    try:
+        n = int(m.group(1))
+    except (TypeError, ValueError):
+        return None
+    return f"SD-{n:04d}"
+
+
+def _humanize_notification_copy(notifications: list[dict], viewer_role: str | None) -> None:
+    """
+    Rewrite notif['title'] (and sometimes notif['type_label']) into more human-friendly copy.
+
+    Notes:
+    - We keep the stored DB records intact; only the rendered copy is adjusted.
+    - For assignment/unassigned messaging we need the *current* ticket assignee state, so we do a small lookup.
+    """
+    if not notifications:
+        return
+
+    viewer_role = viewer_role or "viewer"
+    viewer_can_stage1 = can_approve_change_stage1(viewer_role)
+    viewer_can_stage2 = can_approve_change_stage2(viewer_role)
+    viewer_is_service_staff = is_service_desk_staff(viewer_role)
+
+    # Fetch ticket state only for assignment notifications (small N, but we still batch).
+    assignment_source_ids = {
+        n.get("source_id")
+        for n in notifications
+        if n.get("notification_type") == "assignment_ticket" and n.get("source_id") is not None
+    }
+    tickets_by_id: dict[int, ServiceDeskTicket] = {}
+    if assignment_source_ids:
+        for t in ServiceDeskTicket.query.filter(ServiceDeskTicket.id.in_(assignment_source_ids)).all():
+            tickets_by_id[t.id] = t
+
+    for notif in notifications:
+        ntype = notif.get("notification_type")
+        raw_title = notif.get("title") or ""
+        raw_body = notif.get("body") or ""
+
+        if ntype in {"approval_request_stage1", "approval_request_stage2"}:
+            cr_display = _extract_cr_display_id(raw_title) or _extract_cr_display_id(raw_body)
+            stage = 1 if ntype == "approval_request_stage1" else 2
+            needs_your = (viewer_can_stage1 if stage == 1 else viewer_can_stage2)
+            if cr_display:
+                notif["title"] = (
+                    f"The ticket {cr_display} needs your approval (Stage {stage})"
+                    if needs_your
+                    else f"The ticket {cr_display} needs approval (Stage {stage})"
+                )
+            else:
+                notif["title"] = (
+                    f"Change request needs your approval (Stage {stage})"
+                    if needs_your
+                    else f"Change request needs approval (Stage {stage})"
+                )
+            # Keep type label short; it is shown on the full notifications page.
+            notif["type_label"] = "Approval needed"
+            continue
+
+        if ntype == "assignment_ticket":
+            sd_display = _extract_sd_display_id(raw_title) or _extract_sd_display_id(raw_body)
+            source_id = notif.get("source_id")
+            ticket = tickets_by_id.get(source_id) if source_id is not None else None
+
+            if ticket is not None and ticket.assignee_id is None:
+                # Unassigned -> staff should take it.
+                if viewer_is_service_staff:
+                    if sd_display:
+                        notif["title"] = f"The ticket {sd_display} is unassigned, take this ticket for you"
+                    else:
+                        notif["title"] = "A ticket is unassigned, take it for you"
+                else:
+                    notif["title"] = "A ticket is currently unassigned"
+                notif["type_label"] = "Unassigned ticket"
+            else:
+                # Assigned -> assignee gets the "to you" wording.
+                if sd_display:
+                    notif["title"] = f"The ticket {sd_display} has been assigned to you"
+                else:
+                    notif["title"] = "A ticket has been assigned to you"
+                notif["type_label"] = "Ticket assigned"
+            continue
+
+        if ntype == "comment_change_request":
+            cr_display = _extract_cr_display_id(raw_title) or _extract_cr_display_id(raw_body)
+            comment_preview = (raw_body or "").strip()
+            if comment_preview:
+                comment_preview = comment_preview[:90]
+                notif["title"] = f"{cr_display or 'The ticket'} got a new comment: {comment_preview}"
+            else:
+                notif["title"] = f"{cr_display or 'The ticket'} got a new comment"
+            notif["type_label"] = "New comment"
+            continue
+
+        if ntype == "comment_service_desk":
+            sd_display = _extract_sd_display_id(raw_title) or _extract_sd_display_id(raw_body)
+            comment_preview = (raw_body or "").strip()
+            if comment_preview:
+                comment_preview = comment_preview[:90]
+                notif["title"] = f"{sd_display or 'The ticket'} got a new comment: {comment_preview}"
+            else:
+                notif["title"] = f"{sd_display or 'The ticket'} got a new comment"
+            notif["type_label"] = "New comment"
+            continue
+
+        if ntype == "status_change_request":
+            cr_display = _extract_cr_display_id(raw_title) or _extract_cr_display_id(raw_body)
+            lower = raw_title.lower()
+            # Infer a coarse status keyword from the stored title.
+            keyword = (
+                "resolved" if "resolved" in lower else
+                "closed" if "closed" in lower else
+                "approved" if "approved" in lower else
+                "updated"
+            )
+            notif["title"] = f"The ticket {cr_display or 'change request'} was {keyword}"
+            notif["type_label"] = "Change request updated"
+            continue
+
+        if ntype == "status_change_ticket":
+            sd_display = _extract_sd_display_id(raw_title) or _extract_sd_display_id(raw_body)
+            body_preview = (raw_body or "").strip()
+            # Stored body is like: "open → in_progress" (old_status → new_status)
+            m = re.search(r"→\s*([a-zA-Z0-9_]+)", body_preview)
+            new_status = m.group(1) if m else None
+            if sd_display and new_status:
+                notif["title"] = f"The ticket {sd_display} status changed to {new_status}"
+            elif sd_display:
+                notif["title"] = f"The ticket {sd_display} status changed"
+            else:
+                notif["title"] = "Ticket status changed"
+            notif["type_label"] = "Ticket status updated"
+            continue
+
+        if ntype == "rejection_change_request":
+            cr_display = _extract_cr_display_id(raw_title) or _extract_cr_display_id(raw_body)
+            lower = raw_title.lower()
+            stage = 2 if "stage 2" in lower else 1 if "stage 1" in lower else None
+            if stage:
+                notif["title"] = f"The ticket {cr_display or 'change request'} was rejected (Stage {stage})"
+            else:
+                notif["title"] = f"The ticket {cr_display or 'change request'} was rejected"
+            notif["type_label"] = "Change request rejected"
+            continue
 
 
 @bp.route("/fragments/panel-list", methods=["GET"])
@@ -55,6 +229,7 @@ def get_fragment_panel_list():
             notif["notification_type"], notif["notification_type"]
         )
     _format_notification_dates(notifications)
+    _humanize_notification_copy(notifications, getattr(current_user, "role", None))
     total_unread = count_unread(current_user.id)
     return render_template(
         "notifications/_panel_list.html",
@@ -128,6 +303,7 @@ def get_notifications_list():
         notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(notif["notification_type"], notif["notification_type"])
 
     unread_count = count_unread(current_user.id)
+    _humanize_notification_copy(notifications, getattr(current_user, "role", None))
 
     return jsonify({
         "notifications": notifications,
@@ -171,6 +347,7 @@ def mark_all_notifications_read():
                 notif["notification_type"], notif["notification_type"]
             )
         _format_notification_dates(notifications)
+        _humanize_notification_copy(notifications, getattr(current_user, "role", None))
         total_unread = count_unread(current_user.id)
         html = render_template(
             "notifications/_panel_list.html",
@@ -235,6 +412,7 @@ def index():
                 notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
             except (ValueError, TypeError):
                 notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+    _humanize_notification_copy(notifications, getattr(current_user, "role", None))
     unread_count = count_unread(current_user.id)
     return render_template(
         "notifications/index.html",

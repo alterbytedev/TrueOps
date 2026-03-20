@@ -1,3 +1,8 @@
+---
+description: 
+alwaysApply: true
+---
+
 # AGENTS.md
 
 Fast execution guide for this repo. Use for orientation, change playbooks, and verification.

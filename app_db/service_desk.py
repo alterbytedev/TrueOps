@@ -482,6 +482,27 @@ def create_ticket(
     )
     db.session.add(ticket)
     db.session.commit()
+
+    # Notify all operators that a new ticket was created.
+    # This is intentionally broader than "involved users" to keep operator
+    # queues responsive (operators are the staffed intake layer).
+    from app_db.notifications import create_notifications_for_users
+    from app_db.models import User
+
+    operator_user_ids = {
+        u.id for u in User.query.filter(User.role == "operator", User.is_active).all()
+    }
+    if operator_user_ids:
+        create_notifications_for_users(
+            operator_user_ids,
+            notification_type="ticket_created_service_desk",
+            title=f"New service desk ticket {ticket.display_number}: {ticket.title}",
+            body=f"Created by user #{requester_id}",
+            link_url=f"/service-desk/{ticket.id}",
+            source_type="service_desk_ticket",
+            source_id=ticket.id,
+        )
+
     return ticket
 
 
