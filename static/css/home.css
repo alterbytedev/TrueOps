@@ -1480,6 +1480,191 @@ a.home-news-item:hover {
     background: var(--background);
 }
 
+.home-ticket-district {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background:
+        radial-gradient(circle at top right, rgba(var(--primary-rgb, 24, 24, 27), 0.08), transparent 36%),
+        linear-gradient(135deg, rgba(var(--primary-rgb, 24, 24, 27), 0.04), transparent 48%),
+        var(--background);
+    box-shadow: var(--shadow-sm);
+}
+
+.home-ticket-district-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-xl) - 2px);
+    background: var(--muted);
+}
+
+.home-ticket-district-copy {
+    min-width: 0;
+}
+
+.home-ticket-district-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.55rem;
+    margin-bottom: 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--background);
+    border: 1px solid var(--border);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+.home-ticket-district-headline {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+}
+
+.home-ticket-district-summary-text {
+    margin: 0.35rem 0 0;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-width: 52rem;
+}
+
+.home-ticket-district-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.95rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.home-ticket-district-action:hover {
+    border-color: var(--primary);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-1px);
+    background: var(--background);
+}
+
+.home-ticket-district-action-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+}
+
+.home-ticket-district-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.home-ticket-district-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-height: 9.25rem;
+    padding: 0.95rem 1rem 1rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    text-decoration: none;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.home-ticket-district-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 0.25rem;
+    background: var(--card-accent, var(--primary));
+}
+
+.home-ticket-district-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--card-accent, var(--primary));
+}
+
+.home-ticket-district-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.home-ticket-district-card-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--card-accent, var(--primary)) 12%, var(--background));
+    color: var(--card-accent, var(--primary));
+    flex-shrink: 0;
+}
+
+.home-ticket-district-card-icon .lucide {
+    width: 1rem;
+    height: 1rem;
+}
+
+.home-ticket-district-card-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--foreground);
+}
+
+.home-ticket-district-card-value {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+.home-ticket-district-card-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+}
+
+.home-ticket-district-card--success {
+    --card-accent: var(--status-success);
+}
+
+.home-ticket-district-card--warning {
+    --card-accent: var(--status-warning);
+}
+
+.home-ticket-district-card--critical {
+    --card-accent: var(--destructive);
+}
+
 .home-work-stat-chip {
     display: inline-flex;
     align-items: center;
@@ -2063,6 +2248,9 @@ body.page-home .container {
     .home-workspace-body {
         grid-template-columns: 1fr;
     }
+    .home-ticket-district-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 768px) {
@@ -2167,12 +2355,30 @@ body.page-home .container {
         justify-content: center;
         width: 100%;
     }
+    .home-ticket-district-summary {
+        flex-direction: column;
+    }
+    .home-ticket-district-action {
+        width: 100%;
+    }
+    .home-ticket-district-card {
+        min-height: 8.5rem;
+    }
 }
 
 @media (max-width: 560px) {
     .home-work-stat-chip {
         width: 100%;
         justify-content: center;
+    }
+    .home-ticket-district {
+        padding: 0.875rem;
+    }
+    .home-ticket-district-summary {
+        padding: 0.875rem;
+    }
+    .home-ticket-district-card-value {
+        font-size: 1.75rem;
     }
 }
 
@@ -2187,6 +2393,8 @@ body.page-home .container {
    ========================================================================== */
 .page-home .home-dashboard-action-btn:focus-visible,
 .page-home .home-work-stat-chip:focus-visible,
+.page-home .home-ticket-district-action:focus-visible,
+.page-home .home-ticket-district-card:focus-visible,
 .page-home .home-app-card:focus-visible,
 .page-home .home-workspace-task:focus-visible,
 .page-home .notepad-tab:focus-visible,
@@ -2205,6 +2413,8 @@ body.page-home .container {
     .page-home .home-undo-toast,
     .page-home .home-dashboard-action-btn,
     .page-home .home-work-stat-chip,
+    .page-home .home-ticket-district-action,
+    .page-home .home-ticket-district-card,
     .page-home .home-app-card,
     .page-home .home-workspace-task,
     .page-home .home-dashboard-oncall-person,

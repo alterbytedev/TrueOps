@@ -30,6 +30,63 @@ def _is_ajax() -> bool:
     return request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
 
+def build_ticket_assignment_district(
+    *,
+    on_track_count: int,
+    warning_count: int,
+    breached_count: int,
+) -> dict[str, object]:
+    """Build the ticket-assignment district payload for the home dashboard.
+
+    The helper stays pure so unit tests can assert the dashboard structure without
+    needing a Flask request context or database access.
+    """
+    ticket_word = "ticket" if on_track_count == 1 else "tickets"
+    total_count = on_track_count + warning_count + breached_count
+
+    return {
+        "eyebrow": "Ticket assignment district",
+        "headline": f"{on_track_count} {ticket_word} on track",
+        "summary": (
+            f"{warning_count} at 90% of SLA and {breached_count} over SLA. "
+            "Use this district to keep the queue balanced before tickets drift."
+        ),
+        "total_count": total_count,
+        "review_label": "Review queue",
+        "review_endpoint": "service_desk.index",
+        "review_endpoint_args": {"status": "active"},
+        "cards": [
+            {
+                "label": "Tickets on Track",
+                "count": on_track_count,
+                "note": "Healthy queue",
+                "icon": "check-circle-2",
+                "variant": "success",
+                "endpoint": "service_desk.index",
+                "endpoint_args": {"sla": "on_track", "status": "active"},
+            },
+            {
+                "label": "90% of SLA",
+                "count": warning_count,
+                "note": "Watch closely",
+                "icon": "alarm-clock-check",
+                "variant": "warning",
+                "endpoint": "service_desk.index",
+                "endpoint_args": {"sla": "warning", "status": "active"},
+            },
+            {
+                "label": "Over SLA",
+                "count": breached_count,
+                "note": "Escalate now",
+                "icon": "alert-octagon",
+                "variant": "critical",
+                "endpoint": "service_desk.index",
+                "endpoint_args": {"sla": "breached", "status": "active"},
+            },
+        ],
+    }
+
+
 @bp.route("/")
 @login_required
 def index():
@@ -71,6 +128,17 @@ def index():
 
     # change management status counts for dashboard chips
     change_status_counts = count_changes_for_status_board(viewer_user=current_user)
+    ticket_assignment_district = build_ticket_assignment_district(
+        on_track_count=sla_on_track_count,
+        warning_count=sla_warning_count,
+        breached_count=sla_breached_count,
+    )
+    ticket_assignment_district["review_href"] = url_for(
+        ticket_assignment_district["review_endpoint"],
+        **ticket_assignment_district["review_endpoint_args"],
+    )
+    for card in ticket_assignment_district["cards"]:
+        card["href"] = url_for(card["endpoint"], **card["endpoint_args"])
 
     return render_template(
         "home.html",
@@ -84,6 +152,7 @@ def index():
         sla_on_track_count=sla_on_track_count,
         sla_warning_count=sla_warning_count,
         sla_breached_count=sla_breached_count,
+        ticket_assignment_district=ticket_assignment_district,
         change_status_counts=change_status_counts,
         todo_active=todo_active,
         todo_completed=todo_completed,

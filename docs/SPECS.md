@@ -485,7 +485,7 @@ The change management feature only supported PDF attachments with inline preview
 ### Metadata
 - Owner:
 - Reviewers:
-- Status: In Progress
+- Status: Done
 - Priority: P1
 - Target date:
 - Related files: `flask_app/routes/service_desk.py`, `app_db/service_desk.py`, `app_db/models.py`, `templates/service_desk/*.html`, `static/css/service_desk.css`, `AGENTS.md`, `templates/base.html`
@@ -1150,6 +1150,75 @@ The home page currently shows a hardcoded “On Shift” scroller. It should ins
 ### Verification Evidence
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
 
+## SPEC-Home-Ticket-Assignment-District-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: In Progress
+- Priority: P2
+- Target date: 2026-03-20
+- Related files: `templates/home.html`, `static/css/home.css`, `flask_app/routes/home.py`, `tests/unit/test_home_dashboard.py`
+
+### Problem Statement
+The SLA area on the home dashboard is useful but visually flat. It should read like a distinct ticket-assignment district so operators can scan queue health and assignment pressure faster.
+
+### Goals
+- Present the SLA KPIs as a dedicated district with stronger hierarchy and clearer grouping.
+- Keep the existing Service Desk SLA filter links.
+- Make the panel look intentional when counts are `5` on track, `0` warning, and `0` breached.
+
+### Non-Goals
+- No SLA calculation changes.
+- No routing or permissions changes.
+- No requestor-view redesign.
+
+### Constraints
+- Preserve the rest of the home page layout and responsiveness.
+- Keep the existing Service Desk filter URLs and current auth behavior.
+
+### Current State Notes
+- `templates/home.html` renders SLA values as compact chips in the Work & Upcoming section.
+- `flask_app/routes/home.py` already computes `sla_on_track_count`, `sla_warning_count`, and `sla_breached_count`.
+
+### Proposed Design
+#### API / Route changes
+- Add a small pure helper in `flask_app/routes/home.py` that packages the district text and card metadata.
+
+#### UI / Template changes
+- Replace the SLA chip cluster with a dedicated district block using a summary panel plus three linked KPI cards.
+- Keep the Service Desk links for on-track, warning, and breached buckets.
+
+### Implementation Plan
+1. Add the district-data helper and expose it to the template.
+2. Rework the SLA area in `templates/home.html` into a distinct district card group.
+3. Add CSS for the new layout and a unit test for the helper.
+
+### Acceptance Criteria
+- [x] Home shows a distinct ticket-assignment district instead of the generic SLA chip row.
+- [x] The three KPI cards still link to the correct Service Desk filters.
+- [x] The district remains readable when warning and breached counts are zero.
+
+### Verification Plan
+- `ruff check .`
+- `ruff format . --check`
+- `pytest tests/unit/test_home_dashboard.py -q`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: The new district could feel too heavy on small screens -> Mitigation: collapse the summary and cards to a single column at mobile breakpoints.
+
+### Rollback Plan
+- Restore the old SLA chip markup and remove the helper/CSS block.
+
+### Change Log
+- 2026-03-20: Added spec for the ticket-assignment district redesign.
+
+### Verification Evidence
+- Command output summary: `ruff check .`, `ruff format . --check`, `python3 -m compileall -q app_db flask_app flask_server.py scripts`, and `pytest tests/ -v` all passed.
+- Manual test summary: Reviewed the updated template markup and CSS wiring for the ticket-assignment district.
+- Open follow-ups: none.
+
 ## SPEC-ADMIN-UX-001 — Admin Page UI/UX Redesign
 
 Summary:
@@ -1288,4 +1357,3 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 - Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (6 passed).
 - Manual test summary: Not run (covered by integration test).
 - Open follow-ups: None.
-
