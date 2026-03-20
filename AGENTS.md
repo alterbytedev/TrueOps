@@ -12,9 +12,10 @@ Fast execution guide for this repo. Use for orientation, change playbooks, and v
 - **App type**: Flask auth gateway + Streamlit dashboard wrapper
 - **Primary DB**: PostgreSQL only
 - **Auth/session**: Flask-Login + Flask-WTF CSRF
-- **ORM**: Flask-SQLAlchemy (`User`, `DocumentationPage`, `ChangeRequest`, `UserNotepad`, `UserTodoItem`, `UserNotification`)
+- **ORM**: Flask-SQLAlchemy (`User`, `DocumentationPage`, `ChangeRequest`, `Organization`, `UserNotepad`, `UserNotification`, `UserTodoItem`)
 - **SQL access**: ORM for core entities; raw SQL for feature/reporting helpers
 - **Python**: 3.10+
+- **Documentation**: All non-trivial functions and complex logic MUST be documented with clear, professional comments.
 
 ### 1.1) Delivery Mode (Spec-Driven)
 
@@ -79,10 +80,10 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | Area | Contents |
 |------|----------|
 | `flask_app/` | App factory (`__init__.py`), extensions (`login_manager`, `csrf`, `limiter`), blueprints in `routes/` |
-| `flask_app/routes/` | `auth`, `admin`, `home`, `docs`, `health`, `example_crud`, `example_api_form`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`; `permissions.py` (decorators, not blueprint) |
-| `app_db/` | `db`, models, `config`, `engine`, `user_roles`, `app_settings`, `docs`, `docs_attachments`, `change_management`, `service_desk`, `audit`, `home`, `personal_notes`, `example_crud`, `notifications` |
+| `flask_app/routes/` | `auth`, `admin`, `home`, `docs`, `health`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`, `organizations`, `shift_scheduler`; `permissions.py` |
+| `app_db/` | `db`, models, `config`, `engine`, `user_roles`, `app_settings`, `docs`, `docs_attachments`, `change_management`, `service_desk`, `audit`, `home`, `personal_notes`, `notifications`, `organizations`, `shift_scheduler` |
 | `lib/` | `rest_client.py`, `markdown_utils.py`, `version.py` — stateless, framework-agnostic |
-| `templates/` | `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `change_password.html`, `docs_*.html`, `example_*.html`, `iframe_app_streamlit.html`, `components/modal.html`, `change_management/` (incl. `_list_fragment.html`, `housekeeping.html`), `service_desk/` (incl. `_list_fragment.html`), `notifications/` (incl. `_panel_list.html`, `_badge.html` partials), `errors/` |
+| `templates/` | `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `change_password.html`, `docs_*.html`, `iframe_app_streamlit.html`, `components/modal.html`, `change_management/`, `service_desk/`, `notifications/`, `organizations/`, `shift_scheduler/`, `errors/` |
 | `static/css/` | `base.css` imports: `variables`, `reset`, `inputs`, `navbar`, `notifications`, `home`, `footer`, `showcase`, `components`, `docs`, `utilities`, `crud`, `admin`, `dashboard`, `change_management`, `service_desk`, `errors` |
 | `streamlit_pages/` | `home.py`, `ops_reporting.py`, `service_desk_analytics.py` — registered in `streamlit_app.py` (Reporting: IT Ops Reporting; Service Desk: Service Desk Analytics) |
 | `scripts/` | `manage_admin.py`, `kill_ports.py`, `docs_attachments_housekeeping.py` |
@@ -112,7 +113,7 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 
 ### Active blueprints
 
-`health`, `home`, `auth`, `admin`, `example_crud`, `example_api_form`, `docs`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`
+`health`, `home`, `auth`, `admin`, `docs`, `iframe_app_streamlit`, `change_management`, `service_desk`, `notifications`, `organizations`, `shift_scheduler`
 
 ### Routes (high-level)
 
@@ -122,13 +123,13 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 | `home` | `/` (login required) |
 | `auth` | `/login`, `/signup`, `/logout`, `/change-password`, `/auth-check` |
 | `admin` | `/admin`, `/admin/settings`, `/admin/add`, `/admin/edit/<id>`, `/admin/suspend/<id>`, `/admin/reactivate/<id>`, `/admin/delete/<id>` (POST) |
-| `example_crud` | `/example-crud`, `/example-crud/create`, `/example-form`, `/example-crud/edit/<id>`, `/example-crud/delete/<id>` |
-| `example_api_form` | `/example-api-form` (GET/POST) |
 | `docs` | `/docs`, `/docs/<slug>`, `/docs/tag/<tag>`, `/docs/editor/<id>`, `/docs/upload-image`, `/docs/attachments/<filename>`, `/docs/admin/attachments-housekeeping`, `/docs/admin/delete/<id>` |
 | `iframe_app_streamlit` | `/iframe-app-streamlit` (protected) |
 | `change_management` | `/change-management`, `/change-management/fragments/list`, `/change-management/create`, `/<id>`, `/edit/<id>`, `/delete/<id>`, `/delete-attachment/<id>`, `/comment/<id>`, `/<id>/comment/<id>/delete`, `/approve1/<id>`, `/approve2/<id>`, `/reject1/<id>`, `/reject2/<id>`, `/mark-complete/<id>`, `/set-status/<id>`, `/attachments/<filename>`, `/admin/attachments-housekeeping` |
 | `service_desk` | `/service-desk`, `/service-desk/fragments/list`, `/service-desk/create`, `/<ticket_id>`, `/edit/<id>`, `/delete/<id>`, `/assign/<id>`, `/comment/<id>`, `/<ticket_id>/comment/<id>/delete`, `/set-status/<id>`, `/attachments/<filename>` |
 | `notifications` | `/notifications/` (index), `/notifications/count` (JSON), `/notifications/list` (JSON), `/notifications/fragments/panel-list` (HTML), `/notifications/fragments/badge` (HTML), `/notifications/<id>/read` (POST), `/notifications/read-all` (POST; returns HTML when HX-Request), `/notifications/<id>/go` (GET redirect) |
+| `organizations` | `/organizations`, `/organizations/fragments/list`, `/organizations/create`, `/<org_id>`, `/edit/<org_id>`, `/delete/<org_id>` |
+| `shift_scheduler` | `/shift-scheduler`, `/assign`, `/assignment/<id>/change`, `/auto-assign`, `/api/assignments`, `/fragments/stats`, `/fragments/analytics`, `/fragments/on-shift` |
 
 ---
 

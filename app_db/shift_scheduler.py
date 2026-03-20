@@ -556,14 +556,22 @@ def auto_distribute_for_period(
     coverage_first_soften: bool = False,
 ) -> dict:
     """
-    Distribute operators across multiple shift slots per day.
+    Distribute operators across multiple shift slots per day using a greedy heuristic with rule-softening.
 
-    - Default behavior fills each selected shift template by exactly one user (1 person per slot/day) and
-      creates OFF day assignments for the remaining users.
-    - When fill_all_staff_each_day=True, distributes all selected users across the selected slots each day,
-      allowing multiple users to share the same shift slot/day.
-    - min/max capacity is taken from each selected shift template.
-    - Overwrites existing assignments for ALL users in the date range.
+    The algorithm follows these high-level steps:
+    1. Feasibility Check: Validates if the selected staff and their off-day targets can mathematically
+       meet the required coverage for each week segment.
+    2. Greedy Slot Filling: For each day, it prioritizes filling "minimum coverage" slots first,
+       then optionally distributes remaining staff if `fill_all_staff_each_day` is True.
+    3. Candidate Selection: Uses a tiered search for each slot:
+       - Tier 1: Perfect candidate (satisfies all rules: rest, max days, night threshold).
+       - Tier 2: Candidate with softened rules (if coverage_first_soften is True).
+    4. Feedback & Diagnostics: Returns detailed shortage reports and rule warnings if any were encountered.
+
+    Key Constraints:
+    - MAX_CONSECUTIVE_WORK_DAYS: Enforced by tracking state per user.
+    - MIN_REST_BETWEEN_SHIFTS_HOURS: Calculated relative to the previous day's shift end time.
+    - NIGHT_SHIFT_THRESHOLD: Triggers a forced rest day if consecutive night shifts exceed the limit.
 
     Returns dict: {created_count, user_count, errors, warnings, diagnostics, capacity_gaps}
     """
@@ -786,14 +794,24 @@ def auto_distribute_for_period(
                 assigned_today=assigned_today,
                 relax: set[str] | None = None,
             ) -> tuple[bool, str | None]:
+                """
+                Core validation logic for assigning a user to a specific slot.
+
+                Args:
+                    relax: A set of rule identifiers to bypass (used for softening under coverage pressure).
+                """
                 relax = relax or set()
                 if uid in assigned_today:
                     return False, "already_assigned_today"
+
+                # Check if the user is forced to take an off day (e.g., reached weekly limit or rest requirement)
                 if user_must_off_today(uid) and "must_off_today" not in relax:
                     return False, "must_off_today"
+
                 t = tmpl_by_id[template_id]
                 is_night = is_night_shift(t.start_time, t.end_time)
-                # Enforce max consecutive work days.
+
+                # Enforce max consecutive work days to prevent burnout
                 if (
                     consecutive_work_days.get(uid, 0) >= MAX_CONSECUTIVE_WORK_DAYS
                     and "max_consecutive_work_days" not in relax

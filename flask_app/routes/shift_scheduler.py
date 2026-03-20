@@ -54,12 +54,16 @@ bp = Blueprint("shift_scheduler", __name__, url_prefix="/shift-scheduler")
 
 
 def _staff_required(fn):
-    """Decorator: require login and staff (can_view_shifts)."""
+    """Decorator: Ensuring the user is authenticated and has staff-level access.
+
+    Staff-level access is determined by whether the user's role can view shifts.
+    """
 
     @wraps(fn)
     def inner(*args, **kwargs):
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
+        # Verify the user has the required view permissions based on their role
         if not can_view_shifts(getattr(current_user, "role", "viewer")):
             flash("Access denied.")
             return redirect(url_for("home.index"))
@@ -69,7 +73,10 @@ def _staff_required(fn):
 
 
 def _manage_required(fn):
-    """Decorator: require login and shift manage role (admin, change_approver_1, change_approver_2)."""
+    """Decorator: restrict access to users with management privileges for shift scheduling.
+
+    Allowed roles: admin, change_approver_1, change_approver_2.
+    """
     return login_required(
         role_required(
             "admin", "change_approver_1", "change_approver_2", message="You cannot manage shifts."
@@ -145,7 +152,11 @@ def _self_edit_or_manage_assignment_required(fn):
 
 
 def _parse_time(s: str | None) -> time | None:
-    """Parse HH:MM or HH:MM:SS to time. Returns None if invalid."""
+    """Safely parse a time string in HH:MM or HH:MM:SS format.
+
+    Returns a datetime.time object if parsing is successful, otherwise returns None.
+    Extracted as a helper to ensure consistent time parsing across various form inputs.
+    """
     if not s or not str(s).strip():
         return None
     parts = str(s).strip().split(":")
@@ -153,10 +164,9 @@ def _parse_time(s: str | None) -> time | None:
         return None
     try:
         h, m = int(parts[0]), int(parts[1])
-        if len(parts) >= 3:
-            sec = int(parts[2])
-        else:
-            sec = 0
+        # Support optional seconds component
+        sec = int(parts[2]) if len(parts) >= 3 else 0
+
         if 0 <= h <= 23 and 0 <= m <= 59 and 0 <= sec <= 59:
             return time(h, m, sec)
     except (ValueError, TypeError):
@@ -214,7 +224,11 @@ def _shift_color(template_id: int, template_color: str | None) -> str:
 
 
 def _violation_messages_for_date(user_id: int, reference_date: date) -> list[str]:
-    """Return unique violation messages for a user's week, preserving order."""
+    """Retrieve and format rule violation messages for a specific user and date.
+
+    This function checks all active scheduling rules (e.g., rest periods, max hours)
+    and returns a deduplicated list of human-readable warning messages.
+    """
     violations = check_rule_violations(user_id, reference_date) or []
     seen: set[str] = set()
     messages: list[str] = []
@@ -774,6 +788,9 @@ def auto_assign():
             flash(msg)
             return redirect(url_for("shift_scheduler.auto_assign"))
 
+        # Coverage feasibility check: verify that global capacity meets required slots.
+        # This helps pre-emptively warn the user if their allocation criteria (off-days vs staff count)
+        # will result in coverage gaps.
         result = auto_distribute_for_period(
             user_ids=user_ids,
             start_date=start_date,

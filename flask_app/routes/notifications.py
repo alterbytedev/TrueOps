@@ -72,11 +72,17 @@ def _extract_sd_display_id(text: str | None) -> str | None:
 
 def _humanize_notification_copy(notifications: list[dict], viewer_role: str | None) -> None:
     """
-    Rewrite notif['title'] (and sometimes notif['type_label']) into more human-friendly copy.
+    Transform stored notification data into context-aware, user-friendly copy.
+
+    This function rewrites the generic 'title' and 'type_label' stored in the database
+    to provide specific identity hints (e.g., ticket IDs) and use relevant verb-forms
+    based on the current user's role and capabilities.
 
     Notes:
-    - We keep the stored DB records intact; only the rendered copy is adjusted.
-    - For assignment/unassigned messaging we need the *current* ticket assignee state, so we do a small lookup.
+    - Avoids DB mutations; only modifies the in-memory dictionary for display.
+    - Uses regular expressions to extract reference IDs (CR-xxx, SD-xxxx) from raw text.
+    - Injects 'needs your action' copy for users with specific approval permissions.
+    - Handles 'unassigned' ticket status by dynamically checking the latest ticket state.
     """
     if not notifications:
         return
