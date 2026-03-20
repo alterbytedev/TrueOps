@@ -128,8 +128,4 @@ def _get_remote_ip() -> str | None:
 
 def get_recent_audit_logs(limit: int = 200) -> list[Any]:
     """Return the most recent audit log entries for the admin view."""
-    return (
-        AuditLog.query.order_by(AuditLog.created_at.desc())
-        .limit(limit)
-        .all()
-    )
+    return AuditLog.query.order_by(AuditLog.created_at.desc()).limit(limit).all()

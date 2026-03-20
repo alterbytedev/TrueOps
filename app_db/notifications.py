@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy import text
 
-from app_db.engine import get_sql_engine
 from app_db.base import db
+from app_db.engine import get_sql_engine
 from app_db.models import User
 
 # Notification type constants
@@ -55,8 +55,9 @@ def ensure_notifications_table():
     engine = get_sql_engine()
     with engine.begin() as conn:
         # Create table with CREATE TABLE IF NOT EXISTS (PostgreSQL compatible)
-        conn.execute(text(
-            """
+        conn.execute(
+            text(
+                """
             CREATE TABLE IF NOT EXISTS user_notifications (
                 id SERIAL PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
@@ -70,21 +71,26 @@ def ensure_notifications_table():
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
             """
-        ))
+            )
+        )
 
         # Create indexes (safe to do multiple times)
-        conn.execute(text(
-            """
+        conn.execute(
+            text(
+                """
             CREATE INDEX IF NOT EXISTS ix_user_notifications_user_created
             ON user_notifications (user_id, created_at DESC)
             """
-        ))
-        conn.execute(text(
-            """
+            )
+        )
+        conn.execute(
+            text(
+                """
             CREATE INDEX IF NOT EXISTS ix_user_notifications_user_read
             ON user_notifications (user_id, is_read)
             """
-        ))
+            )
+        )
 
 
 def create_notification(
@@ -111,22 +117,25 @@ def create_notification(
 
     engine = get_sql_engine()
     with engine.begin() as conn:
-        conn.execute(text(
-            """
+        conn.execute(
+            text(
+                """
             INSERT INTO user_notifications
             (user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at)
             VALUES (:user_id, :notif_type, :title, :body, :link_url, :source_type, :source_id, false, :created_at)
             """
-        ), {
-            "user_id": user_id,
-            "notif_type": notification_type,
-            "title": title,
-            "body": body,
-            "link_url": link_url,
-            "source_type": source_type,
-            "source_id": source_id,
-            "created_at": datetime.now(timezone.utc),
-        })
+            ),
+            {
+                "user_id": user_id,
+                "notif_type": notification_type,
+                "title": title,
+                "body": body,
+                "link_url": link_url,
+                "source_type": source_type,
+                "source_id": source_id,
+                "created_at": datetime.now(timezone.utc),
+            },
+        )
     return True
 
 
@@ -157,9 +166,7 @@ def create_notifications_for_users(
         return 0
 
     # Verify all users are active
-    active_users = {
-        u.id for u in User.query.filter(User.id.in_(user_list), User.is_active).all()
-    }
+    active_users = {u.id for u in User.query.filter(User.id.in_(user_list), User.is_active).all()}
     active_users = user_list & active_users
 
     if not active_users:
@@ -170,22 +177,25 @@ def create_notifications_for_users(
     engine = get_sql_engine()
     with engine.begin() as conn:
         for user_id in active_users:
-            conn.execute(text(
-                """
+            conn.execute(
+                text(
+                    """
                 INSERT INTO user_notifications
                 (user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at)
                 VALUES (:user_id, :notif_type, :title, :body, :link_url, :source_type, :source_id, false, :created_at)
                 """
-            ), {
-                "user_id": user_id,
-                "notif_type": notification_type,
-                "title": title,
-                "body": body,
-                "link_url": link_url,
-                "source_type": source_type,
-                "source_id": source_id,
-                "created_at": created_at,
-            })
+                ),
+                {
+                    "user_id": user_id,
+                    "notif_type": notification_type,
+                    "title": title,
+                    "body": body,
+                    "link_url": link_url,
+                    "source_type": source_type,
+                    "source_id": source_id,
+                    "created_at": created_at,
+                },
+            )
 
     return len(active_users)
 
@@ -214,26 +224,31 @@ def list_notifications(
 
     engine = get_sql_engine()
     with engine.connect() as conn:
-        result = conn.execute(text(query), {
-            "user_id": user_id,
-            "limit": limit,
-            "offset": offset,
-        }).fetchall()
+        result = conn.execute(
+            text(query),
+            {
+                "user_id": user_id,
+                "limit": limit,
+                "offset": offset,
+            },
+        ).fetchall()
 
     notifications = []
     for row in result:
-        notifications.append({
-            "id": row[0],
-            "user_id": row[1],
-            "notification_type": row[2],
-            "title": row[3],
-            "body": row[4],
-            "link_url": row[5],
-            "source_type": row[6],
-            "source_id": row[7],
-            "is_read": bool(row[8]),
-            "created_at": row[9].isoformat() if hasattr(row[9], 'isoformat') else str(row[9]),
-        })
+        notifications.append(
+            {
+                "id": row[0],
+                "user_id": row[1],
+                "notification_type": row[2],
+                "title": row[3],
+                "body": row[4],
+                "link_url": row[5],
+                "source_type": row[6],
+                "source_id": row[7],
+                "is_read": bool(row[8]),
+                "created_at": row[9].isoformat() if hasattr(row[9], "isoformat") else str(row[9]),
+            }
+        )
 
     return notifications
 
@@ -242,12 +257,15 @@ def get_notification(notification_id: int, user_id: int) -> dict | None:
     """Get a single notification by id for the given user. Returns None if not found."""
     engine = get_sql_engine()
     with engine.connect() as conn:
-        row = conn.execute(text(
-            """
+        row = conn.execute(
+            text(
+                """
             SELECT id, user_id, notification_type, title, body, link_url, source_type, source_id, is_read, created_at
             FROM user_notifications WHERE id = :id AND user_id = :user_id
             """
-        ), {"id": notification_id, "user_id": user_id}).fetchone()
+            ),
+            {"id": notification_id, "user_id": user_id},
+        ).fetchone()
     if not row:
         return None
     return {
@@ -268,9 +286,12 @@ def mark_as_read(notification_id: int, user_id: int) -> bool:
     """Mark a single notification as read. Returns True if successful."""
     engine = get_sql_engine()
     with engine.begin() as conn:
-        result = conn.execute(text(
-            "UPDATE user_notifications SET is_read = true WHERE id = :id AND user_id = :user_id"
-        ), {"id": notification_id, "user_id": user_id})
+        result = conn.execute(
+            text(
+                "UPDATE user_notifications SET is_read = true WHERE id = :id AND user_id = :user_id"
+            ),
+            {"id": notification_id, "user_id": user_id},
+        )
     return result.rowcount > 0
 
 
@@ -278,9 +299,12 @@ def mark_all_as_read(user_id: int) -> int:
     """Mark all notifications for a user as read. Returns count updated."""
     engine = get_sql_engine()
     with engine.begin() as conn:
-        result = conn.execute(text(
-            "UPDATE user_notifications SET is_read = true WHERE user_id = :user_id AND is_read = false"
-        ), {"user_id": user_id})
+        result = conn.execute(
+            text(
+                "UPDATE user_notifications SET is_read = true WHERE user_id = :user_id AND is_read = false"
+            ),
+            {"user_id": user_id},
+        )
     return result.rowcount
 
 
@@ -330,9 +354,12 @@ def count_unread(user_id: int) -> int:
     """Count unread notifications for a user."""
     engine = get_sql_engine()
     with engine.connect() as conn:
-        result = conn.execute(text(
-            "SELECT COUNT(*) FROM user_notifications WHERE user_id = :user_id AND is_read = false"
-        ), {"user_id": user_id}).fetchone()
+        result = conn.execute(
+            text(
+                "SELECT COUNT(*) FROM user_notifications WHERE user_id = :user_id AND is_read = false"
+            ),
+            {"user_id": user_id},
+        ).fetchone()
     return result[0] if result else 0
 
 

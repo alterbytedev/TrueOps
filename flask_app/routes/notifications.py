@@ -13,10 +13,10 @@ from app_db import (
     can_approve_change_stage2,
     count_unread,
     get_notification,
+    is_service_desk_staff,
     list_notifications,
     mark_all_as_read,
     mark_as_read,
-    is_service_desk_staff,
 )
 from app_db.models import ServiceDeskTicket
 
@@ -94,7 +94,9 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
     }
     tickets_by_id: dict[int, ServiceDeskTicket] = {}
     if assignment_source_ids:
-        for t in ServiceDeskTicket.query.filter(ServiceDeskTicket.id.in_(assignment_source_ids)).all():
+        for t in ServiceDeskTicket.query.filter(
+            ServiceDeskTicket.id.in_(assignment_source_ids)
+        ).all():
             tickets_by_id[t.id] = t
 
     for notif in notifications:
@@ -105,7 +107,7 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
         if ntype in {"approval_request_stage1", "approval_request_stage2"}:
             cr_display = _extract_cr_display_id(raw_title) or _extract_cr_display_id(raw_body)
             stage = 1 if ntype == "approval_request_stage1" else 2
-            needs_your = (viewer_can_stage1 if stage == 1 else viewer_can_stage2)
+            needs_your = viewer_can_stage1 if stage == 1 else viewer_can_stage2
             if cr_display:
                 notif["title"] = (
                     f"The ticket {cr_display} needs your approval (Stage {stage})"
@@ -131,7 +133,9 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
                 # Unassigned -> staff should take it.
                 if viewer_is_service_staff:
                     if sd_display:
-                        notif["title"] = f"The ticket {sd_display} is unassigned, take this ticket for you"
+                        notif["title"] = (
+                            f"The ticket {sd_display} is unassigned, take this ticket for you"
+                        )
                     else:
                         notif["title"] = "A ticket is unassigned, take it for you"
                 else:
@@ -151,7 +155,9 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
             comment_preview = (raw_body or "").strip()
             if comment_preview:
                 comment_preview = comment_preview[:90]
-                notif["title"] = f"{cr_display or 'The ticket'} got a new comment: {comment_preview}"
+                notif["title"] = (
+                    f"{cr_display or 'The ticket'} got a new comment: {comment_preview}"
+                )
             else:
                 notif["title"] = f"{cr_display or 'The ticket'} got a new comment"
             notif["type_label"] = "New comment"
@@ -162,7 +168,9 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
             comment_preview = (raw_body or "").strip()
             if comment_preview:
                 comment_preview = comment_preview[:90]
-                notif["title"] = f"{sd_display or 'The ticket'} got a new comment: {comment_preview}"
+                notif["title"] = (
+                    f"{sd_display or 'The ticket'} got a new comment: {comment_preview}"
+                )
             else:
                 notif["title"] = f"{sd_display or 'The ticket'} got a new comment"
             notif["type_label"] = "New comment"
@@ -173,10 +181,13 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
             lower = raw_title.lower()
             # Infer a coarse status keyword from the stored title.
             keyword = (
-                "resolved" if "resolved" in lower else
-                "closed" if "closed" in lower else
-                "approved" if "approved" in lower else
-                "updated"
+                "resolved"
+                if "resolved" in lower
+                else "closed"
+                if "closed" in lower
+                else "approved"
+                if "approved" in lower
+                else "updated"
             )
             notif["title"] = f"The ticket {cr_display or 'change request'} was {keyword}"
             notif["type_label"] = "Change request updated"
@@ -202,7 +213,9 @@ def _humanize_notification_copy(notifications: list[dict], viewer_role: str | No
             lower = raw_title.lower()
             stage = 2 if "stage 2" in lower else 1 if "stage 1" in lower else None
             if stage:
-                notif["title"] = f"The ticket {cr_display or 'change request'} was rejected (Stage {stage})"
+                notif["title"] = (
+                    f"The ticket {cr_display or 'change request'} was rejected (Stage {stage})"
+                )
             else:
                 notif["title"] = f"The ticket {cr_display or 'change request'} was rejected"
             notif["type_label"] = "Change request rejected"
@@ -222,7 +235,9 @@ def get_fragment_panel_list():
     unread_only = request.args.get("unread_only", "false").lower() == "true"
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
-    notifications = list_notifications(current_user.id, limit=limit, offset=offset, unread_only=unread_only)
+    notifications = list_notifications(
+        current_user.id, limit=limit, offset=offset, unread_only=unread_only
+    )
     for notif in notifications:
         notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
         notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
@@ -295,20 +310,26 @@ def get_notifications_list():
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
 
-    notifications = list_notifications(current_user.id, limit=limit, offset=offset, unread_only=unread_only)
+    notifications = list_notifications(
+        current_user.id, limit=limit, offset=offset, unread_only=unread_only
+    )
 
     # Enrich with icon and type label
     for notif in notifications:
         notif["icon"] = NOTIFICATION_ICONS.get(notif["notification_type"], "bell")
-        notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(notif["notification_type"], notif["notification_type"])
+        notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
+            notif["notification_type"], notif["notification_type"]
+        )
 
     unread_count = count_unread(current_user.id)
     _humanize_notification_copy(notifications, getattr(current_user, "role", None))
 
-    return jsonify({
-        "notifications": notifications,
-        "total_unread": unread_count,
-    })
+    return jsonify(
+        {
+            "notifications": notifications,
+            "total_unread": unread_count,
+        }
+    )
 
 
 @bp.route("/<int:notification_id>/read", methods=["POST"])

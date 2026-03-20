@@ -120,7 +120,9 @@ def get_nights_since_last_rest(user_id: int, up_to_date: date) -> int:
     return count
 
 
-def can_add_day_off(user_id: int, target_date: date, ignore_overnight: bool = False) -> tuple[bool, str | None]:
+def can_add_day_off(
+    user_id: int, target_date: date, ignore_overnight: bool = False
+) -> tuple[bool, str | None]:
     """
     Check if a day-off can be placed on target_date.
     Returns (True, None) if allowed, else (False, reason_str).
@@ -158,23 +160,27 @@ def check_rule_violations(user_id: int, reference_date: date) -> list[dict]:
 
     # Rule 1: max_weekly_hours (>48)
     if metrics["total_hours"] > MAX_WEEKLY_HOURS:
-        violations.append({
-            "type": "max_weekly_hours",
-            "severity": "warning",
-            "message": f"Exceeds {MAX_WEEKLY_HOURS}h/week: {metrics['total_hours']:.1f}h scheduled.",
-            "affected_dates": [a.date for a in metrics["assignments"] if not a.is_off],
-            "details": {"total_hours": metrics["total_hours"], "max": MAX_WEEKLY_HOURS},
-        })
+        violations.append(
+            {
+                "type": "max_weekly_hours",
+                "severity": "warning",
+                "message": f"Exceeds {MAX_WEEKLY_HOURS}h/week: {metrics['total_hours']:.1f}h scheduled.",
+                "affected_dates": [a.date for a in metrics["assignments"] if not a.is_off],
+                "details": {"total_hours": metrics["total_hours"], "max": MAX_WEEKLY_HOURS},
+            }
+        )
 
     # Rule 2: low_weekly_hours (<35)
     if metrics["total_hours"] < MIN_WEEKLY_HOURS:
-        violations.append({
-            "type": "low_weekly_hours",
-            "severity": "warning",
-            "message": f"Scheduled for only {metrics['total_hours']:.1f}h/week (target ≈ {TARGET_WEEKLY_HOURS}h).",
-            "affected_dates": [],
-            "details": {"total_hours": metrics["total_hours"], "target": TARGET_WEEKLY_HOURS},
-        })
+        violations.append(
+            {
+                "type": "low_weekly_hours",
+                "severity": "warning",
+                "message": f"Scheduled for only {metrics['total_hours']:.1f}h/week (target ≈ {TARGET_WEEKLY_HOURS}h).",
+                "affected_dates": [],
+                "details": {"total_hours": metrics["total_hours"], "target": TARGET_WEEKLY_HOURS},
+            }
+        )
 
     # Rule 3: rest_between_shifts (<11h)
     assignments = metrics["assignments"]
@@ -207,34 +213,43 @@ def check_rule_violations(user_id: int, reference_date: date) -> list[dict]:
                 rest_hours = (rest_end_dt - rest_start_dt).total_seconds() / 3600
 
             if rest_hours < MIN_REST_BETWEEN_SHIFTS_HOURS:
-                violations.append({
-                    "type": "rest_between_shifts",
-                    "severity": "warning",
-                    "message": f"Only {rest_hours:.1f}h rest between {a1.date} {rest_start_time.strftime('%H:%M')} and {a2.date} {start2.strftime('%H:%M')} (min {MIN_REST_BETWEEN_SHIFTS_HOURS}h).",
-                    "affected_dates": [a1.date, a2.date],
-                    "details": {"rest_hours": rest_hours, "min": MIN_REST_BETWEEN_SHIFTS_HOURS},
-                })
+                violations.append(
+                    {
+                        "type": "rest_between_shifts",
+                        "severity": "warning",
+                        "message": f"Only {rest_hours:.1f}h rest between {a1.date} {rest_start_time.strftime('%H:%M')} and {a2.date} {start2.strftime('%H:%M')} (min {MIN_REST_BETWEEN_SHIFTS_HOURS}h).",
+                        "affected_dates": [a1.date, a2.date],
+                        "details": {"rest_hours": rest_hours, "min": MIN_REST_BETWEEN_SHIFTS_HOURS},
+                    }
+                )
 
     # Rule 4: max_consecutive_days (>=6)
     if metrics["consecutive_days_worked"] >= MAX_CONSECUTIVE_WORK_DAYS:
-        violations.append({
-            "type": "max_consecutive_days",
-            "severity": "warning",
-            "message": f"{metrics['consecutive_days_worked']} consecutive work days (max {MAX_CONSECUTIVE_WORK_DAYS}).",
-            "affected_dates": [a.date for a in assignments if not a.is_off],
-            "details": {"consecutive_days": metrics["consecutive_days_worked"], "max": MAX_CONSECUTIVE_WORK_DAYS},
-        })
+        violations.append(
+            {
+                "type": "max_consecutive_days",
+                "severity": "warning",
+                "message": f"{metrics['consecutive_days_worked']} consecutive work days (max {MAX_CONSECUTIVE_WORK_DAYS}).",
+                "affected_dates": [a.date for a in assignments if not a.is_off],
+                "details": {
+                    "consecutive_days": metrics["consecutive_days_worked"],
+                    "max": MAX_CONSECUTIVE_WORK_DAYS,
+                },
+            }
+        )
 
     # Rule 5: night_shift_limit (3+ consecutive nights without rest)
     nights = get_nights_since_last_rest(user_id, reference_date)
     if nights >= NIGHT_SHIFT_THRESHOLD:
-        violations.append({
-            "type": "night_shift_limit",
-            "severity": "warning",
-            "message": f"{nights} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
-            "affected_dates": [reference_date - timedelta(days=i) for i in range(nights)],
-            "details": {"consecutive_nights": nights, "threshold": NIGHT_SHIFT_THRESHOLD},
-        })
+        violations.append(
+            {
+                "type": "night_shift_limit",
+                "severity": "warning",
+                "message": f"{nights} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
+                "affected_dates": [reference_date - timedelta(days=i) for i in range(nights)],
+                "details": {"consecutive_nights": nights, "threshold": NIGHT_SHIFT_THRESHOLD},
+            }
+        )
 
     return violations
 
@@ -297,7 +312,9 @@ def _required_hours_for_date(
                 required.add(h)
         else:
             # Overnight business window: union of late hours [start, 24h) and early hours [0, end)
-            if hour_overlaps_window(h_start, start_mins, 24 * 60) or hour_overlaps_window(h_start, 0, end_mins):
+            if hour_overlaps_window(h_start, start_mins, 24 * 60) or hour_overlaps_window(
+                h_start, 0, end_mins
+            ):
                 required.add(h)
     return sorted(required)
 
@@ -366,13 +383,13 @@ def find_hourly_coverage_gaps(
     if work_mode not in (WORK_MODE_24H, WORK_MODE_BUSINESS_HOURS):
         work_mode = WORK_MODE_24H
 
-    operator_ids = (
-        {int(x) for x in operator_user_ids} if operator_user_ids is not None else None
-    )
+    operator_ids = {int(x) for x in operator_user_ids} if operator_user_ids is not None else None
 
     assignments = list_assignments(start_date=start_date - timedelta(days=1), end_date=end_date)
     # Collect templates we need (avoid lazy relationship queries).
-    template_ids = {a.shift_template_id for a in assignments if getattr(a, "shift_template_id", None)}
+    template_ids = {
+        a.shift_template_id for a in assignments if getattr(a, "shift_template_id", None)
+    }
     templates_by_id: dict[int, ShiftTemplate] = {}
     if template_ids:
         templates = ShiftTemplate.query.filter(ShiftTemplate.id.in_(template_ids)).all()
@@ -414,7 +431,9 @@ def find_hourly_coverage_gaps(
             t = templates_by_id.get(int(a.shift_template_id))
             if not t:
                 continue
-            covered.update(_covered_hours_for_assignment_on_date(assignment_date=a.date, template=t, day=day))
+            covered.update(
+                _covered_hours_for_assignment_on_date(assignment_date=a.date, template=t, day=day)
+            )
 
         missing = sorted(required_hours - covered)
         if missing:

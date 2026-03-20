@@ -30,7 +30,9 @@ def admin():
         "admin.html",
         users=users,
         roles=ROLE_CHOICES,
-        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+        organizations=Organization.query.order_by(
+            Organization.org_type.asc(), Organization.org_id_display.asc()
+        ).all(),
         allow_signup_setting=get_allow_signup(),
         audit_logs=audit_logs,
         sla_critical_hours=get_sla_target_hours("critical"),
@@ -189,9 +191,11 @@ def admin_edit_user(user_id):
             return False
         return True
 
-    if not _validate_http_url(teams_url, "Ms Teams") or not _validate_http_url(
-        zoom_url, "Zoom"
-    ) or not _validate_http_url(other_url, "Other"):
+    if (
+        not _validate_http_url(teams_url, "Ms Teams")
+        or not _validate_http_url(zoom_url, "Zoom")
+        or not _validate_http_url(other_url, "Other")
+    ):
         return redirect(url_for("admin.admin"))
 
     user.username = username
@@ -202,7 +206,7 @@ def admin_edit_user(user_id):
     user.zoom_url = zoom_url
     user.other_url = other_url
     user.set_role(role)
-    
+
     if password:
         try:
             user.set_password(password)
@@ -288,10 +292,9 @@ def admin_users_fragment():
     if role:
         users_q = users_q.filter(User.role == role)
     if status == "active":
-        users_q = users_q.filter(User.is_active == True)
+        users_q = users_q.filter(User.is_active)
     elif status == "suspended":
-        users_q = users_q.filter(User.is_active == False)
+        users_q = users_q.filter(~User.is_active)
 
     users = users_q.order_by(User.username.asc()).all()
     return render_template("admin/_users_fragment.html", users=users)
-

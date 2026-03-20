@@ -8,8 +8,8 @@ import pytest
 
 from app_db.models import ChangeRequest, User, validate_password
 
-
 # ── validate_password ────────────────────────────────────────────────────────
+
 
 class TestValidatePassword:
     def test_valid_password_returns_none(self):
@@ -44,6 +44,7 @@ class TestValidatePassword:
 
 
 # ── User model ───────────────────────────────────────────────────────────────
+
 
 class TestUserModel:
     def test_set_and_check_password(self, app_context):
@@ -85,6 +86,7 @@ class TestUserModel:
 
 
 # ── ChangeRequest model ───────────────────────────────────────────────────────
+
 
 class TestChangeRequestModel:
     def test_display_id_format(self):

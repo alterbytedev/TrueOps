@@ -42,12 +42,17 @@ def collect_referenced_filenames() -> set[str]:
             refs.add(fn)
     # New: multiple attachments
     from app_db.models import ChangeRequestAttachment, ChangeRequestCommentAttachment
-    rows_multi = ChangeRequestAttachment.query.with_entities(ChangeRequestAttachment.stored_filename).all()
+
+    rows_multi = ChangeRequestAttachment.query.with_entities(
+        ChangeRequestAttachment.stored_filename
+    ).all()
     for (fn,) in rows_multi:
         if fn:
             refs.add(fn)
     # Comment attachments
-    rows_comment_att = ChangeRequestCommentAttachment.query.with_entities(ChangeRequestCommentAttachment.stored_filename).all()
+    rows_comment_att = ChangeRequestCommentAttachment.query.with_entities(
+        ChangeRequestCommentAttachment.stored_filename
+    ).all()
     for (fn,) in rows_comment_att:
         if fn:
             refs.add(fn)
@@ -325,6 +330,7 @@ def create_change_request(
         created_by=created_by,
     )
     from app_db.base import db
+
     db.session.add(cr)
     db.session.flush()
     log_change_request_activity(
@@ -337,6 +343,7 @@ def create_change_request(
 
     # Notify stage 1 approvers (exclude creator if they are also an approver)
     from app_db.notifications import create_notifications_for_users, get_approver_user_ids
+
     approver_ids = get_approver_user_ids(stage=1)
     if approver_ids:
         create_notifications_for_users(
@@ -395,6 +402,7 @@ def update_change_request(
         performed_by_id=performed_by_id,
     )
     from app_db.base import db
+
     db.session.commit()
     return cr
 
@@ -404,6 +412,7 @@ def delete_change_request(request_id: int) -> bool:
     if not cr:
         return False
     from app_db.base import db
+
     db.session.delete(cr)
     db.session.commit()
     return True
@@ -412,6 +421,7 @@ def delete_change_request(request_id: int) -> bool:
 def delete_change_request_attachment(attachment_id: int) -> bool:
     """Delete a specific attachment record."""
     from app_db.models import ChangeRequestAttachment
+
     att = ChangeRequestAttachment.query.get(attachment_id)
     if not att:
         return False
@@ -447,15 +457,9 @@ def ensure_change_request_status_migration():
                 "UPDATE change_requests SET status = 'approved_second_approval' WHERE status = 'ready'"
             )
         )
+        conn.execute(text("UPDATE change_requests SET status = 'open' WHERE status = 'draft'"))
         conn.execute(
-            text(
-                "UPDATE change_requests SET status = 'open' WHERE status = 'draft'"
-            )
-        )
-        conn.execute(
-            text(
-                "UPDATE change_requests SET status = 'resolved' WHERE status = 'complete'"
-            )
+            text("UPDATE change_requests SET status = 'resolved' WHERE status = 'complete'")
         )
         # Update change_request_activity table
         conn.execute(
@@ -652,6 +656,7 @@ def ensure_change_request_comments_tables():
 def add_change_request_attachments(cr_id: int, attachments: list[dict[str, str]]):
     """Add multiple attachments to a change request."""
     from app_db.models import ChangeRequestAttachment
+
     for att_data in attachments:
         att = ChangeRequestAttachment(
             change_request_id=cr_id,
@@ -711,6 +716,7 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
         new_status=cr.status,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify stage 2 approvers (exclude the approver who just approved at stage 1)
@@ -719,6 +725,7 @@ def approve1(request_id: int, user_id: int) -> ChangeRequest | None:
         create_notifications_for_users,
         get_approver_user_ids,
     )
+
     approver_ids = get_approver_user_ids(stage=2)
     if approver_ids:
         create_notifications_for_users(
@@ -766,10 +773,12 @@ def approve2(request_id: int, user_id: int) -> ChangeRequest | None:
         new_status=cr.status,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify requester
     from app_db.notifications import create_notification
+
     create_notification(
         cr.created_by,
         notification_type="status_change_request",
@@ -801,10 +810,12 @@ def reject1(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
         extra=reason,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify requester
     from app_db.notifications import create_notification
+
     create_notification(
         cr.created_by,
         notification_type="rejection_change_request",
@@ -840,10 +851,12 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
         extra=reason,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify requester
     from app_db.notifications import create_notification
+
     create_notification(
         cr.created_by,
         notification_type="rejection_change_request",
@@ -857,7 +870,13 @@ def reject2(request_id: int, user_id: int, reason: str) -> ChangeRequest | None:
     return cr
 
 
-VALID_STATUSES = ("open", "approved_first_approval", "approved_second_approval", "resolved", "closed")
+VALID_STATUSES = (
+    "open",
+    "approved_first_approval",
+    "approved_second_approval",
+    "resolved",
+    "closed",
+)
 
 STATUS_DISPLAY_LABELS = {
     "open": "Open",
@@ -890,6 +909,7 @@ def mark_change_request_complete(
         extra=completion_notes,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify involved parties of completion
@@ -897,6 +917,7 @@ def mark_change_request_complete(
         create_notifications_for_users,
         get_change_request_involved_user_ids,
     )
+
     involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
     if involved_users:
         create_notifications_for_users(
@@ -913,7 +934,9 @@ def mark_change_request_complete(
     return cr
 
 
-def set_change_request_status(request_id: int, new_status: str, user_id: int) -> ChangeRequest | None:
+def set_change_request_status(
+    request_id: int, new_status: str, user_id: int
+) -> ChangeRequest | None:
     """Admin-only: change status (e.g. revert approved_first_approval to open)."""
     cr = get_change_request_by_id(request_id)
     if not cr or new_status not in VALID_STATUSES:
@@ -937,6 +960,7 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
         new_status=new_status,
     )
     from app_db.base import db
+
     db.session.commit()
 
     # Notify involved users of admin status change (exclude admin who performed it)
@@ -944,6 +968,7 @@ def set_change_request_status(request_id: int, new_status: str, user_id: int) ->
         create_notifications_for_users,
         get_change_request_involved_user_ids,
     )
+
     involved_users = get_change_request_involved_user_ids(cr, for_internal_comment=False)
     if involved_users:
         create_notifications_for_users(
@@ -1044,6 +1069,7 @@ def add_comment(
 def list_comments(change_request_id: int) -> list:
     """List all comments for a change request, newest first."""
     from app_db.models import ChangeRequestComment
+
     return (
         ChangeRequestComment.query.filter_by(change_request_id=change_request_id)
         .order_by(ChangeRequestComment.created_at.desc())
@@ -1054,6 +1080,7 @@ def list_comments(change_request_id: int) -> list:
 def get_comment_by_id(comment_id: int):
     """Get a comment by ID."""
     from app_db.models import ChangeRequestComment
+
     return ChangeRequestComment.query.get(comment_id)
 
 
@@ -1076,6 +1103,7 @@ def delete_comment(comment_id: int, user_id: int) -> bool:
 def add_comment_attachments(comment_id: int, files: list[dict[str, str | None]]) -> list:
     """Add multiple attachments to a comment."""
     from app_db.models import ChangeRequestCommentAttachment
+
     created = []
     for data in files:
         stored = data.get("stored_filename")
@@ -1096,9 +1124,13 @@ def add_comment_attachments(comment_id: int, files: list[dict[str, str | None]])
 def list_comment_attachments_for_request(change_request_id: int) -> list:
     """Return all comment attachments for comments on this change request (for building view context)."""
     from app_db.models import ChangeRequestComment, ChangeRequestCommentAttachment
+
     return (
         ChangeRequestCommentAttachment.query.join(ChangeRequestComment)
         .filter(ChangeRequestComment.change_request_id == change_request_id)
-        .order_by(ChangeRequestCommentAttachment.comment_id, ChangeRequestCommentAttachment.created_at.desc())
+        .order_by(
+            ChangeRequestCommentAttachment.comment_id,
+            ChangeRequestCommentAttachment.created_at.desc(),
+        )
         .all()
     )

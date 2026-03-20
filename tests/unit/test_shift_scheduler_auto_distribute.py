@@ -47,7 +47,9 @@ def test_auto_distribute_all_staff_allows_stacking(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -108,7 +110,9 @@ def test_auto_distribute_enforces_two_off_days_per_week(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -135,7 +139,7 @@ def test_auto_distribute_enforces_two_off_days_per_week(monkeypatch):
     res = sched.auto_distribute_for_period(
         user_ids=[1],
         start_date=date(2026, 1, 5),  # Monday
-        end_date=date(2026, 1, 11),   # Sunday
+        end_date=date(2026, 1, 11),  # Sunday
         shift_template_ids=[10],
         created_by=99,
         off_days_per_week=2,
@@ -165,7 +169,9 @@ def test_auto_distribute_forces_rest_after_three_consecutive_nights(monkeypatch)
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -223,7 +229,9 @@ def test_auto_distribute_stacks_evenly_across_slots(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -283,7 +291,9 @@ def test_auto_distribute_coverage_first_softens_for_forced_night_rest(monkeypatc
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -341,7 +351,9 @@ def test_auto_distribute_respects_template_max_people(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -398,7 +410,9 @@ def test_auto_distribute_partial_week_capacity_warning(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -454,7 +468,9 @@ def test_auto_distribute_min_people_unfilled_has_diagnostics(monkeypatch):
         assert start_date <= end_date
         return 0
 
-    def fake_create_assignment(*, user_id, assignment_date, created_by, shift_template_id=None, is_off=False):
+    def fake_create_assignment(
+        *, user_id, assignment_date, created_by, shift_template_id=None, is_off=False
+    ):
         created.append(
             {
                 "user_id": user_id,
@@ -491,4 +507,3 @@ def test_auto_distribute_min_people_unfilled_has_diagnostics(monkeypatch):
     assert res["errors"]
     assert res["diagnostics"]
     assert res["diagnostics"][0]["phase"] == "strict"
-

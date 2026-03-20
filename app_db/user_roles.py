@@ -58,8 +58,7 @@ ROLES_CAN_MANAGE_DOCS = frozenset(
 )
 
 # Roles that can do full CRUD on change requests (any status) and approve.
-ROLES_CHANGE_FULL_CRUD = frozenset(
-    {"admin", "change_approver_1", "change_approver_2"})
+ROLES_CHANGE_FULL_CRUD = frozenset({"admin", "change_approver_1", "change_approver_2"})
 ROLES_CHANGE_APPROVER_1 = frozenset({"change_approver_1", "admin"})
 ROLES_CHANGE_APPROVER_2 = frozenset({"change_approver_2", "admin"})
 
@@ -77,8 +76,7 @@ ROLES_AUDITOR = frozenset({"auditor"})
 ROLES_REQUESTOR = frozenset({"requestor"})
 
 # Shift Scheduler: who can assign/change shifts and configure work hours (same as change approvers).
-ROLES_SHIFT_MANAGE = frozenset(
-    {"admin", "change_approver_1", "change_approver_2"})
+ROLES_SHIFT_MANAGE = frozenset({"admin", "change_approver_1", "change_approver_2"})
 
 
 def normalize_role(value: str | None) -> str:
@@ -157,19 +155,19 @@ def ensure_user_role_column():
     with get_sql_engine().begin() as conn:
         conn.execute(
             text(
-                '''
+                """
                 ALTER TABLE IF EXISTS "user"
                 ADD COLUMN IF NOT EXISTS role VARCHAR(32)
-                '''
+                """
             )
         )
         conn.execute(
             text(
-                '''
+                """
                 UPDATE "user"
                 SET role = :default_role
                 WHERE role IS NULL OR btrim(role) = ''
-                '''
+                """
             ),
             {
                 "default_role": DEFAULT_ROLE,
@@ -192,11 +190,11 @@ def migrate_legacy_role_values() -> None:
         for old_role, new_role in _LEGACY_ROLE_MIGRATIONS:
             conn.execute(
                 text(
-                    '''
+                    """
                     UPDATE "user"
                     SET role = :new_role
                     WHERE role = :old_role
-                    '''
+                    """
                 ),
                 {"old_role": old_role, "new_role": new_role},
             )

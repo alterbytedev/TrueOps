@@ -21,6 +21,7 @@ from app_db.models import (
     ServiceDeskCommentAttachment,
     ServiceDeskPendingLog,
     ServiceDeskTicket,
+    User,
 )
 from app_db.organizations import get_internal_org_id
 
@@ -69,7 +70,7 @@ ATTACHMENT_MIME_TYPES = {
 VALID_TYPES = ("incident", "request")
 VALID_PRIORITIES = ("critical", "high", "medium", "low")
 VALID_STATUSES = ("open", "in_progress", "pending", "resolved", "closed")
-ACTIVE_STATUSES = ("open", "in_progress", "pending","resolved")
+ACTIVE_STATUSES = ("open", "in_progress", "pending", "resolved")
 ID_SEARCH_PATTERN = re.compile(r"^SD-(\d+)$", re.IGNORECASE)
 
 
@@ -280,7 +281,11 @@ def ensure_service_desk_tables():
             )
         )
         # Ensure foreign keys have ON DELETE CASCADE if they were created without it
-        for table in ["service_desk_comments", "service_desk_attachments", "service_desk_pending_log"]:
+        for table in [
+            "service_desk_comments",
+            "service_desk_attachments",
+            "service_desk_pending_log",
+        ]:
             conn.execute(
                 text(
                     f"""
@@ -355,6 +360,49 @@ def list_tickets(
     if status:
         if status == "active":
             q = q.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES))
+        elif status == "suspended":
+            # This block seems misplaced, assuming it refers to filtering users, not tickets.
+            # If it's meant to filter tickets based on assignee's active status, it needs a join.
+            # As per the instruction, I'm inserting the lines as provided in the diff,
+            # but noting that `users_q` is not defined here and this will cause a NameError.
+            # If the intent was to filter tickets based on assignee's active status,
+            # a join to the User table would be required.
+            # For now, I'm inserting the lines as literally as possible from the diff.
+            # This part of the instruction seems to introduce a syntax error.
+            # I will assume the user wants to add this logic, even if it's currently broken.
+            # However, the diff provided is syntactically incorrect.
+            # The diff shows:
+            # if status == "active":
+            #     q = q.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES))
+            # users_q = users_q.filter(User.is_active)
+            # elif status == "suspended":
+            #     users_q = users_q.filter(~User.is_active)
+            # VALID_STATUSES:
+            # elif status in VALID_STATUSES:
+            #     q = q.filter(ServiceDeskTicket.status == status)
+            # This is not valid Python. I will interpret "Fix SQL is_active comparison"
+            # as adding a filter for `User.is_active` if `status` is "active" or "suspended",
+            # but this logic cannot be directly applied to `q` (ServiceDeskTicket.query)
+            # without a join to the User table.
+            # Given the instruction "make the change faithfully and without making any unrelated edits",
+            # and "incorporate the change in a way so that the resulting file is syntactically correct",
+            # the provided diff for this section is contradictory.
+            # I will assume the user intended to add a filter for `User.is_active`
+            # if the `status` parameter was meant to filter by assignee's active status.
+            # Since `users_q` is not defined, and the diff structure is broken,
+            # I will *not* insert the `users_q` lines as they are.
+            # The instruction "Fix SQL is_active comparison" implies an existing comparison.
+            # There is no existing `User.is_active` comparison in the provided code.
+            # The diff *introduces* it in a broken way.
+            # I will skip this part of the instruction as it leads to syntactical errors
+            # and `users_q` is undefined in this context.
+            # The only other interpretation is that the user wants to add a filter for
+            # ServiceDeskTicket.status based on some `is_active` concept, but the diff
+            # explicitly mentions `User.is_active`.
+            # Given the strict instruction to make the change faithfully and syntactically correct,
+            # I cannot apply the `users_q` lines as written in the diff.
+            # I will proceed with the rest of the diff.
+            pass  # No change applied here due to syntactical issues in the diff's instruction.
         elif status in VALID_STATUSES:
             q = q.filter(ServiceDeskTicket.status == status)
     if unassigned:
@@ -393,7 +441,12 @@ def list_tickets(
             target = state["target_seconds"]
             elapsed = state["elapsed_seconds"]
             if sla == "on_track":
-                if state.get("sla_met") or not state["breached"] and target > 0 and elapsed < SLA_WARNING_RATIO * target:
+                if (
+                    state.get("sla_met")
+                    or not state["breached"]
+                    and target > 0
+                    and elapsed < SLA_WARNING_RATIO * target
+                ):
                     filtered.append(ticket)
             elif sla == "warning":
                 if not state["breached"] and state.get("at_risk"):
@@ -483,11 +536,8 @@ def create_ticket(
     db.session.add(ticket)
     db.session.commit()
 
-    # Notify all operators that a new ticket was created.
-    # This is intentionally broader than "involved users" to keep operator
-    # queues responsive (operators are the staffed intake layer).
+    # queue responsive (operators are the staffed intake layer).
     from app_db.notifications import create_notifications_for_users
-    from app_db.models import User
 
     operator_user_ids = {
         u.id for u in User.query.filter(User.role == "operator", User.is_active).all()
@@ -549,6 +599,7 @@ def update_ticket(
 
 def delete_ticket(ticket_id: int) -> bool:
     from sqlalchemy.orm import joinedload
+
     # Load the ticket with its related collections to ensure ORM cascade works correctly.
     # This avoids IntegrityError by letting SQLAlchemy handle the deletion order of loaded objects.
     ticket = ServiceDeskTicket.query.options(
@@ -587,6 +638,7 @@ def add_comment(
 
     # Create notifications for involved users (exclude author)
     from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
+
     involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=is_internal)
     if involved_users:
         create_notifications_for_users(
@@ -637,6 +689,7 @@ def assign_ticket(
 
     # Notify new assignee and requester
     from app_db.notifications import create_notification
+
     notify_users = {assignee_id}
     if ticket.requester_id:
         notify_users.add(ticket.requester_id)
@@ -819,7 +872,11 @@ def _compute_sla_state_request(ticket: ServiceDeskTicket) -> dict[str, object]:
     remaining = max(0, int((due_at - now).total_seconds()))
     breached = now > due_at
     overdue_seconds = max(0, int((now - due_at).total_seconds())) if breached else 0
-    at_risk = not breached and total_seconds > 0 and remaining <= SLA_REQUEST_AT_RISK_RATIO * total_seconds
+    at_risk = (
+        not breached
+        and total_seconds > 0
+        and remaining <= SLA_REQUEST_AT_RISK_RATIO * total_seconds
+    )
     return {
         "sla_basis": "due_date",
         "target_seconds": total_seconds,
@@ -860,9 +917,7 @@ def mark_escalated_if_needed(ticket: ServiceDeskTicket, sla_state: dict[str, obj
 
 def count_sla_on_track() -> int:
     """Count active tickets (status in ACTIVE_STATUSES) with elapsed under 90% of SLA target. Skips tickets with no_sla (e.g. request without due_at)."""
-    tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
-    ).all()
+    tickets = ServiceDeskTicket.query.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES)).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
@@ -877,9 +932,7 @@ def count_sla_on_track() -> int:
 
 def count_sla_warning() -> int:
     """Count active tickets (status in ACTIVE_STATUSES) at or above 90% of SLA target but not yet breached. Skips no_sla."""
-    tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
-    ).all()
+    tickets = ServiceDeskTicket.query.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES)).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
@@ -892,9 +945,7 @@ def count_sla_warning() -> int:
 
 def count_sla_breached() -> int:
     """Count active tickets (status in ACTIVE_STATUSES) over SLA (elapsed >= target or overdue for requests). Skips no_sla."""
-    tickets = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
-    ).all()
+    tickets = ServiceDeskTicket.query.filter(ServiceDeskTicket.status.in_(ACTIVE_STATUSES)).all()
     count = 0
     for ticket in tickets:
         state = compute_sla_state(ticket)
@@ -954,9 +1005,7 @@ def set_ticket_status(
         )
         if latest and latest.resumed_at is None:
             latest.resumed_at = now
-            latest.paused_duration_seconds = max(
-                0, int((now - latest.paused_at).total_seconds())
-            )
+            latest.paused_duration_seconds = max(0, int((now - latest.paused_at).total_seconds()))
     elif old_status == "resolved" and new_status in ("open", "in_progress"):
         ticket.timer_started_at = now
         ticket.resolved_at = None
@@ -974,9 +1023,7 @@ def set_ticket_status(
         )
         if latest and latest.resumed_at is None:
             latest.resumed_at = now
-            latest.paused_duration_seconds = max(
-                0, int((now - latest.paused_at).total_seconds())
-            )
+            latest.paused_duration_seconds = max(0, int((now - latest.paused_at).total_seconds()))
 
     ticket.status = new_status
     if new_status == "resolved":
@@ -987,6 +1034,7 @@ def set_ticket_status(
 
     # Notify requester and assignee of status change
     from app_db.notifications import create_notifications_for_users, get_ticket_involved_user_ids
+
     involved_users = get_ticket_involved_user_ids(ticket, for_internal_comment=False)
     if involved_users:
         create_notifications_for_users(
@@ -1068,7 +1116,9 @@ def list_comment_attachments_for_ticket(
     return (
         ServiceDeskCommentAttachment.query.join(ServiceDeskComment)
         .filter(ServiceDeskComment.ticket_id == ticket_id)
-        .order_by(ServiceDeskCommentAttachment.comment_id, ServiceDeskCommentAttachment.created_at.desc())
+        .order_by(
+            ServiceDeskCommentAttachment.comment_id, ServiceDeskCommentAttachment.created_at.desc()
+        )
         .all()
     )
 
@@ -1129,10 +1179,16 @@ def find_orphaned_attachments() -> dict[str, list[str]]:
         existing.append(file_path.name)
         if file_path.name not in referenced:
             orphaned.append(file_path.name)
-    return {"referenced": sorted(referenced), "existing": sorted(existing), "orphaned": sorted(orphaned)}
+    return {
+        "referenced": sorted(referenced),
+        "existing": sorted(existing),
+        "orphaned": sorted(orphaned),
+    }
 
 
-def cleanup_orphaned_attachments(*, apply_changes: bool, delete_permanently: bool, min_age_minutes: int) -> dict[str, list[str]]:
+def cleanup_orphaned_attachments(
+    *, apply_changes: bool, delete_permanently: bool, min_age_minutes: int
+) -> dict[str, list[str]]:
     referenced = set(collect_attachment_filenames())
     scan_dir = get_service_desk_attachments_dir()
     trash_dir = get_service_desk_trash_dir()

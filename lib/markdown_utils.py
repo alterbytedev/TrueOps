@@ -71,5 +71,5 @@ def markdown_to_safe_html(text: str | None) -> str:
     )
     # Add rel="noopener noreferrer" to links for security
     if "<a " in cleaned:
-        cleaned = cleaned.replace('<a href=', '<a rel="noopener noreferrer" href=')
+        cleaned = cleaned.replace("<a href=", '<a rel="noopener noreferrer" href=')
     return cleaned

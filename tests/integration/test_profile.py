@@ -42,14 +42,14 @@ def _ensure_user_at_id(user_id: int) -> None:
         )
         .on_conflict_do_update(
             index_elements=["id"],
-            set_=dict(
-                role="viewer",
-                is_active=True,
-                phone_whatsapp=None,
-                teams_url=None,
-                zoom_url=None,
-                other_url=None,
-            ),
+            set_={
+                "role": "viewer",
+                "is_active": True,
+                "phone_whatsapp": None,
+                "teams_url": None,
+                "zoom_url": None,
+                "other_url": None,
+            },
         )
     )
     db.session.execute(stmt)
@@ -89,10 +89,7 @@ class TestProfileRoute:
         db.session.expire_all()
         u = db.session.get(User, 2)
         assert u.phone_whatsapp == "+6281212345678"
-        assert (
-            u.teams_url
-            == "https://teams.microsoft.com/l/chat/0/0?users=viewer@example.com"
-        )
+        assert u.teams_url == "https://teams.microsoft.com/l/chat/0/0?users=viewer@example.com"
         assert u.zoom_url is None
         assert u.other_url == "https://example.com/contact"
 

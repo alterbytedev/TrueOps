@@ -15,9 +15,7 @@ logger = logging.getLogger(__name__)
 def get_todo_items(user_id: int) -> list[UserTodoItem]:
     """Get all todo items for a user, ordered by latest added first."""
     return (
-        UserTodoItem.query.filter_by(user_id=user_id)
-        .order_by(UserTodoItem.created_at.desc())
-        .all()
+        UserTodoItem.query.filter_by(user_id=user_id).order_by(UserTodoItem.created_at.desc()).all()
     )
 
 
@@ -51,9 +49,7 @@ def delete_todo_item(user_id: int, item_id: int) -> bool:
 def list_notepads(user_id: int) -> list[UserNotepad]:
     """List all notepads for a user, ordered by most recently updated."""
     return (
-        UserNotepad.query.filter_by(user_id=user_id)
-        .order_by(UserNotepad.updated_at.desc())
-        .all()
+        UserNotepad.query.filter_by(user_id=user_id).order_by(UserNotepad.updated_at.desc()).all()
     )
 
 
@@ -70,9 +66,7 @@ def create_notepad(user_id: int, title: str = "New Note", content: str = "") -> 
     return notepad
 
 
-def update_notepad(
-    user_id: int, notepad_id: int, title: str, content: str
-) -> UserNotepad | None:
+def update_notepad(user_id: int, notepad_id: int, title: str, content: str) -> UserNotepad | None:
     """Update an existing notepad's title and content."""
     notepad = UserNotepad.query.filter_by(id=notepad_id, user_id=user_id).first()
     if notepad:
@@ -136,9 +130,7 @@ def ensure_personal_notes_tables() -> None:
             )
         )
         conn.execute(
-            text(
-                "CREATE INDEX IF NOT EXISTS ix_user_notepads_user_id ON user_notepads (user_id)"
-            )
+            text("CREATE INDEX IF NOT EXISTS ix_user_notepads_user_id ON user_notepads (user_id)")
         )
         conn.commit()
     logger.info("Personal notes tables ensured.")

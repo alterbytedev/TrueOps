@@ -39,7 +39,7 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
     # Filters: execute_at >= now, status in ('open', 'approved_first_approval', 'approved_second_approval')
     changes_q = ChangeRequest.query.filter(
         ChangeRequest.execute_at >= now,
-        ChangeRequest.status.in_(['open', 'approved_first_approval', 'approved_second_approval'])
+        ChangeRequest.status.in_(["open", "approved_first_approval", "approved_second_approval"]),
     )
     if scope_org_id:
         changes_q = changes_q.filter(
@@ -51,9 +51,9 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
     # 2. Service Desk Requests
     # Filters: type == 'request', due_at >= now, status not in ('closed', 'resolved')
     requests_q = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.type == 'request',
+        ServiceDeskTicket.type == "request",
         ServiceDeskTicket.due_at >= now,
-        ~ServiceDeskTicket.status.in_(['closed', 'resolved'])
+        ~ServiceDeskTicket.status.in_(["closed", "resolved"]),
     )
     if scope_org_id:
         requests_q = requests_q.filter(
@@ -84,31 +84,37 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
             )
         else:
             # approved_second_approval: approvals done; awaiting completion/close.
-            approval_phrase = f"The ticket {cr.display_id} approvals are complete; awaiting completion"
+            approval_phrase = (
+                f"The ticket {cr.display_id} approvals are complete; awaiting completion"
+            )
 
-        events.append({
-            'date': cr.execute_at,
-            'date_str': cr.execute_at.strftime('%b %d'),
-            'time_str': cr.execute_at.strftime('%H:%M'),
-            'title': cr.title,
-            'meta': f"{cr.execute_at.strftime('%H:%M')} · {approval_phrase}",
-            'id': cr.id,
-            'source_type': 'change'
-        })
+        events.append(
+            {
+                "date": cr.execute_at,
+                "date_str": cr.execute_at.strftime("%b %d"),
+                "time_str": cr.execute_at.strftime("%H:%M"),
+                "title": cr.title,
+                "meta": f"{cr.execute_at.strftime('%H:%M')} · {approval_phrase}",
+                "id": cr.id,
+                "source_type": "change",
+            }
+        )
 
     for sd in requests:
-        events.append({
-            'date': sd.due_at,
-            'date_str': sd.due_at.strftime('%b %d'),
-            'time_str': sd.due_at.strftime('%H:%M'),
-            'title': sd.title,
-            'meta': f"{sd.due_at.strftime('%H:%M')} · {sd.category or 'Service Request'}",
-            'id': sd.id,
-            'source_type': 'service_request'
-        })
+        events.append(
+            {
+                "date": sd.due_at,
+                "date_str": sd.due_at.strftime("%b %d"),
+                "time_str": sd.due_at.strftime("%H:%M"),
+                "title": sd.title,
+                "meta": f"{sd.due_at.strftime('%H:%M')} · {sd.category or 'Service Request'}",
+                "id": sd.id,
+                "source_type": "service_request",
+            }
+        )
 
     # Merge and sort by date
-    events.sort(key=lambda x: x['date'])
+    events.sort(key=lambda x: x["date"])
 
     result = events[:limit]
 
@@ -131,19 +137,23 @@ def count_changes_for_status_board(*, viewer_user=None) -> dict:
         )
 
     counts = {
-        'open': q.filter(ChangeRequest.status == 'open').count(),
-        'approved_first_approval': q.filter(ChangeRequest.status == 'approved_first_approval').count(),
-        'approved_second_approval': q.filter(ChangeRequest.status == 'approved_second_approval').count(),
-        'resolved': q.filter(ChangeRequest.status == 'resolved').count(),
+        "open": q.filter(ChangeRequest.status == "open").count(),
+        "approved_first_approval": q.filter(
+            ChangeRequest.status == "approved_first_approval"
+        ).count(),
+        "approved_second_approval": q.filter(
+            ChangeRequest.status == "approved_second_approval"
+        ).count(),
+        "resolved": q.filter(ChangeRequest.status == "resolved").count(),
     }
 
     return counts
 
+
 def count_open_tickets_assigned_to(user_id: int, *, viewer_user=None) -> int:
     """Count open tickets assigned to a specific user."""
     q = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.assignee_id == user_id,
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
+        ServiceDeskTicket.assignee_id == user_id, ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:
@@ -153,6 +163,7 @@ def count_open_tickets_assigned_to(user_id: int, *, viewer_user=None) -> int:
         )
     return q.count()
 
+
 def count_pending_approvals_for(user) -> tuple[int, str | None]:
     """
     Returns (count, link_status) based on user's approval capabilities.
@@ -161,7 +172,7 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     if not user or not user.is_authenticated:
         return 0, None
 
-    role = getattr(user, 'role', 'viewer')
+    role = getattr(user, "role", "viewer")
     admin = is_admin(role)
     app1 = can_approve_change_stage1(role)
     app2 = can_approve_change_stage2(role)
@@ -171,7 +182,7 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     if admin:
         # Admin sees everything pending
         q = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['open', 'approved_first_approval'])
+            ChangeRequest.status.in_(["open", "approved_first_approval"])
         )
         if scope_org_id:
             q = q.filter(
@@ -184,7 +195,7 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
     # If both app1 and app2 roles exist (unlikely in current spec but for safety)
     if app1 and app2:
         q = ChangeRequest.query.filter(
-            ChangeRequest.status.in_(['open', 'approved_first_approval'])
+            ChangeRequest.status.in_(["open", "approved_first_approval"])
         )
         if scope_org_id:
             q = q.filter(
@@ -195,34 +206,33 @@ def count_pending_approvals_for(user) -> tuple[int, str | None]:
         return count, None
 
     if app1:
-        q = ChangeRequest.query.filter(ChangeRequest.status == 'open')
+        q = ChangeRequest.query.filter(ChangeRequest.status == "open")
         if scope_org_id:
             q = q.filter(
                 ChangeRequest.organization_id == scope_org_id,
                 ChangeRequest.is_customer_visible.is_(True),
             )
         count = q.count()
-        return count, 'open'
+        return count, "open"
 
     if app2:
-        q = ChangeRequest.query.filter(
-            ChangeRequest.status == 'approved_first_approval'
-        )
+        q = ChangeRequest.query.filter(ChangeRequest.status == "approved_first_approval")
         if scope_org_id:
             q = q.filter(
                 ChangeRequest.organization_id == scope_org_id,
                 ChangeRequest.is_customer_visible.is_(True),
             )
         count = q.count()
-        return count, 'approved_first_approval'
+        return count, "approved_first_approval"
 
     return 0, None
+
 
 def count_my_change_requests(user_id: int, *, viewer_user=None) -> int:
     """Count in-progress change requests created by the user."""
     q = ChangeRequest.query.filter(
         ChangeRequest.created_by == user_id,
-        ChangeRequest.status.in_(['open', 'approved_first_approval'])
+        ChangeRequest.status.in_(["open", "approved_first_approval"]),
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:
@@ -232,11 +242,11 @@ def count_my_change_requests(user_id: int, *, viewer_user=None) -> int:
         )
     return q.count()
 
+
 def count_my_open_tickets(user_id: int, *, viewer_user=None) -> int:
     """Count open tickets requested by the user (for requestors)."""
     q = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.requester_id == user_id,
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
+        ServiceDeskTicket.requester_id == user_id, ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:
@@ -246,11 +256,11 @@ def count_my_open_tickets(user_id: int, *, viewer_user=None) -> int:
         )
     return q.count()
 
+
 def count_unassigned_open_tickets(*, viewer_user=None) -> int:
     """Count open tickets with no assignee."""
     q = ServiceDeskTicket.query.filter(
-        ServiceDeskTicket.assignee_id.is_(None),
-        ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
+        ServiceDeskTicket.assignee_id.is_(None), ServiceDeskTicket.status.in_(ACTIVE_STATUSES)
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:

@@ -109,7 +109,6 @@ def _pagination_context(page_data):
     }
 
 
-
 def _attachments_dir() -> Path:
     return get_docs_attachments_dir()
 

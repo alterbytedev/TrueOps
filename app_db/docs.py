@@ -10,9 +10,32 @@ SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 
 # Allowed HTML for doc body (Quill-style rich text); script/style and event handlers stripped.
 ALLOWED_TAGS = [
-    "p", "br", "span", "strong", "b", "em", "i", "u", "s", "sub", "sup",
-    "a", "img", "ul", "ol", "li", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6",
-    "pre", "code", "hr",
+    "p",
+    "br",
+    "span",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "s",
+    "sub",
+    "sup",
+    "a",
+    "img",
+    "ul",
+    "ol",
+    "li",
+    "blockquote",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "pre",
+    "code",
+    "hr",
 ]
 ALLOWED_ATTRS = {"a": ["href", "title"], "img": ["src", "alt", "title"]}
 
@@ -117,7 +140,9 @@ def get_all_tags():
     return [r[0] for r in rows]
 
 
-def list_documents(search: str = "", tag: str = "", tags: list = None, *, page: int = 1, per_page: int = 12):
+def list_documents(
+    search: str = "", tag: str = "", tags: list = None, *, page: int = 1, per_page: int = 12
+):
     search_term = (search or "").strip().lower()
     tag_term = (tag or "").strip().lower()
     tags_list = tags or []
@@ -153,7 +178,9 @@ def list_documents(search: str = "", tag: str = "", tags: list = None, *, page: 
         for i, t in enumerate(tags_list):
             key = f"tag_token_{i}"
             params[key] = f",{t},"
-            tag_conditions.append(f"position(:{key} in concat(',', coalesce(lower(tags_csv), ''), ',')) > 0")
+            tag_conditions.append(
+                f"position(:{key} in concat(',', coalesce(lower(tags_csv), ''), ',')) > 0"
+            )
         where_clauses.append("(" + " OR ".join(tag_conditions) + ")")
 
     where_sql = ""

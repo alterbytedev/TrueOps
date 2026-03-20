@@ -65,10 +65,7 @@ def _seed_user(username: str, email: str, role: str) -> int:
     # unique-email violation during the upsert.  We use a safe placeholder that
     # won't clash with real data.
     db.session.execute(
-        db.text(
-            "UPDATE \"user\" SET email = email || '__old' "
-            "WHERE email = :e AND username != :u"
-        ),
+        db.text("UPDATE \"user\" SET email = email || '__old' WHERE email = :e AND username != :u"),
         {"e": email, "u": username},
     )
     db.session.flush()
@@ -84,12 +81,12 @@ def _seed_user(username: str, email: str, role: str) -> int:
         )
         .on_conflict_do_update(
             index_elements=["username"],
-            set_=dict(
-                email=email,
-                role=role,
-                is_active=True,
-                password=hashed,
-            ),
+            set_={
+                "email": email,
+                "role": role,
+                "is_active": True,
+                "password": hashed,
+            },
         )
         .returning(User.__table__.c.id)
     )

@@ -74,11 +74,11 @@ def ensure_organizations_table() -> None:
                 """
             )
         )
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_organizations_org_type ON organizations (org_type)"))
         conn.execute(
-            text(
-                "CREATE INDEX IF NOT EXISTS ix_organizations_status ON organizations (status)"
-            )
+            text("CREATE INDEX IF NOT EXISTS ix_organizations_org_type ON organizations (org_type)")
+        )
+        conn.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_organizations_status ON organizations (status)")
         )
 
         # 2) User anchor column (nullable)
@@ -239,15 +239,9 @@ def enforce_organization_not_null() -> None:
     """Enforce NOT NULL on customer-owned artifacts after backfill."""
     with get_sql_engine().begin() as conn:
         conn.execute(
-            text(
-                "ALTER TABLE service_desk_tickets ALTER COLUMN organization_id SET NOT NULL"
-            )
+            text("ALTER TABLE service_desk_tickets ALTER COLUMN organization_id SET NOT NULL")
         )
-        conn.execute(
-            text(
-                "ALTER TABLE change_requests ALTER COLUMN organization_id SET NOT NULL"
-            )
-        )
+        conn.execute(text("ALTER TABLE change_requests ALTER COLUMN organization_id SET NOT NULL"))
 
 
 # --- CRUD helpers for Admin UI ---
@@ -394,4 +388,3 @@ def soft_delete_organization(org: Organization) -> Organization:
     org.status = "inactive"
     db.session.commit()
     return org
-

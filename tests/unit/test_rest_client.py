@@ -1,6 +1,5 @@
 """Unit tests for lib.rest_client.post_to_jsonplaceholder."""
 
-import pytest
 import responses
 
 from lib.rest_client import post_to_jsonplaceholder

@@ -67,6 +67,7 @@ from flask_app.routes.admin import bp as admin_bp
 from flask_app.routes.auth import bp as auth_bp
 from flask_app.routes.change_management import bp as change_management_bp
 from flask_app.routes.docs import bp as docs_bp
+
 # example features removed: example_api_form_bp and example_crud_bp
 from flask_app.routes.health import bp as health_bp
 from flask_app.routes.home import bp as home_bp
@@ -101,8 +102,7 @@ def create_app() -> Flask:
     secret_key = os.environ.get("SECRET_KEY")
     if not secret_key and not is_debug:
         raise RuntimeError(
-            "Missing SECRET_KEY in production mode. "
-            "Set SECRET_KEY environment variable."
+            "Missing SECRET_KEY in production mode. Set SECRET_KEY environment variable."
         )
     app.config["SECRET_KEY"] = secret_key or "dev-only-change-this-secret-key"
 
@@ -138,6 +138,7 @@ def create_app() -> Flask:
     @app.context_processor
     def inject_version():
         from lib.version import __version__
+
         return {"app_version": __version__}
 
     @app.context_processor
@@ -149,10 +150,10 @@ def create_app() -> Flask:
     @app.context_processor
     def inject_permission_flags():
         """Inject permission booleans for templates. Avoids hardcoded role lists in Jinja."""
-        role = getattr(current_user, "role",
-                       "viewer") if current_user.is_authenticated else "viewer"
-        unread_count = count_unread(
-            current_user.id) if current_user.is_authenticated else 0
+        role = (
+            getattr(current_user, "role", "viewer") if current_user.is_authenticated else "viewer"
+        )
+        unread_count = count_unread(current_user.id) if current_user.is_authenticated else 0
         return {
             "current_user_can_manage_docs": can_manage_docs(role),
             "current_user_is_staff": is_service_desk_staff(role),
@@ -177,9 +178,7 @@ def create_app() -> Flask:
         # SAMEORIGIN allows the Streamlit iframe on the same origin.
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         if not is_debug:
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     # ── Request timing logger ─────────────────────────────────────────────────
@@ -195,15 +194,13 @@ def create_app() -> Flask:
             app.config["SESSION_COOKIE_SECURE"] = explicit
             return
 
-        forwarded_proto = request.headers.get(
-            "X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
         req_secure = forwarded_proto == "https" if forwarded_proto else request.is_secure
         app.config["SESSION_COOKIE_SECURE"] = req_secure
 
     @app.after_request
     def _log_request(response):
-        duration_ms = (time.monotonic() - getattr(request,
-                       "_start_time", time.monotonic())) * 1000
+        duration_ms = (time.monotonic() - getattr(request, "_start_time", time.monotonic())) * 1000
         logger.debug(
             "%s %s → %d  (%.1f ms)",
             request.method,

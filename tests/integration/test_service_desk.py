@@ -1,12 +1,8 @@
 """Integration tests for the Service Desk blueprint."""
 
-import uuid
-
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app_db import User, db
-from app_db.models import ServiceDeskTicket
-from app_db.notifications import list_notifications
 
 
 def _ensure_user_at_id(user_id: int, *, role: str) -> None:
@@ -35,17 +31,16 @@ def _ensure_user_at_id(user_id: int, *, role: str) -> None:
         )
         .on_conflict_do_update(
             index_elements=["id"],
-            set_=dict(
-                role=role,
-                is_active=True,
-                password=hashed,
-            ),
+            set_={
+                "role": role,
+                "is_active": True,
+                "password": hashed,
+            },
         )
     )
     db.session.execute(stmt)
     db.session.commit()
     db.session.expire_all()
-
 
 
 def test_service_desk_requires_login(client):

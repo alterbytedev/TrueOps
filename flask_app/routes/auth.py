@@ -204,6 +204,7 @@ def profile():
         return redirect(url_for("home.index"))
 
     if request.method == "POST":
+
         def _blank_to_none(value: str | None) -> str | None:
             cleaned = (value or "").strip()
             return cleaned if cleaned else None

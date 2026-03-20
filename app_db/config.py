@@ -35,6 +35,7 @@ def build_database_uri() -> str:
         elif "&schema=" in database_url:
             # Handle case where it's not the only parameter
             import re
+
             database_url = re.sub(r"[&?]schema=[^&]*", "", database_url)
         return database_url
 
@@ -50,7 +51,4 @@ def build_database_uri() -> str:
             "DB_USER/DB_PASSWORD/DB_HOST/DB_PORT/DB_NAME."
         )
 
-    return (
-        f"postgresql+psycopg2://{db_user}:{db_password}"
-        f"@{db_host}:{db_port}/{db_name}"
-    )
+    return f"postgresql+psycopg2://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"

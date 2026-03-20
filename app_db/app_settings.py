@@ -7,7 +7,12 @@ from app_db.engine import get_sql_engine
 KEY_ALLOW_SIGNUP = "allow_signup"
 
 # Service Desk SLA target hours by priority (defaults)
-SLA_KEYS = ("sla_target_critical_hours", "sla_target_high_hours", "sla_target_medium_hours", "sla_target_low_hours")
+SLA_KEYS = (
+    "sla_target_critical_hours",
+    "sla_target_high_hours",
+    "sla_target_medium_hours",
+    "sla_target_low_hours",
+)
 SLA_DEFAULT_HOURS = {"critical": 4, "high": 8, "medium": 24, "low": 72}
 
 

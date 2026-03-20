@@ -43,8 +43,8 @@ from app_db.shift_scheduler_rules import (
     can_add_day_off,
     check_rule_violations,
     find_hourly_coverage_gaps,
-    get_shift_duration_minutes,
     get_iso_week_bounds,
+    get_shift_duration_minutes,
     is_night_shift,
     is_overnight_shift,
 )
@@ -71,7 +71,9 @@ def _staff_required(fn):
 def _manage_required(fn):
     """Decorator: require login and shift manage role (admin, change_approver_1, change_approver_2)."""
     return login_required(
-        role_required("admin", "change_approver_1", "change_approver_2", message="You cannot manage shifts.")(fn)
+        role_required(
+            "admin", "change_approver_1", "change_approver_2", message="You cannot manage shifts."
+        )(fn)
     )
 
 
@@ -174,8 +176,16 @@ def _parse_date(s: str | None) -> date | None:
 
 # Deterministic palette for operator colors (stable across reloads)
 _OPERATOR_COLORS = [
-    "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6",
-    "#ec4899", "#06b6d4", "#84cc16", "#f97316", "#6366f1",
+    "#3b82f6",
+    "#10b981",
+    "#f59e0b",
+    "#ef4444",
+    "#8b5cf6",
+    "#ec4899",
+    "#06b6d4",
+    "#84cc16",
+    "#f97316",
+    "#6366f1",
 ]
 
 
@@ -188,7 +198,18 @@ def _shift_color(template_id: int, template_color: str | None) -> str:
     """Return template color if set, else deterministic color from template_id."""
     if template_color and template_color.strip():
         return template_color.strip()
-    palette = ["#1d4ed8", "#047857", "#0040ff", "#b91c1c", "#6d28d9", "#be185d", "#0e7490", "#65a30d", "#c2410c", "#4f46e5"]
+    palette = [
+        "#1d4ed8",
+        "#047857",
+        "#0040ff",
+        "#b91c1c",
+        "#6d28d9",
+        "#be185d",
+        "#0e7490",
+        "#65a30d",
+        "#c2410c",
+        "#4f46e5",
+    ]
     return palette[template_id % len(palette)]
 
 
@@ -213,7 +234,9 @@ def index():
     """Shift scheduler index: calendar and list."""
     config = get_shift_config()
     templates = list_shift_templates()
-    assignable_users = get_assignable_users() if current_user and getattr(current_user, "id", None) else []
+    assignable_users = (
+        get_assignable_users() if current_user and getattr(current_user, "id", None) else []
+    )
     # Default date range: current week
     start = request.args.get("start")
     end = request.args.get("end")
@@ -226,9 +249,12 @@ def index():
     ).replace("/0/", "/__ID__/")
     # Initial week for stats fragment (current week if no range)
     from datetime import timedelta
+
     today = date.today()
     initial_start = (start_date or (today - timedelta(days=today.weekday()))).isoformat()
-    initial_end = (end_date or (today - timedelta(days=today.weekday()) + timedelta(days=6))).isoformat()
+    initial_end = (
+        end_date or (today - timedelta(days=today.weekday()) + timedelta(days=6))
+    ).isoformat()
     return render_template(
         "shift_scheduler/index.html",
         config=config,
@@ -563,7 +589,8 @@ def assignment_change(assignment_id: int):
         "shift_scheduler/assignment_change.html",
         assignment=a,
         templates=templates,
-        can_delete=getattr(current_user, "role", "viewer") in ("admin", "change_approver_1", "change_approver_2"),
+        can_delete=getattr(current_user, "role", "viewer")
+        in ("admin", "change_approver_1", "change_approver_2"),
     )
 
 
@@ -587,7 +614,8 @@ def fragment_assignment_change(assignment_id: int):
         "shift_scheduler/_fragment_assignment_change.html",
         assignment=a,
         templates=templates,
-        can_delete=getattr(current_user, "role", "viewer") in ("admin", "change_approver_1", "change_approver_2"),
+        can_delete=getattr(current_user, "role", "viewer")
+        in ("admin", "change_approver_1", "change_approver_2"),
     )
 
 
@@ -618,7 +646,9 @@ def delete_range():
         return redirect(url_for("shift_scheduler.index"))
 
     deleted = delete_assignments_in_range(start_date=start_date, end_date=end_date)
-    flash(f"Deleted {deleted} assignment{'s' if deleted != 1 else ''} from {start_date.isoformat()} to {end_date.isoformat()}.")
+    flash(
+        f"Deleted {deleted} assignment{'s' if deleted != 1 else ''} from {start_date.isoformat()} to {end_date.isoformat()}."
+    )
     return redirect(url_for("shift_scheduler.index"))
 
 
@@ -683,7 +713,10 @@ def auto_assign():
         if off_days_per_week > 6:
             off_days_per_week = 6
         fill_all_staff_each_day = request.form.get("fill_all_staff_each_day") == "1"
-        coverage_policy = request.form.get("coverage_policy", "coverage_first_soften").strip() or "coverage_first_soften"
+        coverage_policy = (
+            request.form.get("coverage_policy", "coverage_first_soften").strip()
+            or "coverage_first_soften"
+        )
         coverage_first_soften = coverage_policy == "coverage_first_soften"
 
         start_date = _parse_date(start_str)
@@ -760,14 +793,18 @@ def auto_assign():
             )
             details = list(result["errors"][:5])
             if len(result["errors"]) > 5:
-                details.append("More issues were found. Narrow the date range to review details week by week.")
+                details.append(
+                    "More issues were found. Narrow the date range to review details week by week."
+                )
             if warnings:
                 details.extend(warnings[:2])
             if diagnostics:
                 relaxed = [d for d in diagnostics if d.get("phase") == "fallback"]
                 if relaxed:
                     details.append(f"Coverage-first fallback was used {len(relaxed)} time(s).")
-            details.append("Tip: add more staff, reduce minimum people per shift, or lower off-days per week.")
+            details.append(
+                "Tip: add more staff, reduce minimum people per shift, or lower off-days per week."
+            )
             tone = "warning"
         elif warnings:
             msg = "Created {} assignments for {} users with staffing warnings.".format(
@@ -813,7 +850,9 @@ def auto_assign():
                     )
             tone = "warning"
         else:
-            msg = "Created {} assignments for {} users.".format(result["created_count"], result["user_count"])
+            msg = "Created {} assignments for {} users.".format(
+                result["created_count"], result["user_count"]
+            )
             details = []
             tone = "success"
         if request.headers.get("HX-Request"):
@@ -854,28 +893,33 @@ def api_assignments():
     if user_id_param is not None:
         assignments = [a for a in assignments if a.user_id == user_id_param]
     templates = {t.id: t for t in list_shift_templates()}
-    users = {u.id: u.username for u in User.query.filter(User.id.in_({a.user_id for a in assignments})).all()}
+    users = {
+        u.id: u.username
+        for u in User.query.filter(User.id.in_({a.user_id for a in assignments})).all()
+    }
     events = []
     for a in assignments:
         # Off-day: emitted as all-day event (handled in off-day branch below)
         if getattr(a, "is_off", False):
-            events.append({
-                "id": f"off-{a.id}",
-                "title": users.get(a.user_id, f"User {a.user_id}"),
-                "allDay": True,
-                "start": a.date.isoformat(),
-                "end": (a.date + timedelta(days=1)).isoformat(),
-                "backgroundColor": "#f4f4f5",
-                "classNames": ["fc-event-off"],
-                "extendedProps": {
-                    "assignmentId": a.id,
-                    "userId": a.user_id,
-                    "templateName": "OFF",
-                    "shiftLabel": "OFF",
-                    "shiftColor": "#64748b",
-                    "isOff": True,
-                },
-            })
+            events.append(
+                {
+                    "id": f"off-{a.id}",
+                    "title": users.get(a.user_id, f"User {a.user_id}"),
+                    "allDay": True,
+                    "start": a.date.isoformat(),
+                    "end": (a.date + timedelta(days=1)).isoformat(),
+                    "backgroundColor": "#f4f4f5",
+                    "classNames": ["fc-event-off"],
+                    "extendedProps": {
+                        "assignmentId": a.id,
+                        "userId": a.user_id,
+                        "templateName": "OFF",
+                        "shiftLabel": "OFF",
+                        "shiftColor": "#64748b",
+                        "isOff": True,
+                    },
+                }
+            )
             continue
         t = templates.get(a.shift_template_id) if a.shift_template_id else None
         if not t:
@@ -896,32 +940,39 @@ def api_assignments():
         # Overnight shift: emit two segments so month view shows continuation at start of next day (same color)
         if end_dt.date() > start_dt.date():
             midnight_after = datetime.combine(start_dt.date() + timedelta(days=1), time(0, 0))
-            events.append({
-                "id": str(a.id),
-                "title": users.get(a.user_id, f"User {a.user_id}"),
-                "start": start_dt.isoformat(),
-                "end": midnight_after.isoformat(),
-                "backgroundColor": _operator_color(a.user_id),
-                "extendedProps": {**base_props, "isContinuation": False},
-            })
-            events.append({
-                "id": f"{a.id}-cont",
-                "title": users.get(a.user_id, f"User {a.user_id}"),
-                "start": midnight_after.isoformat(),
-                "end": end_dt.isoformat(),
-                "backgroundColor": _operator_color(a.user_id),
-                "extendedProps": {**base_props, "isContinuation": True},
-            })
+            events.append(
+                {
+                    "id": str(a.id),
+                    "title": users.get(a.user_id, f"User {a.user_id}"),
+                    "start": start_dt.isoformat(),
+                    "end": midnight_after.isoformat(),
+                    "backgroundColor": _operator_color(a.user_id),
+                    "extendedProps": {**base_props, "isContinuation": False},
+                }
+            )
+            events.append(
+                {
+                    "id": f"{a.id}-cont",
+                    "title": users.get(a.user_id, f"User {a.user_id}"),
+                    "start": midnight_after.isoformat(),
+                    "end": end_dt.isoformat(),
+                    "backgroundColor": _operator_color(a.user_id),
+                    "extendedProps": {**base_props, "isContinuation": True},
+                }
+            )
         else:
-            events.append({
-                "id": str(a.id),
-                "title": users.get(a.user_id, f"User {a.user_id}"),
-                "start": start_dt.isoformat(),
-                "end": end_dt.isoformat(),
-                "backgroundColor": _operator_color(a.user_id),
-                "extendedProps": {**base_props},
-            })
+            events.append(
+                {
+                    "id": str(a.id),
+                    "title": users.get(a.user_id, f"User {a.user_id}"),
+                    "start": start_dt.isoformat(),
+                    "end": end_dt.isoformat(),
+                    "backgroundColor": _operator_color(a.user_id),
+                    "extendedProps": {**base_props},
+                }
+            )
     from flask import jsonify
+
     return jsonify(events)
 
 
@@ -934,6 +985,7 @@ def fragment_stats():
     end_date = _parse_date(request.args.get("end"))
     if start_date is None or end_date is None:
         from datetime import timedelta
+
         today = date.today()
         start_date = today - timedelta(days=today.weekday())
         end_date = start_date + timedelta(days=6)
@@ -971,7 +1023,9 @@ def fragment_analytics():
     if reference_month_date.month == 12:
         month_end = date(reference_month_date.year + 1, 1, 1) - timedelta(days=1)
     else:
-        month_end = date(reference_month_date.year, reference_month_date.month + 1, 1) - timedelta(days=1)
+        month_end = date(reference_month_date.year, reference_month_date.month + 1, 1) - timedelta(
+            days=1
+        )
     user_id_param = request.args.get("user_id", type=int)
     assignable_users = get_assignable_users()
     # Show violations only for operator roles
@@ -1039,8 +1093,13 @@ def fragment_analytics():
                         "type": "night_shift_limit",
                         "severity": "warning",
                         "message": f"{max_streak} consecutive night shifts; mandatory rest day recommended after shift {NIGHT_SHIFT_THRESHOLD}.",
-                        "affected_dates": [streak_end_date - timedelta(days=i) for i in range(max_streak)],
-                        "details": {"consecutive_nights": max_streak, "threshold": NIGHT_SHIFT_THRESHOLD},
+                        "affected_dates": [
+                            streak_end_date - timedelta(days=i) for i in range(max_streak)
+                        ],
+                        "details": {
+                            "consecutive_nights": max_streak,
+                            "threshold": NIGHT_SHIFT_THRESHOLD,
+                        },
                     }
                 )
 
@@ -1121,6 +1180,7 @@ def fragment_operator_week_summary():
     # Resolve usernames for display.
     user_ids = {a.user_id for a in assignments}
     from app_db.models import User as UserModel
+
     users = UserModel.query.filter(UserModel.id.in_(user_ids)).all() if user_ids else []
     usernames = {u.id: u.username for u in users}
 
@@ -1155,7 +1215,12 @@ def fragment_operator_week_summary():
         weeks.append({"start_date": w_start, "end_date": w_end, "rows": rows})
         cursor = cursor + timedelta(days=7)
 
-    return render_template("shift_scheduler/_fragment_operator_week_summary.html", weeks=weeks, month_start=month_start, month_end=month_end)
+    return render_template(
+        "shift_scheduler/_fragment_operator_week_summary.html",
+        weeks=weeks,
+        month_start=month_start,
+        month_end=month_end,
+    )
 
 
 @bp.route("/fragments/on-shift")

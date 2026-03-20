@@ -96,7 +96,9 @@ class Organization(db.Model):
     )
 
     def __repr__(self) -> str:
-        return f"<Organization id={self.id!r} display={self.org_id_display!r} type={self.org_type!r}>"
+        return (
+            f"<Organization id={self.id!r} display={self.org_id_display!r} type={self.org_type!r}>"
+        )
 
 
 class User(UserMixin, db.Model):
@@ -149,9 +151,7 @@ class ChangeRequest(db.Model):
     """A change management request that goes through a two-stage approval workflow."""
 
     __tablename__ = "change_requests"
-    __table_args__ = (
-        db.Index("ix_change_requests_updated_at_id", "updated_at", "id"),
-    )
+    __table_args__ = (db.Index("ix_change_requests_updated_at_id", "updated_at", "id"),)
 
     id: int = db.Column(db.Integer, primary_key=True)
     title: str = db.Column(db.String(200), nullable=False)
@@ -164,9 +164,7 @@ class ChangeRequest(db.Model):
     attachment_filename: str | None = db.Column(db.String(255), nullable=True)
     status: str = db.Column(db.String(32), nullable=False)
     created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
@@ -224,12 +222,8 @@ class ChangeRequestActivity(db.Model):
         index=True,
     )
     event_type: str = db.Column(db.String(32), nullable=False)
-    performed_by_id: int | None = db.Column(
-        db.Integer, db.ForeignKey("user.id"), nullable=True
-    )
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    performed_by_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     old_status: str | None = db.Column(db.String(32), nullable=True)
     new_status: str | None = db.Column(db.String(32), nullable=True)
     extra: str | None = db.Column(db.Text, nullable=True)  # e.g. rejection reason, notes
@@ -252,9 +246,7 @@ class ChangeRequestAttachment(db.Model):
     )
     stored_filename: str = db.Column(db.String(255), nullable=False)
     original_filename: str | None = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
     change_request = db.relationship("ChangeRequest", back_populates="attachments")
 
@@ -280,13 +272,9 @@ class ChangeRequestComment(db.Model):
     user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     body: str = db.Column(db.Text, nullable=False)
     is_internal: bool = db.Column(db.Boolean, nullable=False, default=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
-    change_request = db.relationship(
-        "ChangeRequest", back_populates="comments"
-    )
+    change_request = db.relationship("ChangeRequest", back_populates="comments")
     attachments = db.relationship(
         "ChangeRequestCommentAttachment",
         back_populates="comment",
@@ -311,13 +299,9 @@ class ChangeRequestCommentAttachment(db.Model):
     )
     stored_filename: str = db.Column(db.String(255), nullable=False)
     original_filename: str | None = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
-    comment = db.relationship(
-        "ChangeRequestComment", back_populates="attachments"
-    )
+    comment = db.relationship("ChangeRequestComment", back_populates="attachments")
 
     def __repr__(self) -> str:
         return f"<ChangeRequestCommentAttachment id={self.id} comment_id={self.comment_id} file={self.stored_filename!r}>"
@@ -327,9 +311,7 @@ class ServiceDeskTicket(db.Model):
     """An incident/request/ticket tracked by the Service Desk area."""
 
     __tablename__ = "service_desk_tickets"
-    __table_args__ = (
-        db.Index("ix_service_desk_tickets_updated_at_id", "updated_at", "id"),
-    )
+    __table_args__ = (db.Index("ix_service_desk_tickets_updated_at_id", "updated_at", "id"),)
 
     id: int = db.Column(db.Integer, primary_key=True)
     type: str = db.Column(db.String(20), nullable=False, default="incident")
@@ -369,9 +351,7 @@ class ServiceDeskTicket(db.Model):
         backref="ticket",
         cascade="all, delete-orphan",
     )
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
@@ -409,9 +389,7 @@ class ServiceDeskAttachment(db.Model):
     )
     stored_filename: str = db.Column(db.String(255), nullable=False)
     original_filename: str | None = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
     ticket = db.relationship("ServiceDeskTicket", back_populates="attachments")
 
@@ -427,7 +405,10 @@ class ServiceDeskPendingLog(db.Model):
 
     id: int = db.Column(db.Integer, primary_key=True)
     ticket_id: int = db.Column(
-        db.Integer, db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer,
+        db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     reason: str = db.Column(db.Text, nullable=False)
     paused_at = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -451,19 +432,11 @@ class ServiceDeskActivityLog(db.Model):
         index=True,
     )
     event_type: str = db.Column(db.String(20), nullable=False)  # 'assignment' | 'status_change'
-    performed_by_id: int | None = db.Column(
-        db.Integer, db.ForeignKey("user.id"), nullable=True
-    )
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    performed_by_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     # Assignment fields (nullable when event_type != 'assignment')
-    old_assignee_id: int | None = db.Column(
-        db.Integer, db.ForeignKey("user.id"), nullable=True
-    )
-    new_assignee_id: int | None = db.Column(
-        db.Integer, db.ForeignKey("user.id"), nullable=True
-    )
+    old_assignee_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    new_assignee_id: int | None = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     # Status fields (nullable when event_type != 'status_change')
     old_status: str | None = db.Column(db.String(32), nullable=True)
     new_status: str | None = db.Column(db.String(32), nullable=True)
@@ -487,13 +460,9 @@ class ServiceDeskCommentAttachment(db.Model):
     )
     stored_filename: str = db.Column(db.String(255), nullable=False)
     original_filename: str | None = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
-    comment = db.relationship(
-        "ServiceDeskComment", back_populates="attachments"
-    )
+    comment = db.relationship("ServiceDeskComment", back_populates="attachments")
 
     def __repr__(self) -> str:
         return f"<ServiceDeskCommentAttachment id={self.id} comment_id={self.comment_id} file={self.stored_filename!r}>"
@@ -509,14 +478,15 @@ class ServiceDeskComment(db.Model):
 
     id: int = db.Column(db.Integer, primary_key=True)
     ticket_id: int = db.Column(
-        db.Integer, db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer,
+        db.ForeignKey("service_desk_tickets.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     body: str = db.Column(db.Text, nullable=False)
     is_internal: bool = db.Column(db.Boolean, nullable=False, default=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
     attachments = db.relationship(
         "ServiceDeskCommentAttachment",
@@ -540,9 +510,7 @@ class DocumentationPage(db.Model):
     content_html: str = db.Column(db.Text, nullable=False)
     tags_csv: str | None = db.Column(db.String(500), nullable=True)
     created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
@@ -565,9 +533,7 @@ class UserTodoItem(db.Model):
     text: str = db.Column(db.String(500), nullable=False)
     completed: bool = db.Column(db.Boolean, default=False, nullable=False)
     sort_order: int = db.Column(db.Integer, default=0, nullable=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
     def __repr__(self) -> str:
         return f"<UserTodoItem id={self.id} user_id={self.user_id} completed={self.completed}>"
@@ -582,9 +548,7 @@ class UserNotepad(db.Model):
     user_id: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     title: str = db.Column(db.String(200), nullable=False)
     content: str = db.Column(db.Text, nullable=False, default="")
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True),
         server_default=db.func.now(),
@@ -606,7 +570,9 @@ class UserNotification(db.Model):
     )
 
     id: int = db.Column(db.Integer, primary_key=True)
-    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    user_id: int = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False
+    )
     notification_type: str = db.Column(db.String(32), nullable=False)
     title: str = db.Column(db.String(200), nullable=False)
     body: str | None = db.Column(db.Text, nullable=True)
@@ -614,9 +580,7 @@ class UserNotification(db.Model):
     source_type: str | None = db.Column(db.String(20), nullable=True)
     source_id: int | None = db.Column(db.Integer, nullable=True)
     is_read: bool = db.Column(db.Boolean, nullable=False, default=False)
-    created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False
-    )
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), nullable=False)
 
     user = db.relationship("User", backref="notifications")
 
@@ -684,7 +648,9 @@ class ShiftAssignment(db.Model):
     )
 
     id: int = db.Column(db.Integer, primary_key=True)
-    user_id: int = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: int = db.Column(
+        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     shift_template_id: int | None = db.Column(
         db.Integer,
         db.ForeignKey("shift_templates.id", ondelete="CASCADE"),
@@ -695,7 +661,9 @@ class ShiftAssignment(db.Model):
     is_off: bool = db.Column(db.Boolean, nullable=False, default=False)
     created_by: int = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     created_at = db.Column(
-        db.DateTime(timezone=True), server_default=db.func.now(), nullable=False,
+        db.DateTime(timezone=True),
+        server_default=db.func.now(),
+        nullable=False,
     )
 
     user = db.relationship("User", foreign_keys=[user_id])

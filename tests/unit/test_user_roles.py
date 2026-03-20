@@ -1,7 +1,5 @@
 """Unit tests for app_db.user_roles."""
 
-import pytest
-
 from app_db.user_roles import (
     can_approve_change_stage1,
     can_approve_change_stage2,

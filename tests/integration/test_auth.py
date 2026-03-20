@@ -4,8 +4,6 @@ Tests login, signup, logout, and change-password flows using the Flask test
 client. CSRF is disabled in the test app fixture (see conftest.py).
 """
 
-import pytest
-
 
 class TestLogin:
     def test_login_page_renders(self, client):
@@ -40,6 +38,7 @@ class TestLogin:
 class TestSignup:
     def test_signup_page_renders_when_enabled(self, client, app):
         from app_db.app_settings import set_allow_signup
+
         with app.app_context():
             set_allow_signup(True)
         resp = client.get("/signup")
@@ -47,6 +46,7 @@ class TestSignup:
 
     def test_signup_redirects_when_disabled(self, client, app):
         from app_db.app_settings import set_allow_signup
+
         with app.app_context():
             set_allow_signup(False)
         resp = client.get("/signup", follow_redirects=False)
@@ -54,6 +54,7 @@ class TestSignup:
 
     def test_signup_post_missing_username_flashes_error(self, client, app):
         from app_db.app_settings import set_allow_signup
+
         with app.app_context():
             set_allow_signup(True)
         resp = client.post(
@@ -66,6 +67,7 @@ class TestSignup:
 
     def test_signup_post_weak_password_flashes_error(self, client, app):
         from app_db.app_settings import set_allow_signup
+
         with app.app_context():
             set_allow_signup(True)
         resp = client.post(
@@ -101,7 +103,11 @@ class TestChangePassword:
     def test_change_password_post_empty_current_password(self, logged_in_admin_client):
         resp = logged_in_admin_client.post(
             "/change-password",
-            data={"current_password": "", "new_password": "NewPass1", "confirm_password": "NewPass1"},
+            data={
+                "current_password": "",
+                "new_password": "NewPass1",
+                "confirm_password": "NewPass1",
+            },
             follow_redirects=True,
         )
         assert resp.status_code == 200

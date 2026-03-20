@@ -10,13 +10,13 @@ from app_db.docs import (
 )
 from app_db.engine import get_sql_engine
 from app_db.home import (
+    count_changes_for_status_board,
     count_my_change_requests,
     count_my_open_tickets,
     count_open_tickets_assigned_to,
     count_pending_approvals_for,
     count_unassigned_open_tickets,
     get_upcoming_events,
-    count_changes_for_status_board,
 )
 from app_db.models import (
     ChangeRequest,

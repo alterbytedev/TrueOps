@@ -161,9 +161,7 @@ def _handle_attachment_upload(field_name: str = "attachments"):
         stored_name = f"{uuid.uuid4().hex}{ext}"
         dest = get_service_desk_attachments_dir() / stored_name
         file.save(dest)
-        attachments.append(
-            {"stored_filename": stored_name, "original_filename": original_name}
-        )
+        attachments.append({"stored_filename": stored_name, "original_filename": original_name})
     return attachments
 
 
@@ -254,19 +252,19 @@ def _service_desk_list_context():
     )
 
     user_ids = {
-        ticket.requester_id
-        for ticket in result["items"]
-        if ticket.requester_id is not None
-    } | {
-        ticket.assignee_id for ticket in result["items"] if ticket.assignee_id
-    }
+        ticket.requester_id for ticket in result["items"] if ticket.requester_id is not None
+    } | {ticket.assignee_id for ticket in result["items"] if ticket.assignee_id}
     users = (
         {user.id: user.username for user in User.query.filter(User.id.in_(user_ids)).all()}
         if user_ids
         else {}
     )
 
-    org_ids = {ticket.organization_id for ticket in result["items"] if getattr(ticket, "organization_id", None)}
+    org_ids = {
+        ticket.organization_id
+        for ticket in result["items"]
+        if getattr(ticket, "organization_id", None)
+    }
     orgs = (
         {org.id: org for org in Organization.query.filter(Organization.id.in_(org_ids)).all()}
         if org_ids
@@ -397,7 +395,9 @@ def create():
         available_categories=get_all_categories(),
         preselected_type=preselected_type,
         internal_org_id=get_internal_org_id(),
-        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+        organizations=Organization.query.order_by(
+            Organization.org_type.asc(), Organization.org_id_display.asc()
+        ).all(),
     )
 
 
@@ -460,16 +460,18 @@ def view(ticket_id: int):
         }
     ]
     for entry in activity_log:
-        timeline_events.append({
-            "event_type": entry.event_type,
-            "created_at": entry.created_at,
-            "performed_by_id": entry.performed_by_id,
-            "old_assignee_id": entry.old_assignee_id,
-            "new_assignee_id": entry.new_assignee_id,
-            "old_status": entry.old_status,
-            "new_status": entry.new_status,
-            "extra": entry.extra,
-        })
+        timeline_events.append(
+            {
+                "event_type": entry.event_type,
+                "created_at": entry.created_at,
+                "performed_by_id": entry.performed_by_id,
+                "old_assignee_id": entry.old_assignee_id,
+                "new_assignee_id": entry.new_assignee_id,
+                "old_status": entry.old_status,
+                "new_status": entry.new_status,
+                "extra": entry.extra,
+            }
+        )
     timeline_events.sort(key=lambda x: x["created_at"])
 
     active_seconds = compute_current_active_seconds(ticket)
@@ -575,7 +577,9 @@ def edit(ticket_id: int):
         statuses=VALID_STATUSES,
         available_categories=get_all_categories(),
         internal_org_id=get_internal_org_id(),
-        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+        organizations=Organization.query.order_by(
+            Organization.org_type.asc(), Organization.org_id_display.asc()
+        ).all(),
     )
 
 
@@ -644,6 +648,7 @@ def comment(ticket_id: int):
         if comment_files:
             add_comment_attachments(new_comment.id, comment_files)
         from app_db.base import db
+
         ticket.updated_at = datetime.now(timezone.utc)
         db.session.commit()
     flash("Comment added.")
@@ -714,4 +719,3 @@ def attachment(filename: str):
     if not current_user.is_authenticated:
         return redirect(url_for("auth.login", next=request.url))
     return _serve_attachment(filename)
-

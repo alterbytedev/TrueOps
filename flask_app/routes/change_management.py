@@ -73,13 +73,13 @@ bp = Blueprint("change_management", __name__)
 ALLOWED_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt"}
 MAX_ATTACHMENT_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 ATTACHMENT_MIME_TYPES = {
-    ".pdf":  "application/pdf",
-    ".doc":  "application/msword",
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ".xls":  "application/vnd.ms-excel",
+    ".xls": "application/vnd.ms-excel",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ".md":   "text/markdown",
-    ".txt":  "text/plain",
+    ".md": "text/markdown",
+    ".txt": "text/plain",
 }
 SEVERITY_CHOICES = ("low", "medium", "high")
 
@@ -136,14 +136,30 @@ def _handle_attachment_uploads():
         stored_name = f"{uuid.uuid4().hex}{ext}"
         dest = get_change_management_attachments_dir() / stored_name
         f.save(dest)
-        results.append({
-            "stored_filename": stored_name,
-            "original_filename": f.filename
-        })
+        results.append({"stored_filename": stored_name, "original_filename": f.filename})
     return results
 
 
-COMMENT_ATTACHMENT_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".md", ".txt", ".json", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".zip", ".rar", ".7z", ".tar", ".gz"}
+COMMENT_ATTACHMENT_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".md",
+    ".txt",
+    ".json",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".webp",
+    ".zip",
+    ".rar",
+    ".7z",
+    ".tar",
+    ".gz",
+}
 
 
 def _handle_comment_attachment_upload():
@@ -167,10 +183,7 @@ def _handle_comment_attachment_upload():
         stored_name = f"{uuid.uuid4().hex}{ext}"
         dest = get_change_management_attachments_dir() / stored_name
         f.save(dest)
-        results.append({
-            "stored_filename": stored_name,
-            "original_filename": f.filename
-        })
+        results.append({"stored_filename": stored_name, "original_filename": f.filename})
     return results
 
 
@@ -310,7 +323,9 @@ def create():
     return render_template(
         "change_management/create.html",
         internal_org_id=get_internal_org_id(),
-        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+        organizations=Organization.query.order_by(
+            Organization.org_type.asc(), Organization.org_id_display.asc()
+        ).all(),
     )
 
 
@@ -329,26 +344,34 @@ def view(request_id: int):
     # Multifile attachments
     for att in cr.attachments:
         token = _generate_attachment_token(att.stored_filename)
-        attachments_data.append({
-            "id": att.id,
-            "filename": att.stored_filename,
-            "label": att.original_filename or att.stored_filename,
-            "url": url_for("change_management.attachment", filename=att.stored_filename, token=token),
-            "is_pdf": att.stored_filename.lower().endswith(".pdf")
-        })
+        attachments_data.append(
+            {
+                "id": att.id,
+                "filename": att.stored_filename,
+                "label": att.original_filename or att.stored_filename,
+                "url": url_for(
+                    "change_management.attachment", filename=att.stored_filename, token=token
+                ),
+                "is_pdf": att.stored_filename.lower().endswith(".pdf"),
+            }
+        )
 
     # Backward compatibility: only use legacy attachment_filename when there are no
     # rows in change_request_attachments (old CRs). Otherwise we'd show the same file
     # twice (once with original filename from the table, once with stored name from legacy).
     if not attachments_data and cr.attachment_filename:
         token = _generate_attachment_token(cr.attachment_filename)
-        attachments_data.append({
-            "id": None,
-            "filename": cr.attachment_filename,
-            "label": cr.attachment_filename,
-            "url": url_for("change_management.attachment", filename=cr.attachment_filename, token=token),
-            "is_pdf": cr.attachment_filename.lower().endswith(".pdf")
-        })
+        attachments_data.append(
+            {
+                "id": None,
+                "filename": cr.attachment_filename,
+                "label": cr.attachment_filename,
+                "url": url_for(
+                    "change_management.attachment", filename=cr.attachment_filename, token=token
+                ),
+                "is_pdf": cr.attachment_filename.lower().endswith(".pdf"),
+            }
+        )
 
     # For inline preview, we pick the first PDF if any
     preview_attachment = next((a for a in attachments_data if a["is_pdf"]), None)
@@ -368,14 +391,16 @@ def view(request_id: int):
     else:
         timeline_events = []
         for entry in activity_log:
-            timeline_events.append({
-                "event_type": entry.event_type,
-                "created_at": entry.created_at,
-                "performed_by_id": entry.performed_by_id,
-                "old_status": entry.old_status,
-                "new_status": entry.new_status,
-                "extra": entry.extra,
-            })
+            timeline_events.append(
+                {
+                    "event_type": entry.event_type,
+                    "created_at": entry.created_at,
+                    "performed_by_id": entry.performed_by_id,
+                    "old_status": entry.old_status,
+                    "new_status": entry.new_status,
+                    "extra": entry.extra,
+                }
+            )
 
     # Fetch comments
     comments = list_comments(request_id)
@@ -388,11 +413,15 @@ def view(request_id: int):
     comment_attachments = {}
     for att in list_comment_attachments_for_request(request_id):
         token = _generate_attachment_token(att.stored_filename)
-        comment_attachments.setdefault(att.comment_id, []).append({
-            "url": url_for("change_management.attachment", filename=att.stored_filename, token=token),
-            "label": att.original_filename or att.stored_filename,
-            "created_at": att.created_at,
-        })
+        comment_attachments.setdefault(att.comment_id, []).append(
+            {
+                "url": url_for(
+                    "change_management.attachment", filename=att.stored_filename, token=token
+                ),
+                "label": att.original_filename or att.stored_filename,
+                "created_at": att.created_at,
+            }
+        )
 
     # Collect all user IDs involved for user_map
     user_ids = {cr.created_by, cr.approved_by_1, cr.approved_by_2, cr.rejected_by}
@@ -484,7 +513,9 @@ def edit(request_id: int):
         "change_management/edit.html",
         cr=cr,
         internal_org_id=get_internal_org_id(),
-        organizations=Organization.query.order_by(Organization.org_type.asc(), Organization.org_id_display.asc()).all(),
+        organizations=Organization.query.order_by(
+            Organization.org_type.asc(), Organization.org_id_display.asc()
+        ).all(),
     )
 
 
@@ -507,6 +538,7 @@ def delete(request_id: int):
 @login_required
 def delete_attachment(attachment_id: int):
     from app_db.models import ChangeRequestAttachment
+
     att = ChangeRequestAttachment.query.get(attachment_id)
     if not att:
         flash("Attachment not found.")
@@ -559,7 +591,11 @@ def delete_comment_route(request_id: int, comment_id: int):
         return redirect(url_for("change_management.index"))
 
     comment_obj = get_comment_by_id(comment_id)
-    if not comment_obj or comment_obj.change_request_id != request_id or comment_obj.user_id != current_user.id:
+    if (
+        not comment_obj
+        or comment_obj.change_request_id != request_id
+        or comment_obj.user_id != current_user.id
+    ):
         flash("Comment not found or you cannot delete it.")
         return redirect(url_for("change_management.view", request_id=request_id))
 
@@ -570,7 +606,11 @@ def delete_comment_route(request_id: int, comment_id: int):
 
 @bp.route("/change-management/approve1/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("change_approver_1", "admin", message="Access denied: change approver (stage 1) or admin required.")
+@role_required(
+    "change_approver_1",
+    "admin",
+    message="Access denied: change approver (stage 1) or admin required.",
+)
 def approve1(request_id: int):
     cr = db_approve1(request_id, current_user.id)
     if not cr:
@@ -582,7 +622,11 @@ def approve1(request_id: int):
 
 @bp.route("/change-management/approve2/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("change_approver_2", "admin", message="Access denied: change approver (stage 2) or admin required.")
+@role_required(
+    "change_approver_2",
+    "admin",
+    message="Access denied: change approver (stage 2) or admin required.",
+)
 def approve2(request_id: int):
     cr = db_approve2(request_id, current_user.id)
     if not cr:
@@ -594,7 +638,11 @@ def approve2(request_id: int):
 
 @bp.route("/change-management/reject1/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("change_approver_1", "admin", message="Access denied: change approver (stage 1) or admin required.")
+@role_required(
+    "change_approver_1",
+    "admin",
+    message="Access denied: change approver (stage 1) or admin required.",
+)
 def reject1(request_id: int):
     reason = (request.form.get("rejection_reason") or "").strip()
     if not reason:
@@ -610,7 +658,11 @@ def reject1(request_id: int):
 
 @bp.route("/change-management/reject2/<int:request_id>", methods=["POST"])
 @login_required
-@role_required("change_approver_2", "admin", message="Access denied: change approver (stage 2) or admin required.")
+@role_required(
+    "change_approver_2",
+    "admin",
+    message="Access denied: change approver (stage 2) or admin required.",
+)
 def reject2(request_id: int):
     reason = (request.form.get("rejection_reason") or "").strip()
     if not reason:
@@ -632,13 +684,17 @@ def mark_complete(request_id: int):
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
     if not _can_mark_complete(cr, current_user):
-        flash("Access denied: only creator, admin, approval1, or approval2 can mark approved requests as resolved.")
+        flash(
+            "Access denied: only creator, admin, approval1, or approval2 can mark approved requests as resolved."
+        )
         return redirect(url_for("change_management.view", request_id=request_id))
     completion_notes = (request.form.get("completion_notes") or "").strip()
     if not completion_notes:
         flash("Completion notes are required when marking as resolved.")
         return redirect(url_for("change_management.view", request_id=request_id))
-    result = mark_change_request_complete(request_id, user_id=current_user.id, completion_notes=completion_notes)
+    result = mark_change_request_complete(
+        request_id, user_id=current_user.id, completion_notes=completion_notes
+    )
     if not result:
         flash("Cannot mark resolved: invalid request or status is not Approved - Second Approval.")
     else:
@@ -654,7 +710,9 @@ def close(request_id: int):
         flash("Change request not found.")
         return redirect(url_for("change_management.index"))
     if not _can_close(cr, current_user):
-        flash("Access denied: only creator, admin, approval1, or approval2 can close resolved requests.")
+        flash(
+            "Access denied: only creator, admin, approval1, or approval2 can close resolved requests."
+        )
         return redirect(url_for("change_management.view", request_id=request_id))
     result = close_change_request(request_id, user_id=current_user.id)
     if not result:

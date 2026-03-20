@@ -1,8 +1,8 @@
 import argparse
 import sys
 
-from flask_server import app
 from app_db.docs_attachments import cleanup_orphaned_files
+from flask_server import app
 
 
 def main():

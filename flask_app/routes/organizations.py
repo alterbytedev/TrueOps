@@ -46,7 +46,11 @@ def organizations_index():
     per_page = request.args.get("per_page", type=int, default=25)
 
     org_result = list_organizations(
-        search=search, org_type=org_type if org_type else None, status=status if status else None, page=page, per_page=per_page
+        search=search,
+        org_type=org_type if org_type else None,
+        status=status if status else None,
+        page=page,
+        per_page=per_page,
     )
     internal_org_id = get_internal_org_id()
 
@@ -92,7 +96,11 @@ def fragment_list():
     per_page = request.args.get("per_page", type=int, default=25)
 
     org_result = list_organizations(
-        search=search, org_type=org_type if org_type else None, status=status if status else None, page=page, per_page=per_page
+        search=search,
+        org_type=org_type if org_type else None,
+        status=status if status else None,
+        page=page,
+        per_page=per_page,
     )
 
     return render_template(
@@ -108,7 +116,6 @@ def fragment_list():
         org_type=org_type,
         status=status,
     )
-
 
 
 @bp.route("/organizations/create", methods=["GET", "POST"])
@@ -306,4 +313,3 @@ def organizations_delete(org_id: str):
 
     flash(f"Organization {org.org_id_display} set to inactive.")
     return redirect(url_for("organizations.organizations_index"))
-

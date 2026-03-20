@@ -39,6 +39,20 @@ All new Flask feature pages **must follow** [templates/change_management/create.
 - Responsive: collapse at `@media (max-width: 960px)`
 - **Content width**: Full-width only. Container `max-width: 100%`, `padding: var(--content-padding)`; nested containers have padding removed. See §8.5 "Feature page CSS pattern" and [static/css/change_management.css](static/css/change_management.css) lines 667–698.
 
+### 1.3) Testing Mandatory (Strict)
+
+- **New features**: Every new feature MUST include a new unit test file (e.g., `tests/unit/test_<feature>.py`).
+- **Integration tests**: Add integration tests only if needed for complex multi-component flows.
+- **Quality over quantity**: Prioritize important tests (critical paths, key business logic) over a high volume of low-value tests.
+- **Zero tolerance**: Run `pytest tests/ -v` and ensure **zero failures** and **zero warnings**.
+- **Adjustment**: If a test fails or triggers a warning, you MUST adjust either the feature code or the test itself (if the test logic is incorrect) until the output is completely clean.
+
+### 1.4) Linting & Formatting Mandatory (Strict)
+
+- **Standard**: Use `ruff` for both linting and formatting.
+- **Rule**: Run `ruff check .` and `ruff format . --check` and ensure **zero errors**.
+- **Zero tolerance**: No linting errors or formatting inconsistencies are allowed. You MUST fix all issues reported by `ruff` before finishing the task.
+
 ---
 
 ## 2) System Snapshot
@@ -412,7 +426,15 @@ Copy from [static/css/change_management.css](static/css/change_management.css) l
 python3 -m compileall -q app_db flask_app flask_server.py scripts
 ```
 
-**Tests**: `pytest` when available
+**Code Quality**:
+- ✅ `ruff check .` passes with zero issues
+- ✅ `ruff format . --check` passes (code is formatted correctly)
+
+**Tests**: `pytest tests/ -v`
+- ✅ New unit test file created for the feature (e.g., `tests/unit/test_<feature>.py`)
+- ✅ Integration tests added if needed
+- ✅ Coverage focused on critical logic and important edge cases
+- ✅ **Zero failures** and **Zero warnings** in `pytest` output
 
 Test hygiene: keep `pytest` output warning-free. If you see SQLAlchemy `LegacyAPIWarning` about `Query.get()`, fix production code to use `db.session.get(Model, pk)` / `Session.get(...)` (do not suppress warnings in tests).
 

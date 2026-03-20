@@ -37,7 +37,17 @@ def _extract_references_from_html(content_html: str) -> set[str]:
             break
         begin = idx + len(ATTACHMENT_REF_TOKEN)
         end = begin
-        while end < len(html) and html[end] not in {'"', "'", "?", "#", "<", " ", "\\n", "\\r", "\\t"}:
+        while end < len(html) and html[end] not in {
+            '"',
+            "'",
+            "?",
+            "#",
+            "<",
+            " ",
+            "\\n",
+            "\\r",
+            "\\t",
+        }:
             end += 1
         filename = Path(html[begin:end]).name
         if filename:
@@ -125,7 +135,9 @@ def cleanup_orphaned_files(
                 destination = get_trash_dir() / f"{label}_{file_path.name}"
                 counter = 2
                 while destination.exists():
-                    destination = get_trash_dir() / f"{label}_{file_path.stem}_{counter}{file_path.suffix}"
+                    destination = (
+                        get_trash_dir() / f"{label}_{file_path.stem}_{counter}{file_path.suffix}"
+                    )
                     counter += 1
                 shutil.move(str(file_path), str(destination))
                 moved.append(orphan_key)

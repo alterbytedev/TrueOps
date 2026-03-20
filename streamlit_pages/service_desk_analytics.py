@@ -12,6 +12,7 @@ from app_db.app_settings import get_sla_target_hours
 # Data Loading Functions
 # ==========================================
 
+
 @st.cache_data(ttl=60)
 def load_ticket_data():
     engine = get_sql_engine()
@@ -30,20 +31,21 @@ def load_ticket_data():
 
     # Pre-process dates
     date_cols = [
-        'created_at',
-        'updated_at',
-        'due_at',
-        'resolved_at',
-        'closed_at',
-        'escalated_at',
-        'timer_started_at',
-        'timer_paused_at',
+        "created_at",
+        "updated_at",
+        "due_at",
+        "resolved_at",
+        "closed_at",
+        "escalated_at",
+        "timer_started_at",
+        "timer_paused_at",
     ]
     for col in date_cols:
         if col in df.columns:
             df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
 
     return df
+
 
 @st.cache_data(ttl=60)
 def load_engagement_data():
@@ -67,6 +69,7 @@ def load_engagement_data():
 
     return df_comments, df_pending
 
+
 # ==========================================
 # UI Layout
 # ==========================================
@@ -75,7 +78,7 @@ col_title, col_refresh = st.columns([0.8, 0.2])
 with col_title:
     st.title("Service Desk Analytics")
 with col_refresh:
-    st.write("") # vertical spacing
+    st.write("")  # vertical spacing
     if st.button("🔄 Refresh"):
         st.cache_data.clear()
         st.rerun()
@@ -205,7 +208,9 @@ def _compute_sla_state_from_row(row: pd.Series) -> dict:
 
     # Incident SLA (priority-based target hours + accumulated/live active seconds)
     accumulated_active_seconds = row.get("accumulated_active_seconds")
-    base_elapsed = int(accumulated_active_seconds) if not _is_missing(accumulated_active_seconds) else 0
+    base_elapsed = (
+        int(accumulated_active_seconds) if not _is_missing(accumulated_active_seconds) else 0
+    )
 
     target_seconds = _get_sla_target_seconds(row.get("priority"))
 
@@ -223,8 +228,10 @@ def _compute_sla_state_from_row(row: pd.Series) -> dict:
 
     remaining_seconds = target_seconds - elapsed_seconds
     breached = elapsed_seconds >= target_seconds
-    at_risk = (not breached) and (remaining_seconds >= 0) and (
-        remaining_seconds < SLA_INCIDENT_AT_RISK_RATIO * target_seconds
+    at_risk = (
+        (not breached)
+        and (remaining_seconds >= 0)
+        and (remaining_seconds < SLA_INCIDENT_AT_RISK_RATIO * target_seconds)
     )
 
     return {
@@ -282,15 +289,17 @@ st.subheader("Key Performance Indicators")
 col1, col2, col3, col4, col5 = st.columns(5)
 
 total_tickets = len(df)
-open_tickets = len(df[df['status'].isin(['open', 'in_progress', 'pending'])])
-resolved_tickets = len(df[df['status'].isin(['resolved', 'closed'])])
+open_tickets = len(df[df["status"].isin(["open", "in_progress", "pending"])])
+resolved_tickets = len(df[df["status"].isin(["resolved", "closed"])])
 breached_sla = breached_count
 
 # Avg resolution time for resolved tickets (in hours)
-resolved_df = df[df['resolved_at'].notnull()].copy()
+resolved_df = df[df["resolved_at"].notnull()].copy()
 if not resolved_df.empty:
-    resolved_df['res_time_hrs'] = (resolved_df['resolved_at'] - resolved_df['created_at']).dt.total_seconds() / 3600
-    avg_res_time = resolved_df['res_time_hrs'].mean()
+    resolved_df["res_time_hrs"] = (
+        resolved_df["resolved_at"] - resolved_df["created_at"]
+    ).dt.total_seconds() / 3600
+    avg_res_time = resolved_df["res_time_hrs"].mean()
 else:
     avg_res_time = 0
 
@@ -307,35 +316,61 @@ c1, c2, c3 = st.columns(3)
 
 with c1:
     st.write("**Status Distribution**")
-    status_counts = df['status'].value_counts().reset_index()
-    fig_status = px.pie(status_counts, values='count', names='status', hole=0.4,
-                         color_discrete_sequence=px.colors.qualitative.Safe)
+    status_counts = df["status"].value_counts().reset_index()
+    fig_status = px.pie(
+        status_counts,
+        values="count",
+        names="status",
+        hole=0.4,
+        color_discrete_sequence=px.colors.qualitative.Safe,
+    )
     fig_status.update_layout(margin={"t": 0, "b": 0, "l": 0, "r": 0}, height=300)
     st.plotly_chart(fig_status, use_container_width=True)
 
 with c2:
     st.write("**Priority Distribution**")
-    priority_order = ['critical', 'high', 'medium', 'low']
-    priority_counts = df['priority'].value_counts().reindex(priority_order).fillna(0).reset_index()
-    fig_priority = px.bar(priority_counts, x='priority', y='count',
-                           color='priority',
-                           color_discrete_map={'critical': '#d62728', 'high': '#ff7f0e', 'medium': '#1f77b4', 'low': '#2ca02c'})
-    fig_priority.update_layout(margin={"t": 0, "b": 0, "l": 0, "r": 0}, height=300, showlegend=False)
+    priority_order = ["critical", "high", "medium", "low"]
+    priority_counts = df["priority"].value_counts().reindex(priority_order).fillna(0).reset_index()
+    fig_priority = px.bar(
+        priority_counts,
+        x="priority",
+        y="count",
+        color="priority",
+        color_discrete_map={
+            "critical": "#d62728",
+            "high": "#ff7f0e",
+            "medium": "#1f77b4",
+            "low": "#2ca02c",
+        },
+    )
+    fig_priority.update_layout(
+        margin={"t": 0, "b": 0, "l": 0, "r": 0}, height=300, showlegend=False
+    )
     st.plotly_chart(fig_priority, use_container_width=True)
 
 with c3:
     st.write("**Type Distribution**")
     # Map type values to display labels
     df_type = df.copy()
-    df_type['type_label'] = df_type['type'].map({
-        'incident': 'Incident',
-        'request': 'Service Request',
-        'ticket': 'Incident' # Legacy mapping
-    }).fillna('Incident')
+    df_type["type_label"] = (
+        df_type["type"]
+        .map(
+            {
+                "incident": "Incident",
+                "request": "Service Request",
+                "ticket": "Incident",  # Legacy mapping
+            }
+        )
+        .fillna("Incident")
+    )
 
-    type_counts = df_type['type_label'].value_counts().reset_index()
-    fig_type = px.pie(type_counts, values='count', names='type_label',
-                        color_discrete_sequence=px.colors.qualitative.Pastel)
+    type_counts = df_type["type_label"].value_counts().reset_index()
+    fig_type = px.pie(
+        type_counts,
+        values="count",
+        names="type_label",
+        color_discrete_sequence=px.colors.qualitative.Pastel,
+    )
     fig_type.update_layout(margin={"t": 0, "b": 0, "l": 0, "r": 0}, height=300)
     st.plotly_chart(fig_type, use_container_width=True)
 
@@ -343,18 +378,17 @@ with c3:
 st.divider()
 st.subheader("Creation Trends")
 # Aggregate by day
-df['created_date'] = df['created_at'].dt.date
-trend_df = df.groupby('created_date').size().reset_index(name='ticket_count')
-trend_df['created_date'] = pd.to_datetime(trend_df['created_date'])
+df["created_date"] = df["created_at"].dt.date
+trend_df = df.groupby("created_date").size().reset_index(name="ticket_count")
+trend_df["created_date"] = pd.to_datetime(trend_df["created_date"])
 
 # Fill missing dates with 0
 if not trend_df.empty:
-    all_dates = pd.date_range(start=trend_df['created_date'].min(), end=datetime.now().date())
-    trend_df = trend_df.set_index('created_date').reindex(all_dates, fill_value=0).reset_index()
-    trend_df.columns = ['Date', 'Tickets']
+    all_dates = pd.date_range(start=trend_df["created_date"].min(), end=datetime.now().date())
+    trend_df = trend_df.set_index("created_date").reindex(all_dates, fill_value=0).reset_index()
+    trend_df.columns = ["Date", "Tickets"]
 
-fig_trend = px.line(trend_df, x='Date', y='Tickets', markers=True,
-                    title="Tickets Created Per Day")
+fig_trend = px.line(trend_df, x="Date", y="Tickets", markers=True, title="Tickets Created Per Day")
 fig_trend.update_layout(height=400)
 st.plotly_chart(fig_trend, use_container_width=True)
 
@@ -388,11 +422,17 @@ with w1:
 with w2:
     st.write("**Tickets Per Assignee**")
     assignee_df = df.copy()
-    assignee_df['assignee_name'] = assignee_df['assignee_name'].fillna('Unassigned')
-    workload = assignee_df.groupby('assignee_name').size().reset_index(name='count').sort_values('count', ascending=False)
-    fig_workload = px.bar(workload, y='assignee_name', x='count', orientation='h',
-                           color_discrete_sequence=['#9467bd'])
-    fig_workload.update_layout(height=400, yaxis={'categoryorder':'total ascending'})
+    assignee_df["assignee_name"] = assignee_df["assignee_name"].fillna("Unassigned")
+    workload = (
+        assignee_df.groupby("assignee_name")
+        .size()
+        .reset_index(name="count")
+        .sort_values("count", ascending=False)
+    )
+    fig_workload = px.bar(
+        workload, y="assignee_name", x="count", orientation="h", color_discrete_sequence=["#9467bd"]
+    )
+    fig_workload.update_layout(height=400, yaxis={"categoryorder": "total ascending"})
     st.plotly_chart(fig_workload, use_container_width=True)
 
 # --- Section 5 & 6: Categories & Engagement ---
@@ -404,16 +444,17 @@ with e1:
     st.write("**Top Categories**")
     # Categories are comma separated strings, often single values
     all_cats = []
-    for cat_str in df['category'].dropna():
-        cats = [c.strip() for c in str(cat_str).split(',') if c.strip()]
+    for cat_str in df["category"].dropna():
+        cats = [c.strip() for c in str(cat_str).split(",") if c.strip()]
         all_cats.extend(cats)
 
     if all_cats:
         cat_df = pd.Series(all_cats).value_counts().head(10).reset_index()
-        cat_df.columns = ['Category', 'Count']
-        fig_cat = px.bar(cat_df, x='Count', y='Category', orientation='h',
-                          color_discrete_sequence=['#17becf'])
-        fig_cat.update_layout(height=400, yaxis={'categoryorder':'total ascending'})
+        cat_df.columns = ["Category", "Count"]
+        fig_cat = px.bar(
+            cat_df, x="Count", y="Category", orientation="h", color_discrete_sequence=["#17becf"]
+        )
+        fig_cat.update_layout(height=400, yaxis={"categoryorder": "total ascending"})
         st.plotly_chart(fig_cat, use_container_width=True)
     else:
         st.info("No categories defined.")
@@ -422,14 +463,20 @@ with e2:
     st.write("**Ticket Engagement (Comments)**")
     df_comments, df_pending = load_engagement_data()
 
-    engagement_df = df[['id', 'display_number']].copy()
-    engagement_df = engagement_df.merge(df_comments, left_on='id', right_on='ticket_id', how='left').fillna(0)
+    engagement_df = df[["id", "display_number"]].copy()
+    engagement_df = engagement_df.merge(
+        df_comments, left_on="id", right_on="ticket_id", how="left"
+    ).fillna(0)
 
-    if not engagement_df[engagement_df['comment_count'] > 0].empty:
-        fig_comments = px.histogram(engagement_df, x='comment_count', nbins=10,
-                                     title="Distribution of Comments per Ticket",
-                                     labels={'comment_count': 'Number of Comments'},
-                                     color_discrete_sequence=['#bcbd22'])
+    if not engagement_df[engagement_df["comment_count"] > 0].empty:
+        fig_comments = px.histogram(
+            engagement_df,
+            x="comment_count",
+            nbins=10,
+            title="Distribution of Comments per Ticket",
+            labels={"comment_count": "Number of Comments"},
+            color_discrete_sequence=["#bcbd22"],
+        )
         fig_comments.update_layout(height=400)
         st.plotly_chart(fig_comments, use_container_width=True)
     else:

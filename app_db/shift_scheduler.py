@@ -52,8 +52,14 @@ def ensure_shift_scheduler_tables() -> None:
                 """
             )
         )
-        conn.execute(text("ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS min_people INTEGER NOT NULL DEFAULT 1"))
-        conn.execute(text("ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS max_people INTEGER"))
+        conn.execute(
+            text(
+                "ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS min_people INTEGER NOT NULL DEFAULT 1"
+            )
+        )
+        conn.execute(
+            text("ALTER TABLE shift_templates ADD COLUMN IF NOT EXISTS max_people INTEGER")
+        )
         conn.execute(
             text(
                 """
@@ -80,13 +86,17 @@ def ensure_shift_scheduler_tables() -> None:
             )
         )
         conn.execute(
-            text(
-                "CREATE INDEX IF NOT EXISTS ix_shift_assignments_date ON shift_assignments (date)"
-            )
+            text("CREATE INDEX IF NOT EXISTS ix_shift_assignments_date ON shift_assignments (date)")
         )
         # Off-day support: is_off column and nullable shift_template_id (idempotent)
-        conn.execute(text("ALTER TABLE shift_assignments ADD COLUMN IF NOT EXISTS is_off BOOLEAN NOT NULL DEFAULT FALSE"))
-        conn.execute(text("ALTER TABLE shift_assignments ALTER COLUMN shift_template_id DROP NOT NULL"))
+        conn.execute(
+            text(
+                "ALTER TABLE shift_assignments ADD COLUMN IF NOT EXISTS is_off BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )
+        conn.execute(
+            text("ALTER TABLE shift_assignments ALTER COLUMN shift_template_id DROP NOT NULL")
+        )
 
 
 def _ensure_config_row() -> None:
@@ -98,6 +108,7 @@ def _ensure_config_row() -> None:
 
 
 # --- Config CRUD ---
+
 
 def get_shift_config() -> ShiftScheduleConfig | None:
     """Return the singleton shift schedule config, or None."""
@@ -129,6 +140,7 @@ def update_shift_config(
 
 
 # --- Shift templates CRUD ---
+
 
 def list_shift_templates() -> list[ShiftTemplate]:
     """Return all shift templates ordered by start_time."""
@@ -216,6 +228,7 @@ def delete_shift_template(template_id: int) -> bool:
 
 # --- Assignments CRUD ---
 
+
 def list_assignments(
     start_date: date | None = None,
     end_date: date | None = None,
@@ -302,10 +315,9 @@ def delete_assignments_in_range(*, start_date: date, end_date: date) -> int:
     """
     if start_date > end_date:
         raise ValueError("start_date must be <= end_date")
-    deleted = (
-        ShiftAssignment.query.filter(ShiftAssignment.date >= start_date, ShiftAssignment.date <= end_date)
-        .delete(synchronize_session=False)
-    )
+    deleted = ShiftAssignment.query.filter(
+        ShiftAssignment.date >= start_date, ShiftAssignment.date <= end_date
+    ).delete(synchronize_session=False)
     db.session.commit()
     return int(deleted or 0)
 
@@ -423,7 +435,11 @@ def auto_assign_for_period(
     assignable_ids = {u.id for u in get_assignable_users()}
     for uid in user_ids:
         if uid not in assignable_ids:
-            return {"created_count": 0, "user_count": 0, "errors": ["Invalid or non-assignable user selected."]}
+            return {
+                "created_count": 0,
+                "user_count": 0,
+                "errors": ["Invalid or non-assignable user selected."],
+            }
 
     errors: list[str] = []
     created_count = 0
@@ -447,9 +463,11 @@ def auto_assign_for_period(
             return []
         # Prefer weekend: weekday() 5=Saturday, 6=Sunday — sort so 6,5 come first then 0,1,2,3,4
         if prefer_weekend:
+
             def weekend_first(d: date) -> tuple:
                 w = d.weekday()
                 return (0 if w in (5, 6) else 1, w)
+
             sorted_dates = sorted(dates_in_week, key=weekend_first)
         else:
             sorted_dates = list(dates_in_week)
@@ -463,7 +481,9 @@ def auto_assign_for_period(
             by_week.setdefault(k, []).append(d)
         off_dates_set: set = set()
         for dates_in_week in by_week.values():
-            chosen = pick_off_days_in_week(dates_in_week, min(off_days_per_week, len(dates_in_week)))
+            chosen = pick_off_days_in_week(
+                dates_in_week, min(off_days_per_week, len(dates_in_week))
+            )
             off_dates_set.update(chosen)
         # Optional: adjust to meet off_days_per_month
         if off_days_per_month is not None:
@@ -585,7 +605,9 @@ def auto_distribute_for_period(
     assignable_ids = {u.id for u in get_assignable_users()}
     invalid_users = [uid for uid in user_ids if uid not in assignable_ids]
     if invalid_users:
-        return _result(created_count=0, user_count=0, errors=["Invalid or non-assignable user selected."])
+        return _result(
+            created_count=0, user_count=0, errors=["Invalid or non-assignable user selected."]
+        )
 
     # Validate templates exist.
     templates = ShiftTemplate.query.filter(ShiftTemplate.id.in_(set(shift_template_ids))).all()
@@ -612,8 +634,7 @@ def auto_distribute_for_period(
         )
 
     per_slot_min: dict[int, int] = {
-        tid: max(1, int(tmpl_by_id[tid].min_people or 1))
-        for tid in shift_template_ids
+        tid: max(1, int(tmpl_by_id[tid].min_people or 1)) for tid in shift_template_ids
     }
     per_slot_max: dict[int, int] = {}
     for tid in shift_template_ids:
@@ -629,7 +650,9 @@ def auto_distribute_for_period(
         return _result(
             created_count=0,
             user_count=len(user_ids),
-            errors=[f"Not enough staff: need at least {min_required_per_day} people/day but only {len(user_ids)} selected."],
+            errors=[
+                f"Not enough staff: need at least {min_required_per_day} people/day but only {len(user_ids)} selected."
+            ],
         )
 
     if off_days_per_week < 0:
@@ -672,7 +695,9 @@ def auto_distribute_for_period(
 
     errors: list[str] = []
     if impossible_weeks:
-        warnings.append("Some weeks cannot be fully covered with selected staffing and off-days target.")
+        warnings.append(
+            "Some weeks cannot be fully covered with selected staffing and off-days target."
+        )
         warnings.extend(impossible_weeks[:3])
         if len(impossible_weeks) > 3:
             warnings.append("…")
@@ -739,12 +764,9 @@ def auto_distribute_for_period(
                 days_left_in_week=days_left_in_week,
             ) -> bool:
                 # If user has no OFF days left, they should work if they still have remaining work.
-                return (
-                    (remaining_off.get(uid, 0) <= 0 and remaining_work.get(uid, 0) > 0)
-                    or (
-                        remaining_work.get(uid, 0) >= days_left_in_week
-                        and remaining_work.get(uid, 0) > 0
-                    )
+                return (remaining_off.get(uid, 0) <= 0 and remaining_work.get(uid, 0) > 0) or (
+                    remaining_work.get(uid, 0) >= days_left_in_week
+                    and remaining_work.get(uid, 0) > 0
                 )
 
             def user_must_off_today(
@@ -754,9 +776,7 @@ def auto_distribute_for_period(
                 remaining_work=remaining_work,
             ) -> bool:
                 # Forced rest after night threshold.
-                return must_rest_next_day.get(uid, False) or (
-                    remaining_work.get(uid, 0) <= 0
-                )
+                return must_rest_next_day.get(uid, False) or (remaining_work.get(uid, 0) <= 0)
 
             def candidate_ok_for_slot(
                 uid: int,
@@ -790,7 +810,10 @@ def auto_distribute_for_period(
                 le = last_end_dt.get(uid)
                 if le is not None:
                     rest_hours = (day_start_dt - le).total_seconds() / 3600
-                    if rest_hours < float(MIN_REST_BETWEEN_SHIFTS_HOURS) and "min_rest" not in relax:
+                    if (
+                        rest_hours < float(MIN_REST_BETWEEN_SHIFTS_HOURS)
+                        and "min_rest" not in relax
+                    ):
                         return False, "min_rest"
                 return True, None
 
@@ -800,10 +823,12 @@ def auto_distribute_for_period(
                 tid: _shift_start_end_datetimes(day, tmpl_by_id[tid]) for tid in shift_template_ids
             }
             for template_id in [
-                tid for _slot_idx, tid in sorted(
-                enumerate(shift_template_ids),
-                key=lambda x: slot_sort_key(x[1]),
-            )]:
+                tid
+                for _slot_idx, tid in sorted(
+                    enumerate(shift_template_ids),
+                    key=lambda x: slot_sort_key(x[1]),
+                )
+            ]:
                 t = tmpl_by_id[template_id]
                 start_dt, end_dt = day_shift_times[template_id]
                 min_people_for_slot = per_slot_min[template_id]
@@ -827,7 +852,10 @@ def auto_distribute_for_period(
                         if coverage_first_soften:
                             relax_steps = [
                                 ("relaxed_min_rest", {"min_rest"}),
-                                ("relaxed_consecutive_limit", {"min_rest", "max_consecutive_work_days"}),
+                                (
+                                    "relaxed_consecutive_limit",
+                                    {"min_rest", "max_consecutive_work_days"},
+                                ),
                                 (
                                     "relaxed_off_quota",
                                     {"min_rest", "max_consecutive_work_days", "must_off_today"},
@@ -845,7 +873,9 @@ def auto_distribute_for_period(
                             for reason_label, relax_set in relax_steps:
                                 relaxed_candidates: list[int] = []
                                 for uid in user_ids:
-                                    ok, _reason = candidate_ok_for_slot(uid, template_id, start_dt, relax=relax_set)
+                                    ok, _reason = candidate_ok_for_slot(
+                                        uid, template_id, start_dt, relax=relax_set
+                                    )
                                     if ok:
                                         relaxed_candidates.append(uid)
                                 if relaxed_candidates:
@@ -854,7 +884,9 @@ def auto_distribute_for_period(
                                     break
                         if chosen_uid is None:
                             # Hard failure for minimum coverage.
-                            top_blocks = sorted(block_counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
+                            top_blocks = sorted(
+                                block_counts.items(), key=lambda kv: kv[1], reverse=True
+                            )[:3]
                             if top_blocks:
                                 err = (
                                     f"{day.isoformat()}: cannot fill slot '{t.name}' to minimum {min_people_for_slot} "
@@ -894,6 +926,7 @@ def auto_distribute_for_period(
                             f"{day.isoformat()}: slot '{t.name}' used coverage-first fallback ({fallback_reason})."
                         )
                     else:
+
                         def _slot_flexibility(
                             uid: int,
                             *,
@@ -938,21 +971,35 @@ def auto_distribute_for_period(
                     last_end_dt[chosen_uid] = end_dt
                     consecutive_work_days[chosen_uid] = consecutive_work_days.get(chosen_uid, 0) + 1
                     if is_night_shift(t.start_time, t.end_time):
-                        consecutive_night_shifts[chosen_uid] = consecutive_night_shifts.get(chosen_uid, 0) + 1
+                        consecutive_night_shifts[chosen_uid] = (
+                            consecutive_night_shifts.get(chosen_uid, 0) + 1
+                        )
                     else:
                         consecutive_night_shifts[chosen_uid] = 0
 
             # Optional: stack extra workers evenly across slots (maximize manpower).
             if fill_all_staff_each_day:
                 # Remaining candidates for today.
-                extra_candidates = [uid for uid in user_ids if uid not in assigned_today and not user_must_off_today(uid) and remaining_work.get(uid, 0) > 0]
+                extra_candidates = [
+                    uid
+                    for uid in user_ids
+                    if uid not in assigned_today
+                    and not user_must_off_today(uid)
+                    and remaining_work.get(uid, 0) > 0
+                ]
 
                 # Determine target number of workers today based on remaining quotas:
                 # try to use as many as possible while still leaving enough days for remaining_off later.
                 # In practice: aim to work everyone unless they must be off.
-                for uid in sorted(extra_candidates, key=lambda u: (-remaining_work.get(u, 0), worked_days.get(u, 0), u)):
+                for uid in sorted(
+                    extra_candidates,
+                    key=lambda u: (-remaining_work.get(u, 0), worked_days.get(u, 0), u),
+                ):
                     # Pick the slot with the lowest headcount so far (even stacking), respecting per-template max_people.
-                    slot_order = sorted(shift_template_ids, key=lambda tid: (slot_heads.get(tid, 0),) + slot_sort_key(tid))
+                    slot_order = sorted(
+                        shift_template_ids,
+                        key=lambda tid: (slot_heads.get(tid, 0),) + slot_sort_key(tid),
+                    )
                     placed = False
                     for tid in slot_order:
                         cap = per_slot_caps[tid]
@@ -984,7 +1031,9 @@ def auto_distribute_for_period(
                     remaining_work[uid] = max(0, remaining_work.get(uid, 0) - 1)
                     worked_days[uid] = worked_days.get(uid, 0) + 1
                     # Mandatory rest applies the next day after reaching threshold.
-                    must_rest_next_day[uid] = consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD
+                    must_rest_next_day[uid] = (
+                        consecutive_night_shifts.get(uid, 0) >= NIGHT_SHIFT_THRESHOLD
+                    )
                 else:
                     # OFF day
                     remaining_off[uid] = max(0, remaining_off.get(uid, 0) - 1)
@@ -1036,7 +1085,9 @@ def auto_distribute_for_period(
                     )
                     created_count += 1
                 except ValueError as e:
-                    errors.append(f"{day.isoformat()}: user {uid} slot '{tmpl_by_id[assigned_user_to_tid[uid]].name}': {e}")
+                    errors.append(
+                        f"{day.isoformat()}: user {uid} slot '{tmpl_by_id[assigned_user_to_tid[uid]].name}': {e}"
+                    )
             else:
                 try:
                     create_assignment(
@@ -1058,4 +1109,3 @@ def auto_distribute_for_period(
         "diagnostics": diagnostics,
         "capacity_gaps": capacity_gaps,
     }
-
