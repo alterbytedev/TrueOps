@@ -24,8 +24,12 @@ MIN_PASSWORD_LENGTH = 8
 @login_required
 @role_required("admin", message="Access denied: Admins only.")
 def admin():
-    users = User.query.all()
+    users = User.query.order_by(User.username.asc()).all()
     audit_logs = get_recent_audit_logs(limit=100)
+    total_users = len(users)
+    active_users = sum(1 for user in users if user.is_active)
+    suspended_users = total_users - active_users
+    admin_users = sum(1 for user in users if (user.role or "viewer") == "admin")
     return render_template(
         "admin.html",
         users=users,
@@ -35,6 +39,10 @@ def admin():
         ).all(),
         allow_signup_setting=get_allow_signup(),
         audit_logs=audit_logs,
+        total_users=total_users,
+        active_users=active_users,
+        suspended_users=suspended_users,
+        admin_users=admin_users,
         sla_critical_hours=get_sla_target_hours("critical"),
         sla_high_hours=get_sla_target_hours("high"),
         sla_medium_hours=get_sla_target_hours("medium"),

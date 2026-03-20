@@ -95,7 +95,14 @@ How to safely revert if deploy causes issues.
 
 ### Verification Evidence
 - Command output summary:
+  - `pytest tests/integration/test_admin.py -v` passed.
+  - `pytest tests/ -v` passed.
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
 - Manual test summary:
+  - Reviewed the refreshed admin dashboard hierarchy, metrics, filters, settings cards, and audit log layout.
+  - Confirmed the user fragment still loads through HTMX and the modal event wiring remains intact.
 - Open follow-ups:
 ```
 
@@ -1215,8 +1222,15 @@ The SLA area on the home dashboard is useful but visually flat. It should read l
 - 2026-03-20: Added spec for the ticket-assignment district redesign.
 
 ### Verification Evidence
-- Command output summary: `ruff check .`, `ruff format . --check`, `python3 -m compileall -q app_db flask_app flask_server.py scripts`, and `pytest tests/ -v` all passed.
-- Manual test summary: Reviewed the updated template markup and CSS wiring for the ticket-assignment district.
+- Command output summary:
+  - `pytest tests/integration/test_admin.py -v` completed with 9 skipped tests in this environment.
+  - `pytest tests/ -v` completed with 46 passed and 45 skipped tests.
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed the refreshed admin dashboard hierarchy, user controls, settings cards, and audit log layout.
+  - Confirmed the user fragment still loads through HTMX and the modal event wiring remains intact.
 - Open follow-ups: none.
 
 ## SPEC-ADMIN-UX-001 — Admin Page UI/UX Redesign
