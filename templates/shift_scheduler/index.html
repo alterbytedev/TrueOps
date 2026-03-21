@@ -284,54 +284,61 @@ function shiftSchedulerCalendar() {
                     swap: 'innerHTML'
                 });
             });
-            document.body.addEventListener('htmx:afterSwap', function(ev) {
-                var t = ev.detail && ev.detail.target;
-                if (t && t.classList && t.classList.contains('assign-form-container') && t.querySelector && t.querySelector('[data-assign-result]')) {
-                    try {
-                        var resultEl = t.querySelector('[data-assign-result]');
-                        var status = (resultEl && resultEl.getAttribute('data-assign-result')) || 'info';
-                        var msgEl = resultEl && resultEl.querySelector ? resultEl.querySelector('.shift-assign-result-message') : null;
-                        var msg = msgEl ? (msgEl.textContent || '').trim() : '';
-                        var cat = (status === 'success') ? 'success' : (status === 'error' ? 'error' : 'info');
-                        if (msg && window.AppToast && typeof window.AppToast.push === 'function') {
-                            window.AppToast.push({ message: msg, category: cat });
-                        }
-                    } catch (e) { /* never break panel flow */ }
-                    comp.closeAssignPanel();
-                    comp.refetchEvents();
-                    comp.refreshAnalytics();
-                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
-                }
-                if (t && t.classList && t.classList.contains('edit-form-container') && t.querySelector && t.querySelector('[data-assign-edit-result]')) {
-                    try {
-                        var resultEl2 = t.querySelector('[data-assign-edit-result]');
-                        var msgEl2 = resultEl2 && resultEl2.querySelector ? resultEl2.querySelector('.shift-assign-result-message') : null;
-                        var msg2 = msgEl2 ? (msgEl2.textContent || '').trim() : '';
-                        var cat2 = (msgEl2 && msgEl2.classList && msgEl2.classList.contains('shift-assign-result-error')) ? 'error' : 'success';
-                        if (msg2 && window.AppToast && typeof window.AppToast.push === 'function') {
-                            window.AppToast.push({ message: msg2, category: cat2 });
-                        }
-                    } catch (e) { /* never break panel flow */ }
-                    comp.closeEditPanel();
-                    comp.refetchEvents();
-                    comp.refreshAnalytics();
-                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
-                }
-                if (t && t.id === 'shift-analytics-container') {
-                    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
-                }
-            });
-
-            document.body.addEventListener('htmx:responseError', function(ev) {
-                const t = ev.detail && ev.detail.target;
-                const panel = document.getElementById('shift-edit-panel');
-                if (panel) {
-                    const status = ev.detail && ev.detail.xhr && ev.detail.xhr.status ? ev.detail.xhr.status : 'unknown';
-                    panel.querySelector('.edit-form-container').innerHTML =
-                        '<p class="shift-scheduler-stats-loading">Failed to load edit panel.</p>' +
-                        '<p class="shift-scheduler-hint">HTMX error status: ' + escapeHtml(String(status)) + '</p>';
-                }
-            });
+            // Bind the HTMX listeners once per page load so repeated Alpine init
+            // cycles do not stack duplicate toast handlers.
+            if (!window.__shiftSchedulerAfterSwapBound) {
+                window.__shiftSchedulerAfterSwapBound = true;
+                document.body.addEventListener('htmx:afterSwap', function(ev) {
+                    var t = ev.detail && ev.detail.target;
+                    if (t && t.classList && t.classList.contains('assign-form-container') && t.querySelector && t.querySelector('[data-assign-result]')) {
+                        try {
+                            var resultEl = t.querySelector('[data-assign-result]');
+                            var status = (resultEl && resultEl.getAttribute('data-assign-result')) || 'info';
+                            var msgEl = resultEl && resultEl.querySelector ? resultEl.querySelector('.shift-assign-result-message') : null;
+                            var msg = msgEl ? (msgEl.textContent || '').trim() : '';
+                            var cat = (status === 'success') ? 'success' : (status === 'error' ? 'error' : 'info');
+                            if (msg && window.AppToast && typeof window.AppToast.push === 'function') {
+                                window.AppToast.push({ message: msg, category: cat });
+                            }
+                        } catch (e) { /* never break panel flow */ }
+                        comp.closeAssignPanel();
+                        comp.refetchEvents();
+                        comp.refreshAnalytics();
+                        if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                    }
+                    if (t && t.classList && t.classList.contains('edit-form-container') && t.querySelector && t.querySelector('[data-assign-edit-result]')) {
+                        try {
+                            var resultEl2 = t.querySelector('[data-assign-edit-result]');
+                            var msgEl2 = resultEl2 && resultEl2.querySelector ? resultEl2.querySelector('.shift-assign-result-message') : null;
+                            var msg2 = msgEl2 ? (msgEl2.textContent || '').trim() : '';
+                            var cat2 = (msgEl2 && msgEl2.classList && msgEl2.classList.contains('shift-assign-result-error')) ? 'error' : 'success';
+                            if (msg2 && window.AppToast && typeof window.AppToast.push === 'function') {
+                                window.AppToast.push({ message: msg2, category: cat2 });
+                            }
+                        } catch (e) { /* never break panel flow */ }
+                        comp.closeEditPanel();
+                        comp.refetchEvents();
+                        comp.refreshAnalytics();
+                        if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                    }
+                    if (t && t.id === 'shift-analytics-container') {
+                        if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [t] });
+                    }
+                });
+            }
+            if (!window.__shiftSchedulerResponseErrorBound) {
+                window.__shiftSchedulerResponseErrorBound = true;
+                document.body.addEventListener('htmx:responseError', function(ev) {
+                    const t = ev.detail && ev.detail.target;
+                    const panel = document.getElementById('shift-edit-panel');
+                    if (panel) {
+                        const status = ev.detail && ev.detail.xhr && ev.detail.xhr.status ? ev.detail.xhr.status : 'unknown';
+                        panel.querySelector('.edit-form-container').innerHTML =
+                            '<p class="shift-scheduler-stats-loading">Failed to load edit panel.</p>' +
+                            '<p class="shift-scheduler-hint">HTMX error status: ' + escapeHtml(String(status)) + '</p>';
+                    }
+                });
+            }
             const el = document.getElementById('shift-calendar-el');
             if (!el) return;
             // Guard against multiple script injections during partial rerenders/navigation.
