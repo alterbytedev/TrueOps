@@ -186,6 +186,14 @@ class TestDocsIndex:
             },
         )
         monkeypatch.setattr(docs_routes, "get_all_tags", lambda: ["incident", "runbook", "ops"])
+        monkeypatch.setattr(
+            docs_routes,
+            "list_document_sidebar",
+            lambda **kwargs: [
+                SimpleNamespace(title="Incident Response Runbook", slug="incident-response-runbook", summary="Steps to triage and resolve a production incident."),
+                SimpleNamespace(title="Runbook Template", slug="runbook-template", summary="Reusable template for new runbooks."),
+            ],
+        )
 
         response = logged_in_admin_client.get("/docs")
 
@@ -196,7 +204,9 @@ class TestDocsIndex:
         assert "Find a document by title, slug, or content" in body
         assert "Incident Response Runbook" in body
         assert "Updated" in body
-        assert "New Document" in body
+        assert "New" in body
+        assert "Documentation navigation" in body
+        assert "Pages" in body
 
     def test_docs_index_empty_state_shows_create_cta(self, logged_in_admin_client, monkeypatch):
         """Empty docs index should show a friendly empty state."""
@@ -206,6 +216,7 @@ class TestDocsIndex:
             lambda **kwargs: {"items": [], "total": 0, "page": 1, "per_page": 12},
         )
         monkeypatch.setattr(docs_routes, "get_all_tags", lambda: [])
+        monkeypatch.setattr(docs_routes, "list_document_sidebar", lambda **kwargs: [])
 
         response = logged_in_admin_client.get("/docs")
 
@@ -213,6 +224,7 @@ class TestDocsIndex:
         body = response.data.decode()
         assert "No documents yet" in body
         assert "Create the first document" in body
+        assert "No documents found." in body
 
 
 class TestDocsEditor:
@@ -245,6 +257,7 @@ class TestDocsView:
         doc = SimpleNamespace(
             id=7,
             title="On-Call Handoff",
+            slug="on-call-handoff",
             summary="Everything the next shift needs to know.",
             content_html="<p>Handoff content</p>",
             tags_csv="ops,shift",
@@ -262,6 +275,15 @@ class TestDocsView:
         monkeypatch.setattr(
             docs_routes.db.session, "get", lambda model, pk: creator if pk == 1 else None
         )
+        monkeypatch.setattr(
+            docs_routes,
+            "list_document_sidebar",
+            lambda **kwargs: [
+                SimpleNamespace(title="On-Call Handoff", slug="on-call-handoff", summary="Everything the next shift needs to know."),
+                SimpleNamespace(title="Incident Response Runbook", slug="incident-response-runbook", summary="Steps to triage and resolve a production incident."),
+            ],
+        )
+        monkeypatch.setattr(docs_routes, "get_all_tags", lambda: ["ops", "shift"])
 
         response = logged_in_admin_client.get("/docs/on-call-handoff")
 
@@ -273,3 +295,5 @@ class TestDocsView:
         assert "alice" in body
         assert "Edit" in body
         assert "Delete" in body
+        assert "Documentation navigation" in body
+        assert 'class="docs-sidebar-nav-item is-active"' in body

@@ -15,16 +15,19 @@ body.docs-light {
     margin: 0;
 }
 
+.docs-shell,
 .docs-page-shell {
     position: relative;
     display: grid;
     gap: 1.15rem;
     width: 100%;
-    max-width: 1200px;
+    max-width: 1320px;
     margin: 0 auto;
     isolation: isolate;
 }
 
+.docs-shell::before,
+.docs-shell::after,
 .docs-page-shell::before,
 .docs-page-shell::after {
     content: "";
@@ -36,6 +39,7 @@ body.docs-light {
     filter: blur(28px);
 }
 
+.docs-shell::before,
 .docs-page-shell::before {
     top: -2.5rem;
     right: -6rem;
@@ -45,6 +49,7 @@ body.docs-light {
     background: rgba(24, 24, 27, 0.04);
 }
 
+.docs-shell::after,
 .docs-page-shell::after {
     bottom: -2rem;
     left: -4rem;
@@ -101,28 +106,182 @@ body.docs-light {
 .docs-index-meta,
 .docs-index-grid,
 .docs-pagination,
-.docs-editor-layout {
+.docs-editor-layout,
+.docs-main {
     width: 100%;
 }
 
-.docs-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
-    gap: 1rem;
+.docs-index-shell,
+.docs-view-shell {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
     align-items: start;
 }
 
-.docs-hero-copy {
+.docs-main {
+    display: grid;
+    gap: 1rem;
     min-width: 0;
 }
 
-.docs-hero-aside {
-    display: grid;
-    gap: 0.75rem;
-    align-content: start;
+.docs-main-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 1rem;
 }
 
-.docs-hero-chips,
+.docs-main-hero-meta {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 168px;
+}
+
+.docs-sidebar {
+    position: sticky;
+    top: 72px;
+    align-self: start;
+    min-width: 0;
+}
+
+.docs-sidebar-shell {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--background) 94%, #f8fafc 6%);
+    box-shadow: var(--shadow-sm);
+    max-height: calc(100vh - 104px);
+    overflow: hidden;
+}
+
+.docs-sidebar-header,
+.docs-sidebar-section-head {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.docs-sidebar-title {
+    margin: 0.2rem 0 0;
+    color: var(--foreground);
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    font-weight: 760;
+}
+
+.docs-sidebar-new {
+    flex-shrink: 0;
+}
+
+.docs-sidebar-search,
+.docs-sidebar-section {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.docs-sidebar-search {
+    grid-template-columns: 1fr;
+}
+
+.docs-sidebar-search-input {
+    width: 100%;
+    min-height: var(--input-height);
+    padding: 0 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.9375rem;
+}
+
+.docs-sidebar-search-input:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--ring) 40%, var(--border));
+    box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) rgba(24, 24, 27, 0.12);
+}
+
+.docs-sidebar-search-btn {
+    justify-self: start;
+}
+
+.docs-sidebar-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.docs-sidebar-nav-section {
+    min-height: 0;
+}
+
+.docs-sidebar-nav {
+    display: grid;
+    gap: 0.45rem;
+    overflow: auto;
+    padding-right: 0.15rem;
+    max-height: min(56vh, 42rem);
+}
+
+.docs-sidebar-nav-item {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--foreground);
+    text-decoration: none;
+    transition: background var(--transition), border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+}
+
+.docs-sidebar-nav-item:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--ring) 16%, var(--border));
+    background: color-mix(in srgb, var(--muted) 56%, var(--background));
+}
+
+.docs-sidebar-nav-item.is-active {
+    border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
+    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.docs-sidebar-nav-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+}
+
+.docs-sidebar-nav-summary {
+    color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
+    font-size: 0.8125rem;
+    line-height: 1.55;
+}
+
+.docs-sidebar-count,
+.docs-sidebar-clear {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.docs-sidebar-clear {
+    text-decoration: none;
+}
+
+.docs-sidebar-empty {
+    padding: 0.9rem 0.85rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+}
+
+.docs-hero,
 .docs-editor-tag-cloud,
 .docs-article-tags {
     display: flex;
@@ -356,9 +515,9 @@ body.docs-light select:focus {
     font-weight: 600;
 }
 
-.docs-index-grid {
+.docs-content-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 1rem;
 }
 
@@ -1244,10 +1403,31 @@ body.docs-light select:focus {
 }
 
 @media (max-width: 1100px) {
+    .docs-index-shell,
+    .docs-view-shell,
+    .docs-main-hero,
     .docs-hero,
     .docs-editor-hero,
     .docs-editor-layout {
         grid-template-columns: 1fr;
+    }
+
+    .docs-shell,
+    .docs-page-shell {
+        max-width: 100%;
+    }
+
+    .docs-main-hero {
+        display: grid;
+    }
+
+    .docs-sidebar {
+        position: static;
+        top: auto;
+    }
+
+    .docs-sidebar-shell {
+        max-height: none;
     }
 
     .docs-editor-sidebar {
@@ -1269,10 +1449,23 @@ body.docs-light select:focus {
         gap: 1rem;
     }
 
+    .docs-index-shell,
+    .docs-view-shell {
+        gap: 0.9rem;
+    }
+
     .docs-surface,
     .docs-panel,
     .docs-article {
         padding: 1rem;
+    }
+
+    .docs-sidebar-shell {
+        padding: 0.9rem;
+    }
+
+    .docs-sidebar-nav {
+        max-height: none;
     }
 
     .docs-index-search-row {
@@ -1322,6 +1515,10 @@ body.docs-light select:focus {
         width: 100%;
     }
 
+    .docs-main-hero-meta {
+        min-width: 0;
+    }
+
     .docs-prose,
     .ql-snow .ql-editor {
         font-size: 16px;
@@ -1332,4 +1529,3 @@ body.docs-light select:focus {
         min-height: 22rem;
     }
 }
-

@@ -25,6 +25,7 @@ from app_db import (
     get_all_tags,
     get_document_by_id,
     get_document_by_slug,
+    list_document_sidebar,
     list_documents,
 )
 from app_db.docs_attachments import (
@@ -128,6 +129,7 @@ def docs_index():
         query=search,
         active_tags=tags,
         available_tags=get_all_tags(),
+        sidebar_docs=list_document_sidebar(search=search, tags=tags),
         can_manage_docs=can_manage_docs(getattr(current_user, "role", "viewer")),
         per_page_options=DOCS_PER_PAGE_OPTIONS,
         pagination=_pagination_context(page_data),
@@ -165,6 +167,8 @@ def docs_view(slug: str):
         doc=doc,
         tags=tags,
         creator_name=creator.username if creator else "Unknown",
+        sidebar_docs=list_document_sidebar(),
+        available_tags=get_all_tags(),
         can_manage_docs=can_manage_docs(getattr(current_user, "role", "viewer")),
     )
 

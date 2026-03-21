@@ -45,6 +45,96 @@ p.subtitle {
     margin-bottom: 1.5rem;
 }
 
+.datetime-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.datetime-picker__field {
+    min-height: 3rem;
+}
+
+.datetime-picker__input-wrap {
+    position: relative;
+}
+
+.datetime-picker__input-wrap .form-control[type="datetime-local"] {
+    padding-right: 0.75rem;
+}
+
+.datetime-picker__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.datetime-picker__preview {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+}
+
+.datetime-picker__preview .lucide {
+    width: 0.95rem;
+    height: 0.95rem;
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+}
+
+.datetime-picker__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.datetime-picker__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition), transform 0.15s ease, box-shadow var(--transition);
+}
+
+.datetime-picker__chip:hover {
+    background: var(--muted);
+    border-color: var(--border-hover, var(--border));
+    transform: translateY(-1px);
+}
+
+.datetime-picker__chip:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 var(--ring-offset) var(--background), 0 0 0 calc(var(--ring-offset) + 2px) var(--ring);
+}
+
+.datetime-picker__status {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+}
+
+.datetime-picker__status strong {
+    color: var(--foreground);
+    font-weight: 600;
+}
+
 label {
     display: block;
     margin-bottom: 0.5rem;

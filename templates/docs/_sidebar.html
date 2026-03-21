@@ -1,0 +1,74 @@
+<aside class="docs-sidebar" aria-label="Documentation navigation">
+    <div class="docs-sidebar-shell">
+        <div class="docs-sidebar-header">
+            <div>
+                <p class="docs-kicker">Team Knowledge Base</p>
+                <h2 class="docs-sidebar-title">Documentation</h2>
+            </div>
+            {% if can_manage_docs %}
+            <a class="docs-btn docs-btn-primary docs-btn-sm docs-sidebar-new" href="{{ url_for('docs.docs_editor', doc_id=0) }}">
+                <i data-lucide="file-plus" class="docs-index-btn-icon" aria-hidden="true"></i>
+                New
+            </a>
+            {% endif %}
+        </div>
+
+        <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-sidebar-search" aria-label="Search docs">
+            <input type="hidden" name="per_page" value="{{ pagination.per_page if pagination is defined else 12 }}">
+            {% for t in active_tags or [] %}
+            <input type="hidden" name="tags" value="{{ t }}">
+            {% endfor %}
+            <label class="docs-sidebar-search-field">
+                <span class="docs-search-label">Search</span>
+                <input type="text" name="q" value="{{ query or '' }}" placeholder="Search docs..." class="docs-sidebar-search-input">
+            </label>
+            <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm docs-sidebar-search-btn">
+                <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
+                Search
+            </button>
+        </form>
+
+        {% if available_tags %}
+        <section class="docs-sidebar-section" aria-labelledby="docs-sidebar-tags-heading">
+            <div class="docs-sidebar-section-head">
+                <h3 class="docs-sidebar-section-title" id="docs-sidebar-tags-heading">Tags</h3>
+                {% if active_tags %}
+                <a href="{{ url_for('docs.docs_index', q=query, per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-sidebar-clear">Clear</a>
+                {% endif %}
+            </div>
+            <div class="docs-sidebar-tag-list">
+                {% for tag in available_tags %}
+                {% set is_active = tag in (active_tags or []) %}
+                {% if is_active %}
+                {% set new_tags = (active_tags or [])|reject('equalto', tag)|list %}
+                <a href="{{ url_for('docs.docs_index', q=query, tags=new_tags, per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-tag-pill is-active">#{{ tag }}</a>
+                {% else %}
+                {% set new_tags = (active_tags or []) + [tag] %}
+                <a href="{{ url_for('docs.docs_index', q=query, tags=new_tags, per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-tag-pill">#{{ tag }}</a>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="docs-sidebar-section docs-sidebar-nav-section" aria-labelledby="docs-sidebar-nav-heading">
+            <div class="docs-sidebar-section-head">
+                <h3 class="docs-sidebar-section-title" id="docs-sidebar-nav-heading">Pages</h3>
+                <span class="docs-sidebar-count">{{ sidebar_docs|length }} docs</span>
+            </div>
+            <nav class="docs-sidebar-nav" aria-label="All documentation pages">
+                {% for item in sidebar_docs %}
+                {% set is_active = doc is defined and doc.slug == item.slug %}
+                <a href="{{ url_for('docs.docs_view', slug=item.slug) }}" class="docs-sidebar-nav-item{% if is_active %} is-active{% endif %}">
+                    <span class="docs-sidebar-nav-title">{{ item.title }}</span>
+                    {% if item.summary %}
+                    <span class="docs-sidebar-nav-summary">{{ item.summary }}</span>
+                    {% endif %}
+                </a>
+                {% else %}
+                <div class="docs-sidebar-empty">No documents found.</div>
+                {% endfor %}
+            </nav>
+        </section>
+    </div>
+</aside>

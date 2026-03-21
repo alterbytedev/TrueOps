@@ -6,6 +6,7 @@ from app_db.docs import (
     get_all_tags,
     get_document_by_id,
     get_document_by_slug,
+    list_document_sidebar,
     list_documents,
 )
 from app_db.engine import get_sql_engine
@@ -139,6 +140,7 @@ __all__ = [
     "get_all_tags",
     "get_document_by_id",
     "get_document_by_slug",
+    "list_document_sidebar",
     "list_documents",
     "create_or_update_document",
     "ROLE_CHOICES",

@@ -98,9 +98,40 @@
                                 <p class="form-hint">Switching to an external org makes the ticket customer-visible by default.</p>
                             </div>
                             {% endif %}
-                            <div class="form-group" id="due-at-group" style="display: none;">
+                            <div class="form-group" id="due-at-group" style="display: none;" x-data="datetimePicker()" x-init="init()">
                                 <label class="form-label" for="due_at">Due at</label>
-                                <input class="form-control" type="datetime-local" name="due_at" id="due_at" value="{{ ticket.due_at.strftime('%Y-%m-%dT%H:%M') if ticket.due_at else '' }}">
+                                <div class="datetime-picker">
+                                    <div class="datetime-picker__input-wrap">
+                                        <input class="form-control datetime-picker__field" type="datetime-local" name="due_at" id="due_at" step="60"
+                                            value="{{ ticket.due_at.strftime('%Y-%m-%dT%H:%M') if ticket.due_at else '' }}"
+                                            x-ref="input" x-model="value" @input="sync()" @change="sync()">
+                                    </div>
+                                    <div class="datetime-picker__meta">
+                                        <span class="datetime-picker__preview" x-show="preview" x-cloak>
+                                            <i data-lucide="clock-3" aria-hidden="true"></i>
+                                            <span x-text="preview"></span>
+                                        </span>
+                                        <p class="datetime-picker__status" x-show="status" x-cloak x-text="status"></p>
+                                    </div>
+                                    <div class="datetime-picker__chips" aria-label="Due date shortcuts">
+                                        <button type="button" class="datetime-picker__chip" @click="setRelative(15)">
+                                            <i data-lucide="clock" aria-hidden="true"></i>
+                                            +15m
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelative(60)">
+                                            +1h
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelativeDays(3)">
+                                            In 3 days
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelativeDays(7)">
+                                            In 7 days
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setTomorrowMorning()">
+                                            Tomorrow 09:00
+                                        </button>
+                                    </div>
+                                </div>
                                 <p class="form-hint">Required for Service Requests.</p>
                             </div>
                             <div class="form-group">
@@ -131,6 +162,76 @@
 </script>
 
 <script>
+    (function () {
+        function pad(num) {
+            return String(num).padStart(2, '0');
+        }
+
+        function toLocalInputValue(date) {
+            return [
+                date.getFullYear(), '-', pad(date.getMonth() + 1), '-', pad(date.getDate()),
+                'T', pad(date.getHours()), ':', pad(date.getMinutes())
+            ].join('');
+        }
+
+        function roundUpMinutes(date, minutes) {
+            var next = new Date(date.getTime());
+            next.setSeconds(0, 0);
+            next.setMinutes(next.getMinutes() + minutes);
+            return next;
+        }
+
+        window.datetimePicker = function () {
+            return {
+                value: '',
+                preview: '',
+                status: '',
+                init: function () {
+                    this.value = this.$refs.input.value || '';
+                    this.$refs.input.min = toLocalInputValue(roundUpMinutes(new Date(), 5));
+                    this.sync();
+                },
+                sync: function () {
+                    if (!this.value) {
+                        this.preview = '';
+                        this.status = 'Choose a due date or use a quick shortcut.';
+                        return;
+                    }
+                    var parsed = new Date(this.value);
+                    if (isNaN(parsed.getTime())) {
+                        this.preview = '';
+                        this.status = 'Enter a valid date and time.';
+                        return;
+                    }
+                    this.preview = parsed.toLocaleString([], {
+                        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+                    });
+                    this.status = 'Saved in your local time zone.';
+                },
+                setValue: function (date) {
+                    this.value = toLocalInputValue(date);
+                    this.$refs.input.value = this.value;
+                    this.sync();
+                    this.$refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+                },
+                setRelative: function (minutes) {
+                    this.setValue(roundUpMinutes(new Date(), minutes));
+                },
+                setRelativeDays: function (days) {
+                    var next = new Date();
+                    next.setDate(next.getDate() + days);
+                    this.setValue(next);
+                },
+                setTomorrowMorning: function () {
+                    var next = new Date();
+                    next.setDate(next.getDate() + 1);
+                    next.setHours(9, 0, 0, 0);
+                    this.setValue(next);
+                }
+            };
+        };
+    })();
+
     (function () {
         const config = JSON.parse(document.getElementById('category-config').textContent);
         const availableCategories = config.availableCategories || [];

@@ -10,65 +10,69 @@
 
 {% block content %}
 <div class="container page-content-full">
-    <div class="docs-page-shell docs-view-shell">
-        <div class="docs-reading-actions" id="docs-reading-actions">
-            <a class="docs-back" href="{{ url_for('docs.docs_index') }}">
-                <i data-lucide="arrow-left" class="docs-icon" aria-hidden="true"></i>
-                Back to all docs
-            </a>
-            {% if can_manage_docs %}
-            <div class="docs-reading-inline-actions">
-                <a class="docs-inline-action" href="{{ url_for('docs.docs_editor', doc_id=doc.id) }}">
-                    <i data-lucide="pencil" class="docs-icon" aria-hidden="true"></i>
-                    Edit
+    <div class="docs-shell docs-view-shell">
+        {% include "docs/_sidebar.html" %}
+
+        <main class="docs-main" aria-label="Documentation content">
+            <div class="docs-reading-actions" id="docs-reading-actions">
+                <a class="docs-back" href="{{ url_for('docs.docs_index') }}">
+                    <i data-lucide="arrow-left" class="docs-icon" aria-hidden="true"></i>
+                    Back to all docs
                 </a>
-                <form method="POST" action="{{ url_for('docs.docs_admin_delete_document', doc_id=doc.id) }}" class="docs-reading-delete">
-                    <button type="button" class="docs-inline-action docs-inline-action-danger" onclick="AppModal.open('deleteDocModal')">
-                        <i data-lucide="trash-2" class="docs-icon" aria-hidden="true"></i>
-                        Delete
-                    </button>
-                </form>
-            </div>
-            {% endif %}
-        </div>
-
-        <article class="docs-article docs-surface docs-reading-clean">
-            <header class="docs-article-hero">
-                <p class="docs-kicker">Knowledge article</p>
-                <h1 class="docs-article-title">{{ doc.title }}</h1>
-                {% if doc.summary and doc.summary|trim|lower != 'none' %}
-                <p class="docs-summary docs-article-summary">{{ doc.summary }}</p>
-                {% endif %}
-                <div class="docs-article-meta">
-                    <div class="docs-article-meta-item docs-article-creator">
-                        <span class="docs-article-meta-label">Author</span>
-                        <span class="docs-article-meta-value">{{ creator_name }}</span>
-                    </div>
-                    <span class="docs-article-meta-sep" aria-hidden="true"></span>
-                    <div class="docs-article-meta-item">
-                        <span class="docs-article-meta-label">Created</span>
-                        <time class="docs-article-meta-value js-local-datetime" datetime="{{ doc.created_at.isoformat() if doc.created_at else '' }}" data-fallback="{{ doc.created_at.strftime('%b %d, %Y %H:%M') if doc.created_at else 'Unknown' }}">{{ doc.created_at.strftime('%b %d, %Y %H:%M') if doc.created_at else 'Unknown' }}</time>
-                    </div>
-                    <span class="docs-article-meta-sep" aria-hidden="true"></span>
-                    <div class="docs-article-meta-item">
-                        <span class="docs-article-meta-label">Updated</span>
-                        <time class="docs-article-meta-value js-local-datetime" datetime="{{ doc.updated_at.isoformat() if doc.updated_at else '' }}" data-fallback="{{ doc.updated_at.strftime('%b %d, %Y %H:%M') if doc.updated_at else 'Unknown' }}">{{ doc.updated_at.strftime('%b %d, %Y %H:%M') if doc.updated_at else 'Unknown' }}</time>
-                    </div>
-                    {% if tags %}
-                    <span class="docs-article-meta-sep" aria-hidden="true"></span>
-                    <div class="docs-article-tags">
-                        {% for tag in tags %}
-                        <a class="docs-tag" href="{{ url_for('docs.docs_by_tag', tag=tag) }}">#{{ tag }}</a>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
+                {% if can_manage_docs %}
+                <div class="docs-reading-inline-actions">
+                    <a class="docs-inline-action" href="{{ url_for('docs.docs_editor', doc_id=doc.id) }}">
+                        <i data-lucide="pencil" class="docs-icon" aria-hidden="true"></i>
+                        Edit
+                    </a>
+                    <form method="POST" action="{{ url_for('docs.docs_admin_delete_document', doc_id=doc.id) }}" class="docs-reading-delete">
+                        <button type="button" class="docs-inline-action docs-inline-action-danger" onclick="AppModal.open('deleteDocModal')">
+                            <i data-lucide="trash-2" class="docs-icon" aria-hidden="true"></i>
+                            Delete
+                        </button>
+                    </form>
                 </div>
-            </header>
-
-            <div class="docs-article-body">
-                <div class="docs-content docs-prose ql-editor">{{ doc.content_html | safe }}</div>
+                {% endif %}
             </div>
-        </article>
+
+            <article class="docs-article docs-surface docs-reading-clean">
+                <header class="docs-article-hero">
+                    <p class="docs-kicker">Knowledge article</p>
+                    <h1 class="docs-article-title">{{ doc.title }}</h1>
+                    {% if doc.summary and doc.summary|trim|lower != 'none' %}
+                    <p class="docs-summary docs-article-summary">{{ doc.summary }}</p>
+                    {% endif %}
+                    <div class="docs-article-meta">
+                        <div class="docs-article-meta-item docs-article-creator">
+                            <span class="docs-article-meta-label">Author</span>
+                            <span class="docs-article-meta-value">{{ creator_name }}</span>
+                        </div>
+                        <span class="docs-article-meta-sep" aria-hidden="true"></span>
+                        <div class="docs-article-meta-item">
+                            <span class="docs-article-meta-label">Created</span>
+                            <time class="docs-article-meta-value js-local-datetime" datetime="{{ doc.created_at.isoformat() if doc.created_at else '' }}" data-fallback="{{ doc.created_at.strftime('%b %d, %Y %H:%M') if doc.created_at else 'Unknown' }}">{{ doc.created_at.strftime('%b %d, %Y %H:%M') if doc.created_at else 'Unknown' }}</time>
+                        </div>
+                        <span class="docs-article-meta-sep" aria-hidden="true"></span>
+                        <div class="docs-article-meta-item">
+                            <span class="docs-article-meta-label">Updated</span>
+                            <time class="docs-article-meta-value js-local-datetime" datetime="{{ doc.updated_at.isoformat() if doc.updated_at else '' }}" data-fallback="{{ doc.updated_at.strftime('%b %d, %Y %H:%M') if doc.updated_at else 'Unknown' }}">{{ doc.updated_at.strftime('%b %d, %Y %H:%M') if doc.updated_at else 'Unknown' }}</time>
+                        </div>
+                        {% if tags %}
+                        <span class="docs-article-meta-sep" aria-hidden="true"></span>
+                        <div class="docs-article-tags">
+                            {% for tag in tags %}
+                            <a class="docs-tag" href="{{ url_for('docs.docs_index', tags=[tag]) }}">#{{ tag }}</a>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </header>
+
+                <div class="docs-article-body">
+                    <div class="docs-content docs-prose ql-editor">{{ doc.content_html | safe }}</div>
+                </div>
+            </article>
+        </main>
     </div>
 </div>
 

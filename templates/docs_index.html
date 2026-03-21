@@ -5,227 +5,167 @@
 
 {% block content %}
 <div class="container page-content-full">
-    <div class="docs-page-shell docs-index-shell">
-        <section class="docs-hero docs-surface">
-            <div class="docs-hero-copy">
-                <p class="docs-kicker">Team Knowledge Base</p>
-                <h1 class="docs-page-title">Documentation</h1>
-                <p class="docs-page-lead">
-                    Search faster, read more comfortably, and keep runbooks, policies, and how-tos in one place.
-                    {% if current_user_is_auditor %}<span class="text-muted">(view only)</span>{% endif %}
-                </p>
-                <div class="docs-hero-chips" aria-label="Docs highlights">
-                    <span class="docs-hero-chip">Clear search</span>
-                    <span class="docs-hero-chip">Tag filters</span>
-                    <span class="docs-hero-chip">Readable cards</span>
-                </div>
-            </div>
-            <div class="docs-hero-aside">
-                <div class="docs-stat-card">
-                    <span class="docs-stat-label">Documents</span>
-                    <strong class="docs-stat-value">{{ pagination.total }}</strong>
-                </div>
-                <div class="docs-stat-card">
-                    <span class="docs-stat-label">Tags</span>
-                    <strong class="docs-stat-value">{{ available_tags|length }}</strong>
-                </div>
-                <div class="docs-hero-actions">
-                    {% if can_manage_docs %}
-                    <a class="docs-btn docs-btn-primary docs-btn-sm" href="{{ url_for('docs.docs_editor', doc_id=0) }}">
-                        <i data-lucide="file-plus" class="docs-index-btn-icon" aria-hidden="true"></i>
-                        New Document
-                    </a>
-                    {% endif %}
-                    {% if current_user_is_admin %}
-                    <div class="docs-hero-admin-actions">
-                        <form method="POST" action="{{ url_for('docs.docs_admin_attachments_housekeeping') }}" class="docs-housekeeping-form">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <input type="hidden" name="mode" value="dry-run">
-                            <input type="hidden" name="include_legacy" value="1">
-                            <input type="hidden" name="min_age_minutes" value="0">
-                            <button type="submit" class="docs-btn docs-btn-ghost docs-btn-sm">
-                                <i data-lucide="play" class="docs-index-btn-icon" aria-hidden="true"></i>
-                                Dry Run Housekeeping
-                            </button>
-                        </form>
-                        <form method="POST" action="{{ url_for('docs.docs_admin_attachments_housekeeping') }}" class="docs-housekeeping-form" onsubmit="return confirm('Apply housekeeping now? Orphan files will be moved to trash.');">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <input type="hidden" name="mode" value="apply">
-                            <input type="hidden" name="include_legacy" value="1">
-                            <input type="hidden" name="min_age_minutes" value="0">
-                            <button type="submit" class="docs-btn docs-btn-ghost docs-btn-sm">
-                                <i data-lucide="check" class="docs-index-btn-icon" aria-hidden="true"></i>
-                                Apply Housekeeping
-                            </button>
-                        </form>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </section>
+    <div class="docs-shell docs-index-shell">
+        {% include "docs/_sidebar.html" %}
 
-        <section class="docs-panel docs-filter-panel" aria-label="Search and filters">
-            <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-index-search">
-                <div class="docs-index-search-row">
-                    <label class="docs-search-field">
-                        <span class="docs-search-label">Search</span>
-                        <input type="text" name="q" value="{{ query }}" placeholder="Find a document by title, slug, or content..." class="docs-index-search-input">
-                    </label>
-                    <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm">
-                        <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
-                        Search
-                    </button>
-                    <label class="docs-index-per-page">
-                        <span class="docs-search-label">Per page</span>
-                        <select name="per_page" onchange="this.form.submit()" class="docs-index-per-page-select">
-                            {% for option in per_page_options %}
-                            <option value="{{ option }}" {% if pagination.per_page==option %}selected{% endif %}>{{ option }}</option>
-                            {% endfor %}
-                        </select>
-                    </label>
-                </div>
-
-                {% if available_tags %}
-                <div class="docs-index-tags-bar">
-                    <span class="docs-index-tags-label">
-                        <i data-lucide="tag" class="docs-index-tags-icon" aria-hidden="true"></i>
-                        Tags
-                    </span>
-                    <div class="docs-index-tags-pills">
-                        {% for tag in available_tags %}
-                        {% set is_active = tag in active_tags %}
-                        {% if is_active %}
-                        {% set new_tags = active_tags|reject('equalto', tag)|list %}
-                        <a href="{{ url_for('docs.docs_index', q=query, tags=new_tags, per_page=pagination.per_page) }}" class="docs-tag-pill is-active" title="Click to remove filter">#{{ tag }}</a>
-                        {% else %}
-                        {% set new_tags = active_tags + [tag] %}
-                        <a href="{{ url_for('docs.docs_index', q=query, tags=new_tags, per_page=pagination.per_page) }}" class="docs-tag-pill" title="Click to filter by this tag">#{{ tag }}</a>
-                        {% endif %}
-                        {% endfor %}
-                    </div>
-                    {% if active_tags %}
-                    <a href="{{ url_for('docs.docs_index', q=query, per_page=pagination.per_page) }}" class="docs-index-tags-clear">
-                        <i data-lucide="x" class="docs-index-tags-clear-icon" aria-hidden="true"></i>
-                        Clear filters
-                    </a>
-                    {% endif %}
-                </div>
-                {% for t in active_tags %}
-                <input type="hidden" name="tags" value="{{ t }}">
-                {% endfor %}
-                {% endif %}
-            </form>
-        </section>
-
-        <div class="docs-index-meta">
-            <span class="docs-index-count">
-                {% if pagination.total > 0 %}
-                {% set end_idx = pagination.page * pagination.per_page %}
-                Showing {{ ((pagination.page - 1) * pagination.per_page) + 1 }}–{{ pagination.total if end_idx > pagination.total else end_idx }} of {{ pagination.total }} document{{ 's' if pagination.total != 1 else '' }}
-                {% else %}
-                No documents
-                {% endif %}
-            </span>
-            {% if active_tags %}
-            <span class="docs-index-active-filters">Filtered by {{ active_tags|length }} tag{{ 's' if active_tags|length != 1 else '' }}</span>
-            {% endif %}
-        </div>
-
-        <div class="docs-index-grid">
-            {% for doc in docs %}
-            <article class="docs-index-card">
-                <a href="{{ url_for('docs.docs_view', slug=doc.slug) }}" class="docs-index-card-link">
-                    <div class="docs-index-card-head">
-                        <h2 class="docs-index-card-title">{{ doc.title }}</h2>
-                        <span class="docs-index-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
-                    </div>
-                    {% if doc.preview_text %}
-                    <p class="docs-index-card-preview">{{ doc.preview_text }}</p>
-                    {% endif %}
-                    <div class="docs-index-card-footer">
-                        <div class="docs-index-card-meta">
-                            <span class="docs-index-card-meta-label">Updated</span>
-                            <span class="docs-index-card-meta-value">
-                                {% if doc.updated_at %}
-                                {{ doc.updated_at.strftime('%b %d, %Y') }}
-                                {% else %}
-                                Unknown
-                                {% endif %}
-                            </span>
-                        </div>
-                        {% if doc.tags_csv %}
-                        <div class="docs-index-card-tags" onclick="event.stopPropagation()">
-                            {% for tag in doc.tags_csv.split(',') %}
-                            {% set t = tag.strip() %}
-                            {% if t %}
-                            <a href="{{ url_for('docs.docs_index', tags=[t], q=query) }}" class="docs-index-tag">#{{ t }}</a>
-                            {% endif %}
-                            {% endfor %}
-                        </div>
-                        {% endif %}
-                    </div>
-                </a>
-            </article>
-            {% else %}
-            <div class="docs-index-empty docs-index-empty-full">
-                <div class="docs-empty-state">
-                    <div class="docs-empty-icon" aria-hidden="true">
-                        <i data-lucide="book-open"></i>
-                    </div>
-                    <h2 class="docs-empty-title">No documents yet</h2>
-                    <p class="docs-empty-copy">
-                        Start by creating the first page for a procedure, runbook, or policy. Clear docs make the whole team faster.
+        <main class="docs-main" aria-label="Documentation content">
+            <section class="docs-main-hero docs-surface">
+                <div>
+                    <p class="docs-kicker">Team Knowledge Base</p>
+                    <h1 class="docs-page-title">Documentation</h1>
+                    <p class="docs-page-lead">
+                        Search faster, read more comfortably, and keep runbooks, policies, and how-tos in one place.
+                        {% if current_user_is_auditor %}<span class="text-muted">(view only)</span>{% endif %}
                     </p>
-                    {% if can_manage_docs %}
-                    <a href="{{ url_for('docs.docs_editor', doc_id=0) }}" class="docs-btn docs-btn-primary">
-                        <i data-lucide="file-plus" class="docs-index-btn-icon" aria-hidden="true"></i>
-                        Create the first document
-                    </a>
-                    {% endif %}
                 </div>
-            </div>
-            {% endfor %}
-        </div>
+                <div class="docs-main-hero-meta">
+                    <div class="docs-stat-card">
+                        <span class="docs-stat-label">Documents</span>
+                        <strong class="docs-stat-value">{{ pagination.total }}</strong>
+                    </div>
+                    <div class="docs-stat-card">
+                        <span class="docs-stat-label">Tags</span>
+                        <strong class="docs-stat-value">{{ available_tags|length }}</strong>
+                    </div>
+                </div>
+            </section>
 
-        {% if pagination.total_pages > 1 %}
-        <nav class="docs-pagination" aria-label="Docs pagination">
-            {% if pagination.has_prev %}
-            <a class="docs-page-btn docs-page-prev" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=pagination.page - 1) }}">
-                <i data-lucide="chevron-left" class="docs-pagination-icon" aria-hidden="true"></i>
-                Previous
-            </a>
-            {% else %}
-            <span class="docs-page-btn docs-page-prev is-disabled">
-                <i data-lucide="chevron-left" class="docs-pagination-icon" aria-hidden="true"></i>
-                Previous
-            </span>
-            {% endif %}
+            <section class="docs-panel docs-filter-panel" aria-label="Search and filters">
+                <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-index-search">
+                    <div class="docs-index-search-row">
+                        <label class="docs-search-field">
+                            <span class="docs-search-label">Search</span>
+                            <input type="text" name="q" value="{{ query }}" placeholder="Find a document by title, slug, or content..." class="docs-index-search-input">
+                        </label>
+                        <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm">
+                            <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
+                            Search
+                        </button>
+                        <label class="docs-index-per-page">
+                            <span class="docs-search-label">Per page</span>
+                            <select name="per_page" onchange="this.form.submit()" class="docs-index-per-page-select">
+                                {% for option in per_page_options %}
+                                <option value="{{ option }}" {% if pagination.per_page==option %}selected{% endif %}>{{ option }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                    {% for t in active_tags %}
+                    <input type="hidden" name="tags" value="{{ t }}">
+                    {% endfor %}
+                </form>
+            </section>
 
-            <div class="docs-page-numbers">
-                {% for page_number in pagination.pages %}
-                {% if page_number is none %}
-                <span class="docs-page-ellipsis">…</span>
-                {% elif page_number == pagination.page %}
-                <span class="docs-page-btn is-active">{{ page_number }}</span>
-                {% else %}
-                <a class="docs-page-btn" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=page_number) }}">{{ page_number }}</a>
+            <div class="docs-index-meta">
+                <span class="docs-index-count">
+                    {% if pagination.total > 0 %}
+                    {% set end_idx = pagination.page * pagination.per_page %}
+                    Showing {{ ((pagination.page - 1) * pagination.per_page) + 1 }}–{{ pagination.total if end_idx > pagination.total else end_idx }} of {{ pagination.total }} document{{ 's' if pagination.total != 1 else '' }}
+                    {% else %}
+                    No documents
+                    {% endif %}
+                </span>
+                {% if active_tags %}
+                <span class="docs-index-active-filters">Filtered by {{ active_tags|length }} tag{{ 's' if active_tags|length != 1 else '' }}</span>
                 {% endif %}
-                {% endfor %}
             </div>
 
-            {% if pagination.has_next %}
-            <a class="docs-page-btn docs-page-next" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=pagination.page + 1) }}">
-                Next
-                <i data-lucide="chevron-right" class="docs-pagination-icon" aria-hidden="true"></i>
-            </a>
-            {% else %}
-            <span class="docs-page-btn docs-page-next is-disabled">
-                Next
-                <i data-lucide="chevron-right" class="docs-pagination-icon" aria-hidden="true"></i>
-            </span>
+            <section class="docs-content-list" aria-label="Document results">
+                {% for doc in docs %}
+                <article class="docs-index-card">
+                    <a href="{{ url_for('docs.docs_view', slug=doc.slug) }}" class="docs-index-card-link">
+                        <div class="docs-index-card-head">
+                            <h2 class="docs-index-card-title">{{ doc.title }}</h2>
+                            <span class="docs-index-card-arrow" aria-hidden="true"><i data-lucide="chevron-right"></i></span>
+                        </div>
+                        {% if doc.preview_text %}
+                        <p class="docs-index-card-preview">{{ doc.preview_text }}</p>
+                        {% endif %}
+                        <div class="docs-index-card-footer">
+                            <div class="docs-index-card-meta">
+                                <span class="docs-index-card-meta-label">Updated</span>
+                                <span class="docs-index-card-meta-value">
+                                    {% if doc.updated_at %}
+                                    {{ doc.updated_at.strftime('%b %d, %Y') }}
+                                    {% else %}
+                                    Unknown
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if doc.tags_csv %}
+                            <div class="docs-index-card-tags" onclick="event.stopPropagation()">
+                                {% for tag in doc.tags_csv.split(',') %}
+                                {% set t = tag.strip() %}
+                                {% if t %}
+                                <a href="{{ url_for('docs.docs_index', tags=[t], q=query) }}" class="docs-index-tag">#{{ t }}</a>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </a>
+                </article>
+                {% else %}
+                <div class="docs-index-empty docs-index-empty-full">
+                    <div class="docs-empty-state">
+                        <div class="docs-empty-icon" aria-hidden="true">
+                            <i data-lucide="book-open"></i>
+                        </div>
+                        <h2 class="docs-empty-title">No documents yet</h2>
+                        <p class="docs-empty-copy">
+                            Start by creating the first page for a procedure, runbook, or policy. Clear docs make the whole team faster.
+                        </p>
+                        {% if can_manage_docs %}
+                        <a href="{{ url_for('docs.docs_editor', doc_id=0) }}" class="docs-btn docs-btn-primary">
+                            <i data-lucide="file-plus" class="docs-index-btn-icon" aria-hidden="true"></i>
+                            Create the first document
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </section>
+
+            {% if pagination.total_pages > 1 %}
+            <nav class="docs-pagination" aria-label="Docs pagination">
+                {% if pagination.has_prev %}
+                <a class="docs-page-btn docs-page-prev" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=pagination.page - 1) }}">
+                    <i data-lucide="chevron-left" class="docs-pagination-icon" aria-hidden="true"></i>
+                    Previous
+                </a>
+                {% else %}
+                <span class="docs-page-btn docs-page-prev is-disabled">
+                    <i data-lucide="chevron-left" class="docs-pagination-icon" aria-hidden="true"></i>
+                    Previous
+                </span>
+                {% endif %}
+
+                <div class="docs-page-numbers">
+                    {% for page_number in pagination.pages %}
+                    {% if page_number is none %}
+                    <span class="docs-page-ellipsis">…</span>
+                    {% elif page_number == pagination.page %}
+                    <span class="docs-page-btn is-active">{{ page_number }}</span>
+                    {% else %}
+                    <a class="docs-page-btn" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=page_number) }}">{{ page_number }}</a>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+
+                {% if pagination.has_next %}
+                <a class="docs-page-btn docs-page-next" href="{{ url_for('docs.docs_index', q=query, tags=active_tags, per_page=pagination.per_page, page=pagination.page + 1) }}">
+                    Next
+                    <i data-lucide="chevron-right" class="docs-pagination-icon" aria-hidden="true"></i>
+                </a>
+                {% else %}
+                <span class="docs-page-btn docs-page-next is-disabled">
+                    Next
+                    <i data-lucide="chevron-right" class="docs-pagination-icon" aria-hidden="true"></i>
+                </span>
+                {% endif %}
+            </nav>
             {% endif %}
-        </nav>
-        {% endif %}
+        </main>
     </div>
 </div>
 {% endblock %}
