@@ -4,6 +4,7 @@
             <div>
                 <p class="docs-kicker">Team Knowledge Base</p>
                 <h2 class="docs-sidebar-title">Documentation</h2>
+                <p class="docs-sidebar-subtitle">Search, filter, and jump between pages faster.</p>
             </div>
             {% if can_manage_docs %}
             <a class="docs-btn docs-btn-primary docs-btn-sm docs-sidebar-new" href="{{ url_for('docs.docs_editor', doc_id=0) }}">
@@ -23,10 +24,15 @@
                 <input type="text" name="q" value="{{ query or '' }}" placeholder="Search docs..." class="docs-sidebar-search-input">
             </label>
             <p class="docs-sidebar-search-help">Find a document by title, slug, or content.</p>
-            <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm docs-sidebar-search-btn">
-                <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
-                Search
-            </button>
+            <div class="docs-sidebar-search-actions">
+                <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm docs-sidebar-search-btn">
+                    <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
+                    Search
+                </button>
+                {% if query or active_tags %}
+                <a href="{{ url_for('docs.docs_index', per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-sidebar-search-reset">Reset</a>
+                {% endif %}
+            </div>
         </form>
 
         {% if available_tags %}

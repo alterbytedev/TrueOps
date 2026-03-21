@@ -10,13 +10,17 @@
     <div class="shift-analytics-header">
         <div class="shift-analytics-summary">
             <i data-lucide="triangle-alert" aria-hidden="true"></i>
-            <span>{{ total_violations }} recomendation{{ 's' if total_violations != 1 else '' }} in this month</span>
+            <div class="shift-analytics-summary-copy">
+                <span class="shift-analytics-summary-count">{{ total_violations }} recommendation{{ 's' if total_violations != 1 else '' }}</span>
+                <span class="shift-analytics-summary-label">in this month</span>
+            </div>
         </div>
         <button type="button" class="shift-analytics-toggle"
                 aria-expanded="false"
                 aria-controls="shift-analytics-body-inner"
-                onclick="var b=document.getElementById('shift-analytics-body-inner');b.classList.toggle('shift-analytics-body--collapsed');this.setAttribute('aria-expanded',b.classList.contains('shift-analytics-body--collapsed')?'false':'true');">
+                onclick="var b=document.getElementById('shift-analytics-body-inner');var expanded=b.classList.toggle('shift-analytics-body--collapsed')?false:true;this.setAttribute('aria-expanded',expanded?'true':'false');this.querySelector('.shift-analytics-toggle-label').textContent=expanded?'Hide details':'Show details';">
             <i data-lucide="chevron-up" aria-hidden="true"></i>
+            <span class="shift-analytics-toggle-label">Show details</span>
         </button>
     </div>
     <div id="shift-analytics-body-inner" class="shift-analytics-body shift-analytics-body--collapsed">
@@ -54,10 +58,13 @@
 
         {% for user_id, data in violations_by_user.items() %}
         <div class="shift-analytics-user-block">
-            <span class="shift-analytics-username">
-                <i data-lucide="user" aria-hidden="true"></i>
-                {{ data.username }}
-            </span>
+            <div class="shift-analytics-user-header">
+                <span class="shift-analytics-username">
+                    <i data-lucide="user" aria-hidden="true"></i>
+                    {{ data.username }}
+                </span>
+                <span class="shift-analytics-user-count">{{ data.violations|length }} issue{{ 's' if data.violations|length != 1 else '' }}</span>
+            </div>
             <ul class="shift-analytics-violation-list" role="list">
                 {% for v in data.violations %}
                 <li class="shift-analytics-violation-item">

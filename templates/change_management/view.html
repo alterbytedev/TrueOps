@@ -30,7 +30,13 @@
                             <div class="change-mgmt-meta-grid" role="list" aria-label="Request details">
                                 <div class="change-mgmt-meta-item" role="listitem">
                                     <span class="change-mgmt-meta-label"><i data-lucide="activity" aria-hidden="true"></i> Status</span>
-                                    <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">{{ status_labels.get(cr.status, cr.status) }}</span>
+                                    <span class="change-mgmt-status change-mgmt-status-{{ cr.status }}">
+                                        {% if cr.status == 'approved_second_approval' %}
+                                            Fully approved - Ready to implement
+                                        {% else %}
+                                            {{ status_labels.get(cr.status, cr.status) }}
+                                        {% endif %}
+                                    </span>
                                 </div>
                                 <div class="change-mgmt-meta-item" role="listitem">
                                     <span class="change-mgmt-meta-label"><i data-lucide="hash" aria-hidden="true"></i> ID</span>
@@ -357,7 +363,13 @@
                                         <div class="change-mgmt-status-control">
                                             <select class="form-control form-select form-select-small" name="status" required>
                                                 {% for s in valid_statuses %}
-                                                <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
+                                                <option value="{{ s }}" {% if cr.status == s %}selected{% endif %}>
+                                                    {% if s == 'approved_second_approval' %}
+                                                        Fully approved - Ready to implement
+                                                    {% else %}
+                                                        {{ status_labels.get(s, s) }}
+                                                    {% endif %}
+                                                </option>
                                                 {% endfor %}
                                             </select>
                                             <button type="submit" class="btn btn-outline-secondary btn-small">
@@ -459,7 +471,7 @@
                                         {% endif %}
                                     </span>
                                     <div class="change-mgmt-stepper-content">
-                                        <span class="change-mgmt-stepper-label">Second Approval</span>
+                                        <span class="change-mgmt-stepper-label">Fully approved - Ready to implement</span>
                                         {% if approver2_name and cr.status in ['approved_second_approval', 'resolved', 'closed'] %}
                                         <span class="change-mgmt-stepper-meta">{{ approver2_name }}</span>
                                         {% endif %}
@@ -538,7 +550,7 @@
                                         {% elif entry.event_type == 'approval1' %}
                                             Approved (Step 1)
                                         {% elif entry.event_type == 'approval2' %}
-                                            Approved (Step 2) — Ready to Execute
+                                            Fully approved - Ready to implement
                                         {% elif entry.event_type == 'rejection' %}
                                             Rejected
                                         {% elif entry.event_type == 'resolved' %}

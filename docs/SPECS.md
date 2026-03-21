@@ -126,6 +126,74 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-Shift-Scheduler-Analytics-2026-03-22: Refresh analytics warning panel hierarchy
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-22
+- Related files: `templates/shift_scheduler/_fragment_analytics.html`, `static/css/shift_scheduler.css`
+
+### Problem Statement
+The shift analytics warning panel is dense and visually flat. Users have to scan long warning lists without clear grouping, and the collapse affordance does not communicate state strongly enough.
+
+### Goals
+- Improve the panel hierarchy so the summary, groups, and period are easier to scan.
+- Make the collapse/expand control feel clearer without changing the underlying data flow.
+- Reduce visual clutter in dense violation lists.
+
+### Non-Goals
+- No change to analytics calculations or backend routes.
+- No new client-side state management.
+
+### Constraints
+- Keep the HTMX fragment contract intact.
+- Preserve auth, permissions, and existing schedule data flow.
+- Use existing design tokens and feature CSS patterns.
+
+### Current State Notes
+- The fragment renders grouped violations by coverage gaps and by user.
+- The panel uses a single inline `onclick` toggle and relies on a collapsed body class.
+
+### Proposed Design
+#### UI / Template changes
+- Add a compact meta row to the summary so the warning count and period read as a single unit.
+- Improve the toggle affordance with a clearer label and icon state.
+- Turn each group into a card-like block with stronger header treatment and more consistent spacing.
+
+### Implementation Plan
+1. Update the analytics fragment markup to introduce clearer summary metadata and better grouping structure.
+2. Adjust `shift_scheduler.css` for the new hierarchy, spacing, hover, and collapse states.
+3. Verify the fragment still renders through HTMX and the toggle still works.
+
+### Acceptance Criteria
+- [ ] The warning count, grouping, and date range are easier to scan.
+- [ ] The collapse control clearly reflects expanded/collapsed state.
+- [ ] Empty-state behavior and analytics data rendering remain unchanged.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manually load the shift scheduler page and confirm the analytics panel expands/collapses correctly.
+
+### Risks and Mitigations
+- Risk: CSS changes could make the fragment too tall on small screens -> mitigation: keep spacing compact and retain the current single-column flow.
+- Risk: toggle state could desync visually -> mitigation: keep the existing class toggle and aria-expanded updates.
+
+### Rollback Plan
+Revert the fragment and CSS changes if the new hierarchy hurts readability or breaks the collapse control.
+
+### Change Log
+- 2026-03-22: Started UX refresh for the shift analytics warning panel.
+
+### Verification Evidence
+- Command output summary:
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed the refreshed analytics fragment markup and stylesheet for the warning panel hierarchy, grouped cards, and collapse affordance.
+- Open follow-ups:
+
 ## SPEC-Docs-Editor-Paste-2026-03-21: Quill image paste should not jump viewport
 
 ### Metadata
@@ -992,6 +1060,7 @@ The current personal tools (My Tasks and Notepad) on the home hero section are f
 
 ### Change Log
 - 2026-03-15: Initial SPEC-006 draft.
+- 2026-03-22: Refined Personal Toolkit hierarchy and readability in `templates/home.html` + `static/css/home.css` (clearer subtitle/microcopy, larger todo input target, stronger spacing and focus states, notes header labeling).
 
 ---
 
