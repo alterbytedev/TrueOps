@@ -1,93 +1,254 @@
-# Prompting Guide — New Features
+# Prompting Guide
 
-Use these prompt templates when asking an AI/agent to add features to this app. They reference [AGENTS.md](../AGENTS.md) (at repo root) so the agent follows repo conventions and you get fewer fixes and less back-and-forth.
+Use these prompt templates when asking an AI agent to change this codebase.
+They are aligned with the current repo shape: Flask auth gateway, Streamlit dashboard wrapper, PostgreSQL only, spec-first delivery, and the route/template/CSS conventions in `AGENTS.md`.
 
-Replace the `<...>` placeholders with your specific feature description before sending.
+Keep prompts short and specific. The best prompts usually include:
 
----
-
-## Master prompt (any feature)
-
-Copy and paste, then fill in the placeholder:
-
-```
-New feature: <put your feature description here>.
-
-Follow AGENTS.md strictly. Before coding:
-1. If non-trivial: add or link a SPEC-* in SPECS.md and list files/routes/tables impacted.
-2. Say which playbook you use: protected Flask route | full CRUD | Streamlit page.
-
-Then implement. Must-do:
-- Flask: new blueprint → import + register in flask_app/__init__.py; @login_required or @role_required as needed; url_for("blueprint.endpoint"); every POST form has csrf_token.
-- CRUD: DB logic in app_db/<feature>.py (ORM or get_sql_engine per AGENTS §9); nav in templates/base.html if user-facing.
-- Streamlit: new file under streamlit_pages/ with "import streamlit as st"; register in streamlit_app.py (st.Page + add to st.navigation).
-- Templates: extend base.html, use design system classes from `static/css/` ([FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Design System), no inline styles.
-
-Run compileall when done. Update README/AGENTS/DEPLOYMENT/FRAMEWORK_REFERENCE if routes or structure change.
-```
+- the feature goal
+- the affected surface area
+- any hard constraints
+- the verification you want back
 
 ---
 
-## Short prompts (by feature type)
+## 1) Before You Prompt
 
-Use these when the feature type is clear. Replace only the placeholder.
+Use this checklist to make the request easier for the agent to execute:
+
+- Name the exact feature or bug.
+- Say whether it affects Flask, Streamlit, data helpers, templates, or CSS.
+- Mention if it needs auth, roles, CSRF, or database changes.
+- If the change is non-trivial, ask for a `SPEC-*` entry in `docs/SPECS.md`.
+- Ask for tests and verification commands up front.
+
+Useful repo references:
+
+- `AGENTS.md` for working rules, route map, and UI conventions.
+- `docs/SPECS.md` for spec-first planning and evidence.
+- `docs/FRAMEWORK_REFERENCE.md` for page patterns, auth, and Streamlit setup.
+- `docs/TESTING.md` for test layout and fixture behavior.
+- `static/css/RULE.md` for CSS conventions.
+
+---
+
+## 2) Master Prompt
+
+Use this when the feature is not obviously just one page or one small bug.
+
+```text
+Add: <short feature description>.
+
+Follow AGENTS.md and the repo docs strictly.
+
+Before coding:
+- If this is non-trivial, add or update a SPEC-* entry in docs/SPECS.md.
+- List the impacted routes, templates, data helpers, and tests.
+- State whether the work is Flask, Streamlit, data, or CSS focused.
+
+Implement only the scoped change.
+Keep the current app structure intact:
+- Flask pages live in blueprints under flask_app/routes/.
+- Core ORM models live in app_db/models.py.
+- Raw SQL or reporting helpers live in app_db/*.py through app_db/engine.py.
+- Streamlit pages live in streamlit_pages/ and are registered in streamlit_app.py.
+- Templates should extend base.html and use the existing design system and page patterns.
+- Every POST form must include CSRF protection.
+- Protect authenticated pages with @login_required and role-gated pages with the repo helpers.
+
+After coding:
+- Add or update tests where appropriate.
+- Run the relevant verification commands.
+- Summarize what changed and any follow-ups.
+```
+
+---
+
+## 3) Targeted Prompts
+
+Use one of these when the feature type is clear.
 
 ### New protected Flask page
 
-```
-Add a protected Flask page: <put your page or feature here>.
+```text
+Add a protected Flask page for: <what the page does>.
 
-Follow @AGENTS.md "Add a protected Flask route". Use @login_required, url_for, CSRF on forms. If new blueprint: import and register in flask_app/__init__.py. Extend base.html, use design system classes (static/css/).
-Use the layout from templates/change_management/create.html (breadcrumb, card header, two-column grid, responsive footer). See AGENTS.md §8.5 for the canonical structure.
+Follow AGENTS.md and docs/FRAMEWORK_REFERENCE.md.
+Use @login_required, CSRF for forms, and role helpers if needed.
+If this needs a new blueprint, register it in flask_app/__init__.py.
+Follow the existing feature-page layout pattern from templates/change_management/create.html:
+- body_class includes content-top
+- page content is wrapped in <div class="container page-content-full">
+- use the existing card/grid/footer structure
+
+Do not introduce inline styles or ad hoc layout patterns.
+Add tests for access control and the main happy path.
 ```
 
 ### New CRUD feature
 
-```
-Add a CRUD feature: <put your CRUD feature here>.
+```text
+Add a CRUD feature for: <entity name>.
 
-Follow @AGENTS.md "Add a CRUD feature". Put DB in app_db/<feature>.py (raw SQL via get_sql_engine or ORM per 9). New blueprint → register in flask_app/__init__.py. Templates extend base.html; POST forms include csrf_token. Add nav in base.html if user-facing.
-Ensure the template follows the change_management/create.html layout (`content-top`, `container page-content-full`, card with grid). Reference AGENTS.md §8.5.
+Follow AGENTS.md, docs/SPECS.md, and docs/FRAMEWORK_REFERENCE.md.
+Keep data access in app_db/<feature>.py or the existing ORM layer as appropriate.
+If the feature needs routes, add the blueprint and register it in flask_app/__init__.py.
+Templates must extend base.html and use the current CRUD page pattern.
+Every POST form must include csrf_token.
+If the feature is user-facing, update navigation in the existing template structure.
+
+Add unit tests for the helper logic and integration tests for the request flow when needed.
 ```
 
 ### New Streamlit page
 
+```text
+Add a Streamlit page for: <dashboard use case>.
+
+Follow AGENTS.md and docs/FRAMEWORK_REFERENCE.md.
+Create streamlit_pages/<name>.py with import streamlit as st.
+Register the page in streamlit_app.py using st.Page and st.navigation.
+Keep the page aligned with the current dashboard patterns and avoid adding Flask code unless it is truly required.
+
+Add or update tests if the page touches shared helpers or startup behavior.
 ```
-Add a Streamlit page: <put your Streamlit page here>.
 
-Follow AGENTS.md §8 "Add a Streamlit page". Create streamlit_pages/<name>.py with "import streamlit as st". In streamlit_app.py add st.Page(...) and add to st.navigation({...}). No new backend unless needed.
+### Form that calls an external API
+
+```text
+Add a protected Flask form that submits to an external API for: <what the form does>.
+
+Follow AGENTS.md, docs/FRAMEWORK_REFERENCE.md, and docs/TESTING.md.
+Make the API call server-side only.
+Store secrets in environment variables.
+Use @login_required, CSRF protection, and the current role helpers if access should be restricted.
+If a reusable client helper is needed, keep it in a backend helper module rather than the template or browser code.
+
+Add tests for success, failure, and permission handling.
 ```
 
-### Forms that call external APIs
+### CSS or template refresh
 
+```text
+Refresh the UI for: <page or component>.
+
+Follow AGENTS.md and static/css/RULE.md.
+Keep the change within the existing design system:
+- reuse tokens from variables.css
+- reuse existing button, card, form, and utility classes
+- do not add inline styles
+- keep the feature-page layout consistent with templates/change_management/create.html
+
+If new CSS is needed, place it in the relevant feature module and import it through static/css/base.css.
 ```
-Add a form that submits to an external API: <put your API/form description here>.
 
-Follow AGENTS.md "Add a protected Flask route" and FRAMEWORK_REFERENCE.md §26a. API call must be server-side only (lib/rest_client.py or similar). Store secrets in env vars. Use @login_required, CSRF on forms. See example_api_form blueprint for reference.
+### Troubleshooting or bug fix
+
+```text
+Troubleshoot and fix this bug: <clear bug description>.
+
+First, identify the likely root cause from the codebase before changing anything.
+Check the related routes, templates, helpers, tests, and CSS if relevant.
+If the issue is non-trivial, add or update a SPEC-* entry in docs/SPECS.md before editing code.
+
+Fix only the minimum necessary code.
+Keep the existing behavior intact unless the bug requires a behavior change.
+Add or update tests that reproduce the bug and prove the fix.
+
+Return:
+- root cause
+- files changed
+- fix applied
+- verification run
+```
+
+### Misaligned UI
+
+```text
+Fix this UI alignment issue: <what is misaligned and where>.
+
+Inspect the affected template and CSS before editing.
+Prefer adjusting layout, spacing, flex/grid rules, or component classes over adding ad hoc overrides.
+Keep the change scoped to the affected page or component.
+Do not introduce inline styles.
+
+Verify the result against the current page structure and responsive behavior.
+Return the exact CSS/template changes and any side effects.
+```
+
+### Improve UI/UX
+
+```text
+Improve the UI/UX for: <page or flow>.
+
+Follow AGENTS.md and static/css/RULE.md.
+Keep the existing app structure, auth, and data flow intact.
+Focus on clarity, hierarchy, spacing, feedback states, and friction reduction.
+If the change affects interaction flow, explain the user benefit and keep the implementation simple.
+Avoid unnecessary visual complexity.
+
+If this is non-trivial, add or update a SPEC-* entry in docs/SPECS.md.
+Add tests if the change affects behavior, permissions, or form handling.
+```
+
+### Messy UI cleanup
+
+```text
+Clean up this messy UI: <page or component>.
+
+Identify the main sources of visual clutter first: inconsistent spacing, too many competing colors, overloaded cards, weak hierarchy, or unclear actions.
+Refactor the layout to make it more consistent and easier to scan.
+Reuse existing design tokens and shared classes instead of inventing new ones.
+Avoid broad rewrites unless the current structure is beyond repair.
+
+If needed, group the work into small safe changes and explain what was intentionally left alone.
+Return before/after notes, files changed, and any responsive concerns.
 ```
 
 ---
 
-## Placeholder reference
+## 4) What To Ask The Agent To Return
 
+Ask for these outputs when they matter:
 
-| Placeholder                           | Use for                              | Example                         |
-| ------------------------------------- | ------------------------------------ | ------------------------------- |
-| `<put your feature description here>` | Master prompt; one-line summary      | "Reports dashboard for editors" |
-| `<put your page or feature here>`     | Flask page                           | "Team roster view"              |
-| `<put your CRUD feature here>`        | CRUD feature                         | "Project milestones"            |
-| `<put your Streamlit page here>`      | Streamlit page                       | "Sales by region chart"         |
-| `<feature>`                           | In instructions: Python module name  | `reports`, `milestones`         |
-| `<name>`                              | In instructions: Streamlit file name | `sales_regions.py`              |
+- the files changed
+- the routes or helpers touched
+- the tests added or updated
+- the verification commands run
+- any open risk or follow-up
 
+This keeps the result easier to review and reduces back-and-forth.
 
 ---
 
-## See also
+## 5) Good Prompt Shape
 
-- [AGENTS.md](../AGENTS.md) — Repo map, playbooks, route inventory, security rules
-- [FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) — Architecture, design system, auth, roles, adding pages, [§26a forms that call external APIs](FRAMEWORK_REFERENCE.md#26a-forms-that-call-external-apis) (beginner-friendly)
-- [CLEAN_FRAMEWORK.md](CLEAN_FRAMEWORK.md) — Remove all demo features for a minimal framework
-- [SPECS.md](SPECS.md) — Spec-driven workflow for non-trivial changes
-- [../README.md](../README.md) — Quick start, routes, project layout
+A strong prompt usually looks like this:
 
+```text
+Add <feature> for <users>.
+
+Constraints:
+- use the existing Flask blueprint pattern
+- keep DB logic in app_db
+- protect the page with login/role checks
+- include CSRF on every POST form
+- follow the current page layout and CSS rules
+
+Deliver:
+- code changes
+- tests
+- verification summary
+```
+
+That format is usually enough for the agent to act without extra clarification.
+
+---
+
+## 6) Quick References
+
+- [AGENTS.md](../AGENTS.md) - repo rules and current app surface
+- [docs/SPECS.md](SPECS.md) - spec-first workflow and verification evidence
+- [docs/FRAMEWORK_REFERENCE.md](FRAMEWORK_REFERENCE.md) - architecture, page patterns, auth, and Streamlit
+- [docs/TESTING.md](TESTING.md) - testing structure and fixtures
+- [static/css/RULE.md](../static/css/RULE.md) - CSS conventions

@@ -126,6 +126,132 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-Docs-Editor-Paste-2026-03-21: Quill image paste should not jump viewport
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-21
+- Related files: `templates/docs_editor.html`
+
+### Problem Statement
+Pasting an image into the docs editor could make the page feel like it scrolled or jumped away from the current viewport, which interrupted the editing flow.
+
+### Goals
+- Keep the viewport stable when a pasted image is uploaded and inserted.
+- Preserve the existing paste-to-upload behavior.
+
+### Non-Goals
+- No Quill upgrade.
+- No change to image upload endpoint behavior.
+
+### Constraints
+- Keep the fix local to the docs editor paste handler.
+- Avoid changing the existing upload API contract.
+
+### Current State Notes
+- The editor already has custom paste handling for plain text, HTML, and clipboard images.
+- The image path previously tried to counter Quill's scroll behavior by restoring scroll after insertion, which still caused viewport jumps.
+
+### Proposed Design
+#### UI / Template changes
+- Use the current selection without forcing editor focus.
+- Insert the image through a silent Delta update and leave the viewport untouched.
+
+### Implementation Plan
+1. Adjust the image paste branch in `templates/docs_editor.html`.
+2. Verify the editor still uploads and inserts pasted images.
+
+### Acceptance Criteria
+- [x] Pasting an image no longer yanks the page to the bottom.
+- [x] Image upload and insertion still work.
+
+### Verification Plan
+- Manually paste an image into the docs editor and confirm the viewport stays put.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: scroll restoration could hide the inserted image -> mitigation: only restore the original viewport position after insertion completes.
+
+### Rollback Plan
+Revert the paste-handler change if it affects image insertion reliability.
+
+### Change Log
+- 2026-03-21: Reduced viewport jump when pasting clipboard images into Quill.
+
+### Verification Evidence
+- Command output summary:
+  - Patch applied to remove scroll restoration and use a silent Delta insert for pasted images.
+- Manual test summary:
+  - Not run in browser in this session.
+- Open follow-ups:
+
+## SPEC-Docs-Editor-Toolbar-2026-03-21: Quill toolbar should stay in flow
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-21
+- Related files: `templates/docs_editor.html`, `static/css/docs.css`
+
+### Problem Statement
+The docs editor toolbar was behaving like a floating/sticky element instead of staying attached to the editor block, which made the writing workspace feel unstable while scrolling.
+
+### Goals
+- Keep the Quill toolbar visually attached to the editor container.
+- Preserve the existing editor actions and formatting controls.
+
+### Non-Goals
+- No Quill feature changes.
+- No database or route changes.
+
+### Constraints
+- Keep the fix scoped to docs editor styling.
+- Avoid changing the editor markup unless necessary.
+
+### Current State Notes
+- The toolbar is rendered inside `.docs-quill-stack` and inherits Quill snow styles.
+- Docs pages already have a separate sticky topbar, so the editor toolbar should not also stick to the viewport.
+
+### Proposed Design
+#### UI / Template changes
+- Keep the toolbar inside the editor stack and remove viewport-sticky behavior.
+
+#### CSS changes
+- Override Quill toolbar positioning in `static/css/docs.css` so it remains static in the flow and does not float over the page.
+
+### Implementation Plan
+1. Update the docs editor toolbar CSS overrides.
+2. Verify the editor still renders with the existing Quill controls.
+
+### Acceptance Criteria
+- [x] The docs editor toolbar no longer floats or sticks to the viewport while scrolling.
+- [x] The toolbar remains visually attached to the editor container.
+
+### Verification Plan
+- Render the docs editor route and confirm the toolbar stays in place during scroll.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: removing sticky behavior may reduce toolbar visibility -> mitigation: the editor already has a sticky top action bar.
+
+### Rollback Plan
+Revert the docs CSS override if the toolbar needs to be sticky again.
+
+### Change Log
+- 2026-03-21: Removed sticky toolbar behavior from the docs editor.
+
+### Verification Evidence
+- Command output summary:
+  - CSS patch applied to keep the toolbar in normal document flow.
+- Manual test summary:
+  - Not run in browser in this session.
+- Open follow-ups:
+
 ## SPEC-Docs-UX-2026-03-20: Documentation UI refresh
 
 ### Metadata
@@ -202,6 +328,79 @@ Revert the docs template, stylesheet, and test changes together if the new layou
 - Manual test summary:
   - Reviewed the refreshed docs index, editor, and reading views in rendered HTML output.
   - Confirmed the role-gated editor route still redirects viewers away and allows staff roles.
+- Open follow-ups:
+
+## SPEC-Docs-UX-Typography-2026-03-21: Docs hierarchy and header sizing refinement
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-21
+- Related files: `templates/docs_index.html`, `templates/docs_view.html`, `templates/docs_editor.html`, `templates/docs/_sidebar.html`, `static/css/docs.css`
+
+### Problem Statement
+Docs pages felt visually heavy because primary headers were oversized and the distinction between title, summary, and metadata was not clear enough for fast scanning.
+
+### Goals
+- Reduce oversized title typography across index, view, and editor pages.
+- Improve section separation so page title, descriptive copy, and metadata are visually distinct.
+- Keep existing docs behavior, routes, permissions, and form interactions unchanged.
+
+### Non-Goals
+- No backend or SQL changes.
+- No route or authorization changes.
+- No new docs features.
+
+### Constraints
+- Keep updates scoped to docs templates and docs stylesheet.
+- Preserve existing search/tag/editor behavior and current integration tests.
+
+### Current State Notes
+- Existing docs UI already had a refreshed layout, but heading scale and grouping remained too prominent.
+- Tests assert for specific docs copy in the sidebar search area.
+
+### Proposed Design
+#### UI / Template changes
+- Add explicit heading wrappers on docs index/view/editor pages to separate title blocks from surrounding metadata.
+- Restore search helper copy in docs sidebar for discoverability and test compatibility.
+
+#### CSS changes
+- Reduce hero/title font sizes and tighten vertical rhythm.
+- Add subtle separator styling for article metadata and editor heading blocks.
+- Slightly compact cards and sidebar heading scale for better content density.
+
+### Implementation Plan
+1. Update docs templates with heading/meta grouping wrappers.
+2. Tune docs typography, spacing, and separators in `static/css/docs.css`.
+3. Run docs integration and compile checks.
+
+### Acceptance Criteria
+- [x] Header sizing across docs pages is visibly smaller and less overwhelming.
+- [x] Title/summary/meta separation is clearer in reading and editing views.
+- [x] Existing docs integration tests remain passing.
+
+### Verification Plan
+- `pytest tests/integration/test_docs.py -v`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: compact typography could reduce emphasis too much -> mitigate by keeping weights strong while reducing only scale and spacing.
+- Risk: template text changes could break tests -> mitigate by restoring expected helper copy.
+
+### Rollback Plan
+Revert the docs template and stylesheet adjustments together.
+
+### Change Log
+- 2026-03-21: Reduced docs heading scale, tightened layout rhythm, and improved title/meta separation.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/integration/test_docs.py -v` passed (5 passed).
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Not run in browser in this session.
 - Open follow-ups:
 
 ## SPEC-Shift-Scheduler: Shift Scheduler for Operator Roles

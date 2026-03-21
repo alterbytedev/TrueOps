@@ -10,7 +10,7 @@
 
         <main class="docs-main" aria-label="Documentation content">
             <section class="docs-main-hero docs-surface">
-                <div>
+                <div class="docs-main-hero-copy">
                     <p class="docs-kicker">Team Knowledge Base</p>
                     <h1 class="docs-page-title">Documentation</h1>
                     <p class="docs-page-lead">
@@ -28,32 +28,6 @@
                         <strong class="docs-stat-value">{{ available_tags|length }}</strong>
                     </div>
                 </div>
-            </section>
-
-            <section class="docs-panel docs-filter-panel" aria-label="Search and filters">
-                <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-index-search">
-                    <div class="docs-index-search-row">
-                        <label class="docs-search-field">
-                            <span class="docs-search-label">Search</span>
-                            <input type="text" name="q" value="{{ query }}" placeholder="Find a document by title, slug, or content..." class="docs-index-search-input">
-                        </label>
-                        <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm">
-                            <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
-                            Search
-                        </button>
-                        <label class="docs-index-per-page">
-                            <span class="docs-search-label">Per page</span>
-                            <select name="per_page" onchange="this.form.submit()" class="docs-index-per-page-select">
-                                {% for option in per_page_options %}
-                                <option value="{{ option }}" {% if pagination.per_page==option %}selected{% endif %}>{{ option }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                    </div>
-                    {% for t in active_tags %}
-                    <input type="hidden" name="tags" value="{{ t }}">
-                    {% endfor %}
-                </form>
             </section>
 
             <div class="docs-index-meta">
