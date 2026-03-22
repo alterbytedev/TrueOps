@@ -21,13 +21,20 @@
                 <div class="service-desk-card-icon" aria-hidden="true">
                     <i data-lucide="edit"></i>
                 </div>
-                <div>
+                <div class="service-desk-card-header-content">
                     <h1 class="service-desk-title">Edit {{ ticket.display_number }}</h1>
                     <p class="service-desk-subtitle">Update the ticket details or attachment before moving to the next stage.</p>
                 </div>
+                <div class="service-desk-card-actions">
+                    <button type="submit" form="service-desk-edit-form" class="btn btn-primary service-desk-form-submit">
+                        <i data-lucide="save" aria-hidden="true"></i>
+                        Save Changes
+                    </button>
+                    <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="btn btn-secondary">Cancel</a>
+                </div>
             </header>
 
-            <form method="POST" action="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" enctype="multipart/form-data" class="service-desk-form" autocomplete="off">
+            <form id="service-desk-edit-form" method="POST" action="{{ url_for('service_desk.edit', ticket_id=ticket.id) }}" enctype="multipart/form-data" class="service-desk-form" autocomplete="off">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="service-desk-grid">
                     <div class="service-desk-main">
@@ -143,15 +150,6 @@
                         </div>
                     </aside>
                 </div>
-                <footer class="service-desk-footer">
-                    <div class="service-desk-actions">
-                        <button type="submit" class="btn btn-primary">
-                            <i data-lucide="save" aria-hidden="true"></i>
-                            Save Changes
-                        </button>
-                        <a href="{{ url_for('service_desk.view', ticket_id=ticket.id) }}" class="btn btn-secondary">Cancel</a>
-                    </div>
-                </footer>
             </form>
         </div>
     </div>

@@ -21,13 +21,20 @@
                 <div class="change-mgmt-form-header-icon" aria-hidden="true">
                     <i data-lucide="file-plus"></i>
                 </div>
-                <div>
+                <div class="change-mgmt-form-header-content">
                     <h1 class="change-mgmt-form-title">Propose Change Request</h1>
                     <p class="change-mgmt-form-subtitle">Submit a new change request for approval. Fill in the details below.</p>
                 </div>
+                <div class="change-mgmt-form-header-actions">
+                    <button type="submit" form="change-mgmt-create-form" class="btn btn-primary change-mgmt-form-submit">
+                        <i data-lucide="send" aria-hidden="true"></i>
+                        Create Change Request
+                    </button>
+                    <a href="{{ url_for('change_management.index') }}" class="btn btn-secondary change-mgmt-form-cancel">Cancel</a>
+                </div>
             </header>
 
-            <form action="{{ url_for('change_management.create') }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
+            <form id="change-mgmt-create-form" action="{{ url_for('change_management.create') }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="change-mgmt-form-grid">
                     <div class="change-mgmt-form-main">
@@ -162,15 +169,6 @@
                         </div>
                     </aside>
                 </div>
-                <footer class="change-mgmt-form-footer">
-                    <div class="change-mgmt-form-actions">
-                        <button type="submit" class="btn btn-primary change-mgmt-form-submit">
-                            <i data-lucide="send" aria-hidden="true"></i>
-                            Create Change Request
-                        </button>
-                        <a href="{{ url_for('change_management.index') }}" class="btn btn-secondary">Cancel</a>
-                    </div>
-                </footer>
             </form>
         </div>
     </div>

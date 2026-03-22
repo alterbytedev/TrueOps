@@ -21,19 +21,21 @@
                 <div class="change-mgmt-form-header-icon" aria-hidden="true">
                     <i data-lucide="pencil"></i>
                 </div>
-                <div>
+                <div class="change-mgmt-form-header-content">
                     <h1 class="change-mgmt-form-title">Edit Change Request</h1>
                     <p class="change-mgmt-form-subtitle">Update {{ cr.display_id }}. Modify the details below.</p>
                 </div>
+                <div class="change-mgmt-form-header-actions">
+                    <button type="submit" form="change-mgmt-edit-form" class="btn btn-primary change-mgmt-form-submit">
+                        <i data-lucide="save" aria-hidden="true"></i>
+                        Update Change Request
+                    </button>
+                    <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary change-mgmt-form-cancel">Cancel</a>
+                </div>
             </header>
 
-            <form action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
+            <form id="change-mgmt-edit-form" action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-primary btn-small change-mgmt-form-submit">
-                    <i data-lucide="save" aria-hidden="true"></i>
-                    Update Change Request
-                </button>
-                <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary btn-small change-mgmt-form-cancel">Cancel</a>
                 <div class="change-mgmt-form-grid">
                     <div class="change-mgmt-form-main">
                         <section class="change-mgmt-form-section" role="group" aria-labelledby="section-overview">
@@ -180,7 +182,12 @@
                                         <li class="change-mgmt-edit-attachment-item">
                                             <i data-lucide="file" class="text-muted"></i>
                                             <a href="{{ url_for('change_management.attachment', filename=att.stored_filename) }}" target="_blank">{{ att.original_filename or att.stored_filename }}</a>
-                                            <button type="submit" form="delete-attachment-form-{{ att.id }}" class="btn-icon-link text-danger" title="Remove attachment" onclick="return confirm('Are you sure you want to remove this attachment?')">
+                                            <button type="submit"
+                                                    form="delete-attachment-form-{{ att.id }}"
+                                                    class="btn-icon-link text-danger"
+                                                    title="Remove attachment"
+                                                    x-data="{}"
+                                                    @click="if (!confirm('Are you sure you want to remove this attachment?')) { $event.preventDefault(); }">
                                                 <i data-lucide="x"></i>
                                             </button>
                                         </li>

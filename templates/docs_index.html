@@ -66,7 +66,7 @@
                                 </span>
                             </div>
                             {% if doc.tags_csv %}
-                            <div class="docs-index-card-tags" onclick="event.stopPropagation()">
+                            <div class="docs-index-card-tags" @click.stop>
                                 {% for tag in doc.tags_csv.split(',') %}
                                 {% set t = tag.strip() %}
                                 {% if t %}

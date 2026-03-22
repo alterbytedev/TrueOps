@@ -19,22 +19,46 @@
         <div class="organizations-header-icon" aria-hidden="true">
           <i data-lucide="edit-3"></i>
         </div>
-        <div>
+        <div class="organizations-header-copy">
           <h1 class="organizations-title">Edit Organization</h1>
           <p class="organizations-subtitle">{{ organization.org_id_display }}</p>
+        </div>
+        <div class="organizations-header-actions">
+          <span class="badge {% if organization.status == 'active' %}badge-success{% else %}badge-secondary{% endif %}">
+            {{ organization.status.title() }}
+          </span>
         </div>
       </header>
 
       <form action="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}" method="POST" class="organizations-form" autocomplete="off">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+        <section class="organizations-summary organizations-summary--form" aria-label="Edit overview">
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Editing</span>
+            <strong class="organizations-summary-value">{{ organization.org_id_display }}</strong>
+            <span class="organizations-summary-note">{{ organization.legal_name }}</span>
+          </div>
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Status</span>
+            <strong class="organizations-summary-value">{{ organization.status|title }}</strong>
+            <span class="organizations-summary-note">{% if is_internal %}Protected internal organization.{% else %}Can be deactivated if needed.{% endif %}</span>
+          </div>
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Manager</span>
+            <strong class="organizations-summary-value">{{ organization.account_manager_id or 'None' }}</strong>
+            <span class="organizations-summary-note">Reassign ownership if responsibilities change.</span>
+          </div>
+        </section>
+
         <div class="organizations-grid">
           <div class="organizations-main">
-            <section class="organizations-section">
+            <section class="organizations-section organizations-form-section">
               <h2 class="organizations-section-title">
                 <i data-lucide="file-text" aria-hidden="true"></i>
                 Identity
               </h2>
+              <p class="organizations-form-note">These fields define how the organization appears everywhere else in the app.</p>
 
               <div class="form-group">
                 <label class="form-label" for="org_id_display">Display ID</label>
@@ -70,11 +94,12 @@
               </div>
             </section>
 
-            <section class="organizations-section">
+            <section class="organizations-section organizations-form-section">
               <h2 class="organizations-section-title">
                 <i data-lucide="map-pin" aria-hidden="true"></i>
                 Address
               </h2>
+              <p class="organizations-form-note">Optional contact and location details that help users identify the organization faster.</p>
 
               <div class="form-group">
                 <label class="form-label" for="address_street">Street</label>
@@ -100,11 +125,12 @@
           </div>
 
           <aside class="organizations-sidebar">
-            <section class="organizations-section">
+            <section class="organizations-section organizations-form-section">
               <h2 class="organizations-section-title">
                 <i data-lucide="settings" aria-hidden="true"></i>
                 Settings
               </h2>
+              <p class="organizations-form-note">Use this side panel for lifecycle and ownership controls.</p>
 
               <div class="form-group">
                 <label class="form-label" for="status">Status</label>
@@ -135,7 +161,7 @@
 
         <footer class="organizations-footer">
           <div class="organizations-actions">
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary organizations-form-submit">
               <i data-lucide="save" aria-hidden="true"></i>
               Save Changes
             </button>
@@ -147,4 +173,3 @@
   </div>
 </div>
 {% endblock %}
-

@@ -190,8 +190,8 @@ body.docs-light {
 
 .docs-sidebar-shell {
     display: grid;
-    gap: 1rem;
-    padding: 1rem;
+    gap: 0.75rem;
+    padding: 0.8rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     background: color-mix(in srgb, var(--background) 94%, #f8fafc 6%);
@@ -205,23 +205,23 @@ body.docs-light {
     display: flex;
     align-items: start;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.55rem;
 }
 
 .docs-sidebar-title {
-    margin: 0.2rem 0 0;
+    margin: 0.1rem 0 0;
     color: var(--foreground);
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     line-height: 1.2;
     letter-spacing: -0.02em;
     font-weight: 760;
 }
 
 .docs-sidebar-subtitle {
-    margin: 0.3rem 0 0;
+    margin: 0.22rem 0 0;
     color: var(--muted-foreground);
-    font-size: 0.8rem;
-    line-height: 1.45;
+    font-size: 0.72rem;
+    line-height: 1.35;
 }
 
 .docs-sidebar-new {
@@ -231,12 +231,12 @@ body.docs-light {
 .docs-sidebar-search,
 .docs-sidebar-section {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.55rem;
 }
 
 .docs-sidebar-search {
     grid-template-columns: 1fr;
-    padding: 0.8rem;
+    padding: 0.65rem;
     border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--muted) 28%, var(--background));
@@ -244,25 +244,25 @@ body.docs-light {
 
 .docs-sidebar-search-field {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.25rem;
 }
 
 .docs-sidebar-search-help {
-    margin: -0.1rem 0 0;
+    margin: -0.15rem 0 0;
     color: var(--muted-foreground);
-    font-size: 0.78rem;
-    line-height: 1.45;
+    font-size: 0.7rem;
+    line-height: 1.3;
 }
 
 .docs-sidebar-search-input {
     width: 100%;
-    min-height: var(--input-height);
-    padding: 0 0.95rem;
+    min-height: 2.25rem;
+    padding: 0 0.8rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--background);
     color: var(--foreground);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
 }
 
 .docs-sidebar-search-input:focus {
@@ -278,13 +278,13 @@ body.docs-light {
 .docs-sidebar-search-actions {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.4rem;
     flex-wrap: wrap;
 }
 
 .docs-sidebar-search-reset {
     color: var(--muted-foreground);
-    font-size: 0.825rem;
+    font-size: 0.75rem;
     font-weight: 600;
     text-decoration: none;
 }
@@ -297,7 +297,7 @@ body.docs-light {
 .docs-sidebar-tag-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.35rem;
 }
 
 .docs-sidebar-nav-section {
@@ -306,16 +306,16 @@ body.docs-light {
 
 .docs-sidebar-nav {
     display: grid;
-    gap: 0.45rem;
+    gap: 0.35rem;
     overflow: auto;
     padding-right: 0.15rem;
-    max-height: min(56vh, 42rem);
+    max-height: min(50vh, 36rem);
 }
 
 .docs-sidebar-nav-item {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.85rem 0.9rem;
+    gap: 0.18rem;
+    padding: 0.7rem 0.8rem;
     border: 1px solid transparent;
     border-radius: var(--radius-lg);
     background: transparent;
@@ -338,22 +338,22 @@ body.docs-light {
 }
 
 .docs-sidebar-nav-title {
-    font-size: 0.92rem;
+    font-size: 0.84rem;
     font-weight: 700;
-    line-height: 1.35;
+    line-height: 1.28;
     letter-spacing: -0.015em;
 }
 
 .docs-sidebar-nav-summary {
     color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground));
-    font-size: 0.8125rem;
-    line-height: 1.55;
+    font-size: 0.74rem;
+    line-height: 1.35;
 }
 
 .docs-sidebar-count,
 .docs-sidebar-clear {
     color: var(--muted-foreground);
-    font-size: 0.775rem;
+    font-size: 0.7rem;
     font-weight: 600;
 }
 
@@ -362,11 +362,11 @@ body.docs-light {
 }
 
 .docs-sidebar-empty {
-    padding: 0.9rem 0.85rem;
+    padding: 0.7rem 0.75rem;
     border: 1px dashed var(--border);
     border-radius: var(--radius-lg);
     color: var(--muted-foreground);
-    font-size: 0.875rem;
+    font-size: 0.8rem;
 }
 
 .docs-hero,
@@ -386,13 +386,13 @@ body.docs-light {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    min-height: 2rem;
-    padding: 0.25rem 0.7rem;
+    min-height: 1.75rem;
+    padding: 0.18rem 0.6rem;
     border-radius: var(--radius-pill);
     border: 1px solid var(--border);
     background: color-mix(in srgb, var(--muted) 60%, var(--background));
     color: var(--foreground);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1;
 }

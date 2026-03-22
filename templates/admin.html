@@ -29,7 +29,7 @@
             <div class="admin-hero-actions">
                 <p class="admin-hero-actions-label">Quick action</p>
                 {% if current_user_is_admin %}
-                <button type="button" class="btn btn-primary w-auto admin-hero-action" onclick="AppModal.open('addModal')">+ Add New User</button>
+                <button type="button" class="btn btn-primary w-auto admin-hero-action" @click="AppModal.open('addModal')">+ Add New User</button>
                 {% endif %}
                 <div class="admin-hero-access">
                     <span class="admin-hero-access-label">Current access</span>
@@ -278,7 +278,7 @@
             </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Create User</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('addModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('addModal')">Cancel</button>
             </div>
         </form>
 {% endcall %}
@@ -330,7 +330,7 @@
             </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Update User</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('editModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('editModal')">Cancel</button>
             </div>
         </form>
 {% endcall %}
@@ -357,7 +357,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button id="confirm_suspend_btn" type="submit" class="btn btn-danger w-100">Suspend User</button>
             </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('suspendModal')">Cancel</button>
+            <button type="button" class="btn btn-secondary" @click="AppModal.close('suspendModal')">Cancel</button>
         </div>
     </div>
 {% endcall %}
@@ -383,7 +383,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button id="confirm_reactivate_btn" type="submit" class="btn btn-primary w-100 admin-reactivate-btn">Reactivate User</button>
             </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('reactivateModal')">Cancel</button>
+            <button type="button" class="btn btn-secondary" @click="AppModal.close('reactivateModal')">Cancel</button>
         </div>
     </div>
 {% endcall %}

@@ -26,7 +26,7 @@
                         Edit
                     </a>
                     <form method="POST" action="{{ url_for('docs.docs_admin_delete_document', doc_id=doc.id) }}" class="docs-reading-delete">
-                        <button type="button" class="docs-inline-action docs-inline-action-danger" onclick="AppModal.open('deleteDocModal')">
+                        <button type="button" class="docs-inline-action docs-inline-action-danger" @click="AppModal.open('deleteDocModal')">
                             <i data-lucide="trash-2" class="docs-icon" aria-hidden="true"></i>
                             Delete
                         </button>
@@ -95,7 +95,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-danger w-100">Delete</button>
         </form>
-        <button type="button" class="btn btn-secondary" onclick="AppModal.close('deleteDocModal')">Cancel</button>
+        <button type="button" class="btn btn-secondary" @click="AppModal.close('deleteDocModal')">Cancel</button>
     </div>
 </div>
 {% endcall %}

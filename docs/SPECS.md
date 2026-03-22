@@ -126,6 +126,84 @@ Add relevant checks based on touched areas:
 
 ## 4) Active Specs
 
+## SPEC-Alpine-HTMX-Cleanup-2026-03-22: Replace inline vanilla JS in scheduler/dashboard templates
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-22
+- Related files: `templates/shift_scheduler/index.html`, `templates/shift_scheduler/_fragment_analytics.html`, `templates/shift_scheduler/_fragment_assign.html`, `templates/shift_scheduler/_fragment_assignment_change.html`, `templates/shift_scheduler/_fragment_assign_result.html`, `templates/shift_scheduler/_fragment_assignment_change_result.html`, `templates/shift_scheduler/templates_list.html`, `templates/shift_scheduler/assignment_change.html`, `templates/iframe_app_streamlit.html`, `templates/docs_index.html`, `templates/admin.html`, `templates/change_management/view.html`, `templates/docs_view.html`, `templates/home.html`, `templates/organizations/view.html`, `templates/change_management/edit.html`, `templates/service_desk/view.html`
+
+### Problem Statement
+Multiple templates still used inline `onclick`/`onsubmit` handlers even though the app already standardizes on Alpine.js and HTMX. This increased inconsistency and made fragment behavior harder to maintain.
+
+### Goals
+- Remove inline event handlers from targeted scheduler/dashboard templates.
+- Reuse Alpine event/state bindings for toggles, close actions, and confirms.
+- Keep route contracts and HTMX fragment behavior unchanged.
+
+### Non-Goals
+- No backend or route changes.
+- No redesign of scheduler workflows or modal system.
+
+### Constraints
+- Preserve CSRF-protected forms and existing auth/role behavior.
+- Keep HTMX panel swap flows intact.
+- Keep behavior parity for destructive-action confirmations.
+
+### Current State Notes
+- Shift scheduler pages and fragments had multiple inline JS handlers.
+- Analytics fragment collapse used a compact inline DOM script.
+- Dashboard iframe loader used inline `onload` logic.
+
+### Proposed Design
+#### UI / Template changes
+- Replace inline close/cancel handlers with Alpine `$dispatch(...)`.
+- Replace inline confirm handlers with Alpine `@submit`/`@click` guards.
+- Move analytics collapse state into Alpine `x-data` (`expanded` flag).
+- Replace iframe inline load handler with Alpine `x-data` + `@load`.
+- Replace docs tag `onclick` stopPropagation with `@click.stop`.
+
+### Implementation Plan
+1. Refactor inline handlers in shift scheduler templates/fragments to Alpine directives.
+2. Refactor iframe loader and docs tag click handling to Alpine directives.
+3. Run baseline verification and record evidence.
+
+### Acceptance Criteria
+- [x] Targeted templates no longer rely on inline `onclick`/`onsubmit` for migrated interactions.
+- [x] Shift scheduler assign/edit/analytics panels keep current behavior.
+- [x] Dashboard loader still hides after iframe load.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual checks: scheduler assign/edit panel open/close, analytics expand/collapse, bulk actions confirm flow, iframe loader hide.
+
+### Risks and Mitigations
+- Risk: Alpine event scope mismatch in HTMX-swapped fragments -> mitigation: keep interactions under existing Alpine roots and use `$dispatch`.
+- Risk: confirm semantics drift on form submit buttons -> mitigation: use explicit preventDefault guards with the same confirm copy.
+
+### Rollback Plan
+Revert the template directive changes to restore prior inline handlers if regressions appear.
+
+### Change Log
+- 2026-03-22: Scoped migration to scheduler/dashboard/doc index templates only.
+- 2026-03-22: Phase 2 migrated inline modal open/close handlers in admin/change management/docs/home templates to Alpine `@click` bindings.
+- 2026-03-22: Phase 3 migrated remaining inline confirm/modal handlers in organizations/change management/service desk templates.
+
+### Verification Evidence
+- Command output summary:
+  - `rg -n "onclick=|onsubmit=" templates/shift_scheduler templates/iframe_app_streamlit.html templates/docs_index.html` returned no matches.
+  - `rg -n "onclick=|onsubmit=" templates/admin.html templates/change_management/view.html templates/docs_view.html templates/home.html` returned no matches.
+  - `rg -n "onclick=|onsubmit=" templates --glob '*.html'` returned no matches.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed migrated templates to confirm behavior parity for panel close actions, destructive confirms, analytics expand/collapse, and iframe loading overlay hide state.
+  - Reviewed modal action buttons in admin, change management, docs view, and home notepad modal to confirm `AppModal` flows are unchanged with Alpine event bindings.
+  - Reviewed remaining confirm/modal actions in organizations view, change management edit attachments, and service desk pending-reason modal after Alpine migration.
+- Open follow-ups:
+
 ## SPEC-Shift-Scheduler-Analytics-2026-03-22: Refresh analytics warning panel hierarchy
 
 ### Metadata

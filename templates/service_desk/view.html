@@ -669,7 +669,7 @@
 <div class="sd-pending-modal-warning" role="alert">
     <strong>Caution:</strong> Setting status to Pending will pause the SLA timer. The timer will resume when the ticket is set back to Open or In Progress.
 </div>
-<form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="pendingReasonForm">
+<form method="POST" action="{{ url_for('service_desk.set_status', ticket_id=ticket.id) }}" id="pendingReasonForm" x-data="{}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="status" value="pending">
     <div class="form-group">
@@ -677,7 +677,7 @@
         <textarea name="pending_reason" id="pending_reason" class="form-control" rows="3" required placeholder="e.g. Waiting for customer response"></textarea>
     </div>
     <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" onclick="AppModal.close('pendingReasonModal')">Cancel</button>
+        <button type="button" class="btn btn-secondary" @click="AppModal.close('pendingReasonModal')">Cancel</button>
         <button type="submit" class="btn btn-primary">Set to Pending</button>
     </div>
 </form>

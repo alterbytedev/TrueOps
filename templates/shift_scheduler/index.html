@@ -96,7 +96,7 @@
                               x-show="open"
                               x-transition
                               x-cloak
-                              onsubmit="return confirm('Delete ALL shift assignments in this range? This cannot be undone.');">
+                              @submit="if (!confirm('Delete ALL shift assignments in this range? This cannot be undone.')) { $event.preventDefault(); }">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <label class="shift-bulk-delete-label" for="bulk-delete-start">From</label>
                             <input id="bulk-delete-start" class="form-control shift-bulk-delete-input" type="date" name="start_date" required>
@@ -124,7 +124,7 @@
                               x-show="open"
                               x-transition
                               x-cloak
-                              onsubmit="return confirm('This will overwrite ALL assignments in the target range (auto-trimmed). Continue?');">
+                              @submit="if (!confirm('This will overwrite ALL assignments in the target range (auto-trimmed). Continue?')) { $event.preventDefault(); }">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <label class="shift-bulk-delete-label" for="copy-source-start">Source from</label>
                             <input id="copy-source-start" class="form-control shift-bulk-delete-input" type="date" name="source_start_date" required>

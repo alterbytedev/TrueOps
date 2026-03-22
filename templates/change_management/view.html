@@ -22,7 +22,11 @@
                     <header class="change-mgmt-view-header">
                         <div class="change-mgmt-view-header-top">
                             <div class="change-mgmt-view-header-title-block">
+                                <span class="change-mgmt-hero-kicker">Change Request</span>
                                 <h1 class="change-mgmt-hero-title">{{ cr.title }}</h1>
+                                <p class="change-mgmt-hero-subtitle">
+                                    Review the change details, supporting files, execution timing, and activity before taking action.
+                                </p>
                             </div>
                         </div>
 
@@ -308,7 +312,7 @@
                                                 <span>Approve</span>
                                             </button>
                                         </form>
-                                        <button type="button" class="btn btn-outline-danger" onclick="AppModal.open('reject1Modal')">
+                                        <button type="button" class="btn btn-outline-danger" @click="AppModal.open('reject1Modal')">
                                             <i data-lucide="thumbs-down" aria-hidden="true"></i>
                                             <span>Reject</span>
                                         </button>
@@ -322,14 +326,14 @@
                                                 <span>Approve</span>
                                             </button>
                                         </form>
-                                        <button type="button" class="btn btn-outline-danger" onclick="AppModal.open('reject2Modal')">
+                                        <button type="button" class="btn btn-outline-danger" @click="AppModal.open('reject2Modal')">
                                             <i data-lucide="thumbs-down" aria-hidden="true"></i>
                                             <span>Reject</span>
                                         </button>
                                     </div>
                                 {% elif show_mark_complete %}
                                     <div class="change-mgmt-action-row">
-                                        <button type="button" class="btn btn-success btn-block" onclick="AppModal.open('markCompleteModal')">
+                                        <button type="button" class="btn btn-success btn-block" @click="AppModal.open('markCompleteModal')">
                                             <i data-lucide="check-circle-2" aria-hidden="true"></i>
                                             <span>Mark Resolved</span>
                                             <small class="change-mgmt-action-subtitle">Changes applied</small>
@@ -337,7 +341,7 @@
                                     </div>
                                 {% elif show_close %}
                                     <div class="change-mgmt-action-row">
-                                        <button type="button" class="btn btn-success btn-block" onclick="AppModal.open('closeModal')">
+                                        <button type="button" class="btn btn-success btn-block" @click="AppModal.open('closeModal')">
                                             <i data-lucide="lock" aria-hidden="true"></i>
                                             <span>Close Request</span>
                                             <small class="change-mgmt-action-subtitle">Verification complete</small>
@@ -394,7 +398,7 @@
                                     </a>
                                 </div>
                                 <div class="change-mgmt-action-row">
-                                    <button type="button" class="btn btn-danger btn-block" style="background-color: #dc3545; border-color: #dc3545; color: #fff;" onclick="AppModal.open('deleteModal')">
+                                    <button type="button" class="btn btn-danger btn-block" style="background-color: #dc3545; border-color: #dc3545; color: #fff;" @click="AppModal.open('deleteModal')">
                                         <i data-lucide="trash-2" aria-hidden="true"></i>
                                         <span>Delete Request</span>
                                     </button>
@@ -597,7 +601,7 @@
             </div>
             <div class="app-modal-actions">
                 <button type="submit" class="btn btn-danger">Reject</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('reject1Modal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('reject1Modal')">Cancel</button>
             </div>
         </form>
     </div>
@@ -621,7 +625,7 @@
             </div>
             <div class="app-modal-actions">
                 <button type="submit" class="btn btn-danger">Reject</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('reject2Modal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('reject2Modal')">Cancel</button>
             </div>
         </form>
     </div>
@@ -645,7 +649,7 @@
             </div>
             <div class="app-modal-actions">
                 <button type="submit" class="btn btn-success">Mark as Resolved</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('markCompleteModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('markCompleteModal')">Cancel</button>
             </div>
         </form>
     </div>
@@ -664,7 +668,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="app-modal-actions">
                 <button type="submit" class="btn btn-success">Close Request</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('closeModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('closeModal')">Cancel</button>
             </div>
         </form>
     </div>
@@ -687,7 +691,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-danger w-100">Delete</button>
             </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('deleteModal')">Cancel</button>
+            <button type="button" class="btn btn-secondary" @click="AppModal.close('deleteModal')">Cancel</button>
         </div>
     </div>
 {% endcall %}

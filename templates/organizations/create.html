@@ -19,14 +19,35 @@
         <div class="organizations-header-icon" aria-hidden="true">
           <i data-lucide="building-plus"></i>
         </div>
-        <div>
+        <div class="organizations-header-copy">
           <h1 class="organizations-title">Create Organization</h1>
           <p class="organizations-subtitle">Add an internal or external organization anchor.</p>
+        </div>
+        <div class="organizations-header-actions">
+          <span class="badge badge-secondary">New record</span>
         </div>
       </header>
 
       <form action="{{ url_for('organizations.organizations_create') }}" method="POST" class="organizations-form" autocomplete="off">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <section class="organizations-summary organizations-summary--form" aria-label="Creation overview">
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Purpose</span>
+            <strong class="organizations-summary-value">Create a boundary</strong>
+            <span class="organizations-summary-note">Set the identity, ownership, and visibility that other records will reference.</span>
+          </div>
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Required fields</span>
+            <strong class="organizations-summary-value">4</strong>
+            <span class="organizations-summary-note">Display ID, type, legal name, and short name.</span>
+          </div>
+          <div class="organizations-summary-card">
+            <span class="organizations-summary-label">Tip</span>
+            <strong class="organizations-summary-value">Start with identity</strong>
+            <span class="organizations-summary-note">You can fill address and manager details later.</span>
+          </div>
+        </section>
 
         <div class="organizations-grid">
           <div class="organizations-main">
@@ -129,7 +150,7 @@
 
         <footer class="organizations-footer">
           <div class="organizations-actions">
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary organizations-form-submit">
               <i data-lucide="save" aria-hidden="true"></i>
               Create
             </button>
@@ -141,4 +162,3 @@
   </div>
 </div>
 {% endblock %}
-

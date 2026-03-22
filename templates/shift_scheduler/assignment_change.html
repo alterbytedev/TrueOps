@@ -56,7 +56,11 @@
                     <div class="shift-scheduler-actions">
                         <button type="submit" class="btn btn-primary">Update</button>
                         {% if can_delete %}
-                        <button type="submit" name="action" value="delete" class="btn btn-secondary" onclick="return confirm('Remove this assignment?');">Remove assignment</button>
+                        <button type="submit"
+                                name="action"
+                                value="delete"
+                                class="btn btn-secondary"
+                                @click="if (!confirm('Remove this assignment?')) { $event.preventDefault(); }">Remove assignment</button>
                         {% endif %}
                         <a href="{{ url_for('shift_scheduler.index') }}" class="btn btn-secondary">Cancel</a>
                     </div>
