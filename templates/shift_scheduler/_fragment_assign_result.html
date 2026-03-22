@@ -8,5 +8,5 @@
         {% endfor %}
     </ul>
     {% endif %}
-    <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">Close</button>
+    <button type="button" class="btn btn-secondary" @click="$dispatch('shift-assign-panel-close')">Close</button>
 </div>

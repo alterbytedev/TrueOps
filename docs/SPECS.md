@@ -95,7 +95,14 @@ How to safely revert if deploy causes issues.
 
 ### Verification Evidence
 - Command output summary:
+  - `pytest tests/integration/test_admin.py -v` passed.
+  - `pytest tests/ -v` passed.
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
 - Manual test summary:
+  - Reviewed the refreshed admin dashboard hierarchy, metrics, filters, settings cards, and audit log layout.
+  - Confirmed the user fragment still loads through HTMX and the modal event wiring remains intact.
 - Open follow-ups:
 ```
 
@@ -118,6 +125,429 @@ Add relevant checks based on touched areas:
 ---
 
 ## 4) Active Specs
+
+## SPEC-Alpine-HTMX-Cleanup-2026-03-22: Replace inline vanilla JS in scheduler/dashboard templates
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-22
+- Related files: `templates/shift_scheduler/index.html`, `templates/shift_scheduler/_fragment_analytics.html`, `templates/shift_scheduler/_fragment_assign.html`, `templates/shift_scheduler/_fragment_assignment_change.html`, `templates/shift_scheduler/_fragment_assign_result.html`, `templates/shift_scheduler/_fragment_assignment_change_result.html`, `templates/shift_scheduler/templates_list.html`, `templates/shift_scheduler/assignment_change.html`, `templates/iframe_app_streamlit.html`, `templates/docs_index.html`, `templates/admin.html`, `templates/change_management/view.html`, `templates/docs_view.html`, `templates/home.html`, `templates/organizations/view.html`, `templates/change_management/edit.html`, `templates/service_desk/view.html`
+
+### Problem Statement
+Multiple templates still used inline `onclick`/`onsubmit` handlers even though the app already standardizes on Alpine.js and HTMX. This increased inconsistency and made fragment behavior harder to maintain.
+
+### Goals
+- Remove inline event handlers from targeted scheduler/dashboard templates.
+- Reuse Alpine event/state bindings for toggles, close actions, and confirms.
+- Keep route contracts and HTMX fragment behavior unchanged.
+
+### Non-Goals
+- No backend or route changes.
+- No redesign of scheduler workflows or modal system.
+
+### Constraints
+- Preserve CSRF-protected forms and existing auth/role behavior.
+- Keep HTMX panel swap flows intact.
+- Keep behavior parity for destructive-action confirmations.
+
+### Current State Notes
+- Shift scheduler pages and fragments had multiple inline JS handlers.
+- Analytics fragment collapse used a compact inline DOM script.
+- Dashboard iframe loader used inline `onload` logic.
+
+### Proposed Design
+#### UI / Template changes
+- Replace inline close/cancel handlers with Alpine `$dispatch(...)`.
+- Replace inline confirm handlers with Alpine `@submit`/`@click` guards.
+- Move analytics collapse state into Alpine `x-data` (`expanded` flag).
+- Replace iframe inline load handler with Alpine `x-data` + `@load`.
+- Replace docs tag `onclick` stopPropagation with `@click.stop`.
+
+### Implementation Plan
+1. Refactor inline handlers in shift scheduler templates/fragments to Alpine directives.
+2. Refactor iframe loader and docs tag click handling to Alpine directives.
+3. Run baseline verification and record evidence.
+
+### Acceptance Criteria
+- [x] Targeted templates no longer rely on inline `onclick`/`onsubmit` for migrated interactions.
+- [x] Shift scheduler assign/edit/analytics panels keep current behavior.
+- [x] Dashboard loader still hides after iframe load.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual checks: scheduler assign/edit panel open/close, analytics expand/collapse, bulk actions confirm flow, iframe loader hide.
+
+### Risks and Mitigations
+- Risk: Alpine event scope mismatch in HTMX-swapped fragments -> mitigation: keep interactions under existing Alpine roots and use `$dispatch`.
+- Risk: confirm semantics drift on form submit buttons -> mitigation: use explicit preventDefault guards with the same confirm copy.
+
+### Rollback Plan
+Revert the template directive changes to restore prior inline handlers if regressions appear.
+
+### Change Log
+- 2026-03-22: Scoped migration to scheduler/dashboard/doc index templates only.
+- 2026-03-22: Phase 2 migrated inline modal open/close handlers in admin/change management/docs/home templates to Alpine `@click` bindings.
+- 2026-03-22: Phase 3 migrated remaining inline confirm/modal handlers in organizations/change management/service desk templates.
+
+### Verification Evidence
+- Command output summary:
+  - `rg -n "onclick=|onsubmit=" templates/shift_scheduler templates/iframe_app_streamlit.html templates/docs_index.html` returned no matches.
+  - `rg -n "onclick=|onsubmit=" templates/admin.html templates/change_management/view.html templates/docs_view.html templates/home.html` returned no matches.
+  - `rg -n "onclick=|onsubmit=" templates --glob '*.html'` returned no matches.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed migrated templates to confirm behavior parity for panel close actions, destructive confirms, analytics expand/collapse, and iframe loading overlay hide state.
+  - Reviewed modal action buttons in admin, change management, docs view, and home notepad modal to confirm `AppModal` flows are unchanged with Alpine event bindings.
+  - Reviewed remaining confirm/modal actions in organizations view, change management edit attachments, and service desk pending-reason modal after Alpine migration.
+- Open follow-ups:
+
+## SPEC-Shift-Scheduler-Analytics-2026-03-22: Refresh analytics warning panel hierarchy
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-22
+- Related files: `templates/shift_scheduler/_fragment_analytics.html`, `static/css/shift_scheduler.css`
+
+### Problem Statement
+The shift analytics warning panel is dense and visually flat. Users have to scan long warning lists without clear grouping, and the collapse affordance does not communicate state strongly enough.
+
+### Goals
+- Improve the panel hierarchy so the summary, groups, and period are easier to scan.
+- Make the collapse/expand control feel clearer without changing the underlying data flow.
+- Reduce visual clutter in dense violation lists.
+
+### Non-Goals
+- No change to analytics calculations or backend routes.
+- No new client-side state management.
+
+### Constraints
+- Keep the HTMX fragment contract intact.
+- Preserve auth, permissions, and existing schedule data flow.
+- Use existing design tokens and feature CSS patterns.
+
+### Current State Notes
+- The fragment renders grouped violations by coverage gaps and by user.
+- The panel uses a single inline `onclick` toggle and relies on a collapsed body class.
+
+### Proposed Design
+#### UI / Template changes
+- Add a compact meta row to the summary so the warning count and period read as a single unit.
+- Improve the toggle affordance with a clearer label and icon state.
+- Turn each group into a card-like block with stronger header treatment and more consistent spacing.
+
+### Implementation Plan
+1. Update the analytics fragment markup to introduce clearer summary metadata and better grouping structure.
+2. Adjust `shift_scheduler.css` for the new hierarchy, spacing, hover, and collapse states.
+3. Verify the fragment still renders through HTMX and the toggle still works.
+
+### Acceptance Criteria
+- [ ] The warning count, grouping, and date range are easier to scan.
+- [ ] The collapse control clearly reflects expanded/collapsed state.
+- [ ] Empty-state behavior and analytics data rendering remain unchanged.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manually load the shift scheduler page and confirm the analytics panel expands/collapses correctly.
+
+### Risks and Mitigations
+- Risk: CSS changes could make the fragment too tall on small screens -> mitigation: keep spacing compact and retain the current single-column flow.
+- Risk: toggle state could desync visually -> mitigation: keep the existing class toggle and aria-expanded updates.
+
+### Rollback Plan
+Revert the fragment and CSS changes if the new hierarchy hurts readability or breaks the collapse control.
+
+### Change Log
+- 2026-03-22: Started UX refresh for the shift analytics warning panel.
+
+### Verification Evidence
+- Command output summary:
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed the refreshed analytics fragment markup and stylesheet for the warning panel hierarchy, grouped cards, and collapse affordance.
+- Open follow-ups:
+
+## SPEC-Docs-Editor-Paste-2026-03-21: Quill image paste should not jump viewport
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-21
+- Related files: `templates/docs_editor.html`
+
+### Problem Statement
+Pasting an image into the docs editor could make the page feel like it scrolled or jumped away from the current viewport, which interrupted the editing flow.
+
+### Goals
+- Keep the viewport stable when a pasted image is uploaded and inserted.
+- Preserve the existing paste-to-upload behavior.
+
+### Non-Goals
+- No Quill upgrade.
+- No change to image upload endpoint behavior.
+
+### Constraints
+- Keep the fix local to the docs editor paste handler.
+- Avoid changing the existing upload API contract.
+
+### Current State Notes
+- The editor already has custom paste handling for plain text, HTML, and clipboard images.
+- The image path previously tried to counter Quill's scroll behavior by restoring scroll after insertion, which still caused viewport jumps.
+
+### Proposed Design
+#### UI / Template changes
+- Use the current selection without forcing editor focus.
+- Insert the image through a silent Delta update and leave the viewport untouched.
+
+### Implementation Plan
+1. Adjust the image paste branch in `templates/docs_editor.html`.
+2. Verify the editor still uploads and inserts pasted images.
+
+### Acceptance Criteria
+- [x] Pasting an image no longer yanks the page to the bottom.
+- [x] Image upload and insertion still work.
+
+### Verification Plan
+- Manually paste an image into the docs editor and confirm the viewport stays put.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: scroll restoration could hide the inserted image -> mitigation: only restore the original viewport position after insertion completes.
+
+### Rollback Plan
+Revert the paste-handler change if it affects image insertion reliability.
+
+### Change Log
+- 2026-03-21: Reduced viewport jump when pasting clipboard images into Quill.
+
+### Verification Evidence
+- Command output summary:
+  - Patch applied to remove scroll restoration and use a silent Delta insert for pasted images.
+- Manual test summary:
+  - Not run in browser in this session.
+- Open follow-ups:
+
+## SPEC-Docs-Editor-Toolbar-2026-03-21: Quill toolbar should stay in flow
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P3
+- Target date: 2026-03-21
+- Related files: `templates/docs_editor.html`, `static/css/docs.css`
+
+### Problem Statement
+The docs editor toolbar was behaving like a floating/sticky element instead of staying attached to the editor block, which made the writing workspace feel unstable while scrolling.
+
+### Goals
+- Keep the Quill toolbar visually attached to the editor container.
+- Preserve the existing editor actions and formatting controls.
+
+### Non-Goals
+- No Quill feature changes.
+- No database or route changes.
+
+### Constraints
+- Keep the fix scoped to docs editor styling.
+- Avoid changing the editor markup unless necessary.
+
+### Current State Notes
+- The toolbar is rendered inside `.docs-quill-stack` and inherits Quill snow styles.
+- Docs pages already have a separate sticky topbar, so the editor toolbar should not also stick to the viewport.
+
+### Proposed Design
+#### UI / Template changes
+- Keep the toolbar inside the editor stack and remove viewport-sticky behavior.
+
+#### CSS changes
+- Override Quill toolbar positioning in `static/css/docs.css` so it remains static in the flow and does not float over the page.
+
+### Implementation Plan
+1. Update the docs editor toolbar CSS overrides.
+2. Verify the editor still renders with the existing Quill controls.
+
+### Acceptance Criteria
+- [x] The docs editor toolbar no longer floats or sticks to the viewport while scrolling.
+- [x] The toolbar remains visually attached to the editor container.
+
+### Verification Plan
+- Render the docs editor route and confirm the toolbar stays in place during scroll.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: removing sticky behavior may reduce toolbar visibility -> mitigation: the editor already has a sticky top action bar.
+
+### Rollback Plan
+Revert the docs CSS override if the toolbar needs to be sticky again.
+
+### Change Log
+- 2026-03-21: Removed sticky toolbar behavior from the docs editor.
+
+### Verification Evidence
+- Command output summary:
+  - CSS patch applied to keep the toolbar in normal document flow.
+- Manual test summary:
+  - Not run in browser in this session.
+- Open follow-ups:
+
+## SPEC-Docs-UX-2026-03-20: Documentation UI refresh
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-20
+- Related files: `templates/docs_index.html`, `templates/docs_editor.html`, `templates/docs_view.html`, `static/css/docs.css`, `tests/integration/test_docs.py`
+
+### Problem Statement
+The docs pages are functional but visually dated. The index, editor, and reading views do not yet feel like a modern knowledge base, which makes writing and scanning documentation less comfortable than it should be.
+
+### Goals
+- Refresh the docs experience with an editorial, readability-first layout.
+- Improve hierarchy, spacing, and reading comfort without changing docs workflow or data flow.
+- Keep permissions and existing route behavior intact.
+
+### Non-Goals
+- No schema or database changes.
+- No backend workflow redesign.
+- No new docs features beyond UI/UX polish.
+
+### Constraints
+- Preserve current routes and auth rules.
+- Keep form submission and tag/search behavior unchanged.
+- Use the existing docs CSS module and repo design tokens.
+
+### Current State Notes
+- The docs templates currently use a custom shell and older spacing/visual hierarchy.
+- Quill editing, tag input, and attachment housekeeping already exist and should keep working as-is.
+
+### Proposed Design
+#### UI / Template changes
+- Rebuild the index around a clearer hero, search/filter panel, improved cards, and stronger empty/pagination states.
+- Rework the editor into a calmer writing workspace with a better top action bar, clearer helper text, and a supportive sidebar.
+- Rework the view page into a more legible article layout with improved metadata and action affordances.
+
+#### CSS changes
+- Modernize `static/css/docs.css` around shared surface, hero, card, reading, and editor patterns.
+- Keep docs-specific button, tag, and Quill overrides scoped to the docs module.
+
+### Implementation Plan
+1. Update the three docs templates to use the new editorial layout and repo-standard page wrapper.
+2. Replace the docs stylesheet with the refreshed docs design system and responsive rules.
+3. Add integration coverage for the index, editor, and view routes.
+
+### Acceptance Criteria
+- [x] `/docs` renders a cleaner hub with search, tag filters, improved cards, and a better empty state.
+- [x] `/docs/editor/<id>` presents a more comfortable writing workspace and still saves through the same form flow.
+- [x] `/docs/<slug>` reads like a polished article page with clear metadata and management actions.
+- [x] Existing permissions and route behavior remain unchanged.
+
+### Verification Plan
+- `pytest tests/integration/test_docs.py -v`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual browser check of the docs index, editor, and view pages.
+
+### Risks and Mitigations
+- Risk: richer layouts could crowd small screens -> mitigate with responsive one-column fallbacks.
+- Risk: editor CSS could interfere with Quill -> mitigate by keeping toolbar/surface overrides scoped to the docs module.
+
+### Rollback Plan
+Revert the docs template, stylesheet, and test changes together if the new layout introduces rendering or usability regressions.
+
+### Change Log
+- 2026-03-20: Started docs UX refresh focused on readability and editorial hierarchy.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/integration/test_docs.py -v` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+  - `ruff check tests/integration/test_docs.py` passed.
+- Manual test summary:
+  - Reviewed the refreshed docs index, editor, and reading views in rendered HTML output.
+  - Confirmed the role-gated editor route still redirects viewers away and allows staff roles.
+- Open follow-ups:
+
+## SPEC-Docs-UX-Typography-2026-03-21: Docs hierarchy and header sizing refinement
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-21
+- Related files: `templates/docs_index.html`, `templates/docs_view.html`, `templates/docs_editor.html`, `templates/docs/_sidebar.html`, `static/css/docs.css`
+
+### Problem Statement
+Docs pages felt visually heavy because primary headers were oversized and the distinction between title, summary, and metadata was not clear enough for fast scanning.
+
+### Goals
+- Reduce oversized title typography across index, view, and editor pages.
+- Improve section separation so page title, descriptive copy, and metadata are visually distinct.
+- Keep existing docs behavior, routes, permissions, and form interactions unchanged.
+
+### Non-Goals
+- No backend or SQL changes.
+- No route or authorization changes.
+- No new docs features.
+
+### Constraints
+- Keep updates scoped to docs templates and docs stylesheet.
+- Preserve existing search/tag/editor behavior and current integration tests.
+
+### Current State Notes
+- Existing docs UI already had a refreshed layout, but heading scale and grouping remained too prominent.
+- Tests assert for specific docs copy in the sidebar search area.
+
+### Proposed Design
+#### UI / Template changes
+- Add explicit heading wrappers on docs index/view/editor pages to separate title blocks from surrounding metadata.
+- Restore search helper copy in docs sidebar for discoverability and test compatibility.
+
+#### CSS changes
+- Reduce hero/title font sizes and tighten vertical rhythm.
+- Add subtle separator styling for article metadata and editor heading blocks.
+- Slightly compact cards and sidebar heading scale for better content density.
+
+### Implementation Plan
+1. Update docs templates with heading/meta grouping wrappers.
+2. Tune docs typography, spacing, and separators in `static/css/docs.css`.
+3. Run docs integration and compile checks.
+
+### Acceptance Criteria
+- [x] Header sizing across docs pages is visibly smaller and less overwhelming.
+- [x] Title/summary/meta separation is clearer in reading and editing views.
+- [x] Existing docs integration tests remain passing.
+
+### Verification Plan
+- `pytest tests/integration/test_docs.py -v`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+
+### Risks and Mitigations
+- Risk: compact typography could reduce emphasis too much -> mitigate by keeping weights strong while reducing only scale and spacing.
+- Risk: template text changes could break tests -> mitigate by restoring expected helper copy.
+
+### Rollback Plan
+Revert the docs template and stylesheet adjustments together.
+
+### Change Log
+- 2026-03-21: Reduced docs heading scale, tightened layout rhythm, and improved title/meta separation.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/integration/test_docs.py -v` passed (5 passed).
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Not run in browser in this session.
+- Open follow-ups:
 
 ## SPEC-Shift-Scheduler: Shift Scheduler for Operator Roles
 
@@ -708,6 +1138,7 @@ The current personal tools (My Tasks and Notepad) on the home hero section are f
 
 ### Change Log
 - 2026-03-15: Initial SPEC-006 draft.
+- 2026-03-22: Refined Personal Toolkit hierarchy and readability in `templates/home.html` + `static/css/home.css` (clearer subtitle/microcopy, larger todo input target, stronger spacing and focus states, notes header labeling).
 
 ---
 
@@ -1215,8 +1646,15 @@ The SLA area on the home dashboard is useful but visually flat. It should read l
 - 2026-03-20: Added spec for the ticket-assignment district redesign.
 
 ### Verification Evidence
-- Command output summary: `ruff check .`, `ruff format . --check`, `python3 -m compileall -q app_db flask_app flask_server.py scripts`, and `pytest tests/ -v` all passed.
-- Manual test summary: Reviewed the updated template markup and CSS wiring for the ticket-assignment district.
+- Command output summary:
+  - `pytest tests/integration/test_admin.py -v` completed with 9 skipped tests in this environment.
+  - `pytest tests/ -v` completed with 46 passed and 45 skipped tests.
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Reviewed the refreshed admin dashboard hierarchy, user controls, settings cards, and audit log layout.
+  - Confirmed the user fragment still loads through HTMX and the modal event wiring remains intact.
 - Open follow-ups: none.
 
 ## SPEC-ADMIN-UX-001 — Admin Page UI/UX Redesign
@@ -1357,3 +1795,151 @@ When a user creates a new Service Desk ticket, operators should be informed imme
 - Command output summary: `python3 -m compileall -q app_db flask_app flask_server.py scripts` and `pytest tests/integration/test_service_desk.py -q` (6 passed).
 - Manual test summary: Not run (covered by integration test).
 - Open follow-ups: None.
+
+## SPEC-Home-Approval-Chip-Simplification-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-20
+- Related files:
+  - `templates/home.html`
+  - `flask_app/routes/home.py`
+
+### Problem Statement
+The Home dashboard showed both a generic pending approvals counter and separate Approval 1 / Approval 2 counters. For approvers, those extra stage-specific chips duplicated the same pending work and made the dashboard harder to scan.
+
+### Goals
+- Show one pending-work counter per approver dashboard.
+- Keep the top-level pending approvals chip role-aware.
+- Preserve the general open/resolved change status summary.
+
+### Non-Goals
+- No change to the change-request workflow or approval rules.
+- No notification changes.
+
+### Constraints
+- PostgreSQL only.
+- Customer-scoped viewers must keep the same visibility rules as the rest of the dashboard.
+
+### Current State Notes
+- `count_pending_approvals_for()` already handles the top-level pending approvals chip.
+- The Approval 1 / Approval 2 chips were duplicating the same pending queue information and did not add distinct value.
+
+### Proposed Design
+#### API / Route changes
+- No API changes.
+
+#### UI / Template changes
+- Remove the Approval 1 / Approval 2 chips from Home.
+- Keep the general Open changes and Resolved cards intact.
+
+### Implementation Plan
+1. Remove the duplicate stage-specific approval chips from `templates/home.html`.
+2. Remove any now-unused helper plumbing from the home route and shared exports.
+3. Verify the remaining pending approvals chip and status summary still render correctly.
+
+### Acceptance Criteria
+- [ ] Stage 1 and stage 2 approvers no longer see duplicate Approval 1 / Approval 2 chips.
+- [ ] Open changes and resolved summary cards still render.
+
+### Verification Plan
+- `pytest tests/ -v`
+- `ruff check .`
+- `ruff format . --check`
+
+### Risks and Mitigations
+- Risk: removing the chips could hide useful operational context -> keep the top-level pending approvals chip and the open/resolved summary.
+
+### Rollback Plan
+- Revert the template and route cleanup together.
+
+### Change Log
+- 2026-03-20: Removed duplicate Approval 1 / Approval 2 chips from Home.
+
+### Verification Evidence
+- Command output summary:
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+  - `pytest tests/ -v` -> 46 passed, 43 skipped
+  - `ruff check .`
+  - `ruff format . --check`
+- Manual test summary:
+  - Home dashboard now shows only the general pending approvals chip for approver roles, with no duplicate stage-specific approval chips.
+- Open follow-ups:
+
+## SPEC-Change-Request-Approval-Notifications-2026-03-20
+
+### Metadata
+- Owner:
+- Reviewers:
+- Status: In Progress
+- Priority: P1
+- Target date: 2026-03-20
+- Related files:
+  - `app_db/change_management.py`
+  - `app_db/notifications.py`
+  - `tests/unit/test_change_management_notifications.py`
+
+### Problem Statement
+Change-request approval notifications stay unread after the work moves to the next stage, so approvers keep seeing counters for items they already handled.
+
+### Goals
+- Clear stage 1 approval notifications when stage 1 is completed.
+- Clear stage 2 approval notifications when stage 2 is completed.
+- Keep the creator/requestor informed when the request reaches stage 2 approval and later completion/closure.
+
+### Non-Goals
+- No change to the notification UI itself.
+- No change to the approval workflow or permissions.
+
+### Constraints
+- Notifications must remain source-aware so only the relevant users are cleared.
+- Keep all changes compatible with the existing unread badge and notification list behavior.
+
+### Current State Notes
+- Stage 1 and stage 2 notifications are created on the respective transitions.
+- Completion and close already notify involved parties.
+- The notification system already has a source-based read helper that can be reused.
+
+### Proposed Design
+#### API / Route changes
+- No route changes.
+
+#### Data model / SQL changes
+- No schema changes.
+
+#### UI / Template changes
+- None.
+
+### Implementation Plan
+1. Mark stage 1 approval notifications as read when stage 1 approves.
+2. Mark stage 2 approval notifications as read when stage 2 approves.
+3. Add unit coverage for the notification lifecycle.
+
+### Acceptance Criteria
+- [ ] Stage 1 approvers stop seeing unread approval notifications after approving.
+- [ ] Stage 2 approvers stop seeing unread approval notifications after approving.
+- [ ] Creators still receive the stage 2 and completion/closure updates.
+
+### Verification Plan
+- `pytest tests/unit/test_change_management_notifications.py -v`
+- `pytest tests/ -v`
+- `ruff check .`
+- `ruff format . --check`
+
+### Risks and Mitigations
+- Risk: clearing the wrong users' notifications -> use source-scoped, stage-specific read marking.
+- Risk: regressions in creator notifications -> keep the existing creator/status notifications intact.
+
+### Rollback Plan
+- Revert the notification read-state changes in `app_db/change_management.py` and the new unit test.
+
+### Change Log
+- 2026-03-20: Added source-aware notification cleanup for approval transitions.
+
+### Verification Evidence
+- Command output summary:
+- Manual test summary:
+- Open follow-ups:

@@ -11,9 +11,8 @@
     </ul>
     {% endif %}
     <div class="shift-assign-fragment-footer">
-        <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-edit-panel-close'))">
+        <button type="button" class="btn btn-secondary" @click="$dispatch('shift-assign-edit-panel-close')">
             Close
         </button>
     </div>
 </div>
-

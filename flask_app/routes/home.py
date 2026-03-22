@@ -126,7 +126,6 @@ def index():
         "archived": [{"id": x.id, "text": x.text} for x in todo_completed],
     }
 
-    # change management status counts for dashboard chips
     change_status_counts = count_changes_for_status_board(viewer_user=current_user)
     ticket_assignment_district = build_ticket_assignment_district(
         on_track_count=sla_on_track_count,
@@ -226,6 +225,26 @@ def notepad_fetch(notepad_id):
         return jsonify({"ok": False}), 404
     return jsonify(
         {"ok": True, "id": notepad.id, "title": notepad.title, "content": notepad.content}
+    )
+
+
+@bp.route("/notepad/<int:notepad_id>/panel")
+@login_required
+def notepad_panel(notepad_id):
+    """Render the note editor fragment for HTMX swaps.
+
+    The home page loads only the active note shell initially; switching notes
+    swaps this fragment into place without re-rendering the full dashboard.
+    """
+    notepad = get_notepad(current_user.id, notepad_id)
+    if not notepad:
+        return jsonify({"ok": False}), 404
+    notepads = list_notepads(current_user.id)
+    return render_template(
+        "home/_notepad_panel.html",
+        active_notepad=notepad,
+        notepads=notepads,
+        active_notepad_id=notepad.id,
     )
 
 

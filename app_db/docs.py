@@ -221,3 +221,49 @@ def list_documents(
             "page": safe_page,
             "per_page": safe_per_page,
         }
+
+
+def list_document_sidebar(search: str = "", tags: list | None = None):
+    """Return documents for the docs sidebar, optionally filtered by search and tags."""
+    search_term = (search or "").strip().lower()
+    tags_list = [t.strip().lower() for t in (tags or []) if t and t.strip()]
+
+    where_clauses = []
+    params = {}
+
+    if search_term:
+        where_clauses.append(
+            "("
+            "lower(title) LIKE :search "
+            "OR lower(slug) LIKE :search "
+            "OR lower(coalesce(content_html, '')) LIKE :search"
+            ")"
+        )
+        params["search"] = f"%{search_term}%"
+
+    if tags_list:
+        tag_conditions = []
+        for i, t in enumerate(tags_list):
+            key = f"tag_token_{i}"
+            params[key] = f",{t},"
+            tag_conditions.append(
+                f"position(:{key} in concat(',', coalesce(lower(tags_csv), ''), ',')) > 0"
+            )
+        where_clauses.append("(" + " OR ".join(tag_conditions) + ")")
+
+    where_sql = ""
+    if where_clauses:
+        where_sql = "WHERE " + " AND ".join(where_clauses)
+
+    query = text(
+        f"""
+        SELECT id, title, slug, summary, tags_csv, updated_at
+        FROM documentation_pages
+        {where_sql}
+        ORDER BY updated_at DESC, id DESC
+        """
+    )
+
+    with get_sql_engine().connect() as conn:
+        rows = conn.execute(query, params).mappings().all()
+    return list(rows)

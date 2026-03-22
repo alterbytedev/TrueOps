@@ -16,183 +16,234 @@
         <span class="admin-breadcrumb-current">Admin Panel</span>
     </nav>
 
-    <div class="card admin-card">
-        <header class="admin-header">
-            <div class="admin-header-content">
-                <div>
-                    <h1>Admin Panel</h1>
-                    <p class="subtitle">Manage system access and roles{% if current_user_is_auditor %} <span class="text-muted">(view only)</span>{% endif %}</p>
+    <section class="admin-hero card admin-card admin-hero-card">
+        <div class="admin-hero-grid">
+            <div class="admin-hero-copy">
+                <p class="admin-kicker">Operations Control</p>
+                <h1>Admin Panel</h1>
+                <p class="subtitle">Manage access, roles, sign-up policy, Service Desk SLA targets, and the latest account activity.{% if current_user_is_auditor %} <span class="text-muted">(view only)</span>{% endif %}</p>
+                <p class="admin-hero-note text-muted">
+                    Changes are applied through the same protected routes and modals used across the app.
+                </p>
+            </div>
+            <div class="admin-hero-actions">
+                <p class="admin-hero-actions-label">Quick action</p>
+                {% if current_user_is_admin %}
+                <button type="button" class="btn btn-primary w-auto admin-hero-action" @click="AppModal.open('addModal')">+ Add New User</button>
+                {% endif %}
+                <div class="admin-hero-access">
+                    <span class="admin-hero-access-label">Current access</span>
+                    <span class="badge badge-admin">Admin</span>
                 </div>
             </div>
-            <div class="admin-header-actions">
+        </div>
+        <div class="admin-stats-grid" aria-label="Admin overview metrics">
+            <article class="admin-stat-card">
+                <span class="admin-stat-label">Total users</span>
+                <strong class="admin-stat-value">{{ total_users }}</strong>
+            </article>
+            <article class="admin-stat-card">
+                <span class="admin-stat-label">Active users</span>
+                <strong class="admin-stat-value">{{ active_users }}</strong>
+            </article>
+            <article class="admin-stat-card">
+                <span class="admin-stat-label">Suspended users</span>
+                <strong class="admin-stat-value">{{ suspended_users }}</strong>
+            </article>
+            <article class="admin-stat-card">
+                <span class="admin-stat-label">Admin accounts</span>
+                <strong class="admin-stat-value">{{ admin_users }}</strong>
+            </article>
+        </div>
+    </section>
+
+    <section class="admin-section card admin-card admin-user-section">
+        <div class="admin-section-header">
+            <div>
+                <h2 class="crud-panel-title">User management</h2>
+                <p class="admin-section-description">Search by username or email, narrow by role or status, and manage each account from the actions column.</p>
+            </div>
+        </div>
+
+        <div class="crud-panel admin-users-panel" x-data="{}" @admin-open-edit.window="openEdit($event.detail)" @admin-open-suspend.window="openSuspend($event.detail)" @admin-open-reactivate.window="openReactivate($event.detail)">
+            <div class="admin-filter-shell">
+                <form id="admin-user-filters" class="admin-filters" method="GET">
+                    <div class="admin-filters-row">
+                        <div class="admin-search-wrapper">
+                            <i data-lucide="search" aria-hidden="true" class="search-icon"></i>
+                            <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search username or email..." class="form-control admin-search-input" autocomplete="off" aria-label="Search username or email">
+                        </div>
+                        <select name="role" class="form-control form-select admin-filter-select" aria-label="Filter by role">
+                            <option value="">All roles</option>
+                            {% for role in roles %}
+                            <option value="{{ role }}" {% if request.args.get('role') == role %}selected{% endif %}>{{ role | role_display_name }}</option>
+                            {% endfor %}
+                        </select>
+                        <select name="status" class="form-control form-select admin-filter-select" aria-label="Filter by status">
+                            <option value="all" {% if request.args.get('status','all') == 'all' %}selected{% endif %}>All statuses</option>
+                            <option value="active" {% if request.args.get('status') == 'active' %}selected{% endif %}>Active</option>
+                            <option value="suspended" {% if request.args.get('status') == 'suspended' %}selected{% endif %}>Suspended</option>
+                        </select>
+                    </div>
+                </form>
+                <p class="admin-filter-hint text-muted small">Filters update automatically. The results list keeps your current URL so the view is easy to share.</p>
+            </div>
+
+            <div id="admin-users-fragment"
+                 class="admin-users-fragment"
+                 aria-live="polite"
+                 hx-get="{{ url_for('admin.admin_users_fragment') }}"
+                 hx-include="#admin-user-filters"
+                 hx-trigger="load, input from:.admin-search-input delay:350ms, change from:.admin-filter-select delay:150ms"
+                 hx-swap="innerHTML"
+                 hx-push-url="true">
+              <!-- Fragment will load here -->
+            </div>
+
+            <script>
+                function openEdit(detail) {
+                    try {
+                        const id = detail.id;
+                        document.getElementById('edit_username').value = detail.username || '';
+                        document.getElementById('edit_email').value = detail.email || '';
+                        document.getElementById('edit_role').value = detail.role || 'viewer';
+                        const orgInput = document.getElementById('edit_organization_id');
+                        if (orgInput) {
+                            orgInput.value = detail.organization_id || '';
+                            orgInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                        document.getElementById('edit_phone_whatsapp').value = detail.phone_whatsapp || '';
+                        document.getElementById('edit_teams_url').value = detail.teams_url || '';
+                        document.getElementById('edit_zoom_url').value = detail.zoom_url || '';
+                        document.getElementById('edit_other_url').value = detail.other_url || '';
+                        document.getElementById('editForm').action = '/admin/edit/' + id;
+                        AppModal.open('editModal');
+                    } catch (e) { console.error(e); }
+                }
+
+                function openSuspend(detail) {
+                    try {
+                        document.getElementById('suspend_username_label').innerText = detail.username || '';
+                        document.getElementById('confirm_suspend_form').action = '/admin/suspend/' + detail.id;
+                        AppModal.open('suspendModal');
+                    } catch (e) { console.error(e); }
+                }
+
+                function openReactivate(detail) {
+                    try {
+                        document.getElementById('reactivate_username_label').innerText = detail.username || '';
+                        document.getElementById('confirm_reactivate_form').action = '/admin/reactivate/' + detail.id;
+                        AppModal.open('reactivateModal');
+                    } catch (e) { console.error(e); }
+                }
+            </script>
+        </div>
+    </section>
+
+    <div class="admin-dashboard-grid">
+        <section class="admin-section card admin-card admin-setting-card">
+            <div class="admin-section-header">
+                <div>
+                    <h2 class="crud-panel-title">Site settings</h2>
+                    <p class="admin-section-description">Control account registration for the whole app.</p>
+                </div>
+            </div>
+            <div class="crud-panel admin-settings-form">
                 {% if current_user_is_admin %}
-                <button type="button" class="btn btn-primary w-auto" onclick="AppModal.open('addModal')">+ Add New User</button>
+                <form action="{{ url_for('admin.admin_settings') }}" method="POST" class="admin-settings-form-inner">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="settings-toggle-row">
+                        <span class="settings-toggle-label">Allow new sign ups</span>
+                        <label class="settings-switch">
+                            <input type="checkbox" name="allow_signup" value="1" class="settings-switch-input" {% if allow_signup_setting %}checked{% endif %}>
+                            <span class="settings-switch-slider"></span>
+                        </label>
+                    </div>
+                    <input type="hidden" name="allow_signup" value="0">
+                    <button type="submit" class="btn btn-primary btn-settings-save">Save settings</button>
+                </form>
+                {% else %}
+                <p class="text-muted small admin-settings-readonly">Allow new sign ups: <strong>{{ 'Yes' if allow_signup_setting else 'No' }}</strong></p>
                 {% endif %}
             </div>
-        </header>
+        </section>
 
-        <div class="admin-card-body">
-
-    <div class="crud-panel" x-data="{}" @admin-open-edit.window="openEdit($event.detail)" @admin-open-suspend.window="openSuspend($event.detail)" @admin-open-reactivate.window="openReactivate($event.detail)">
-        <form id="admin-user-filters" class="admin-filters" method="GET">
-            <div class="admin-filters-row">
-                <div class="admin-search-wrapper">
-                    <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search username or email..." class="form-control admin-search-input" autocomplete="off">
+        <section class="admin-section card admin-card admin-setting-card">
+            <div class="admin-section-header">
+                <div>
+                    <h2 class="crud-panel-title">Service Desk SLA</h2>
+                    <p class="admin-section-description">Set incident response targets by priority. These values feed the countdown and breach indicators.</p>
                 </div>
-                <select name="role" class="form-control form-select admin-filter-select">
-                    <option value="">All roles</option>
-                    {% for role in roles %}
-                    <option value="{{ role }}" {% if request.args.get('role') == role %}selected{% endif %}>{{ role | role_display_name }}</option>
-                    {% endfor %}
-                </select>
-                <select name="status" class="form-control form-select admin-filter-select">
-                    <option value="all" {% if request.args.get('status','all') == 'all' %}selected{% endif %}>All statuses</option>
-                    <option value="active" {% if request.args.get('status') == 'active' %}selected{% endif %}>Active</option>
-                    <option value="suspended" {% if request.args.get('status') == 'suspended' %}selected{% endif %}>Suspended</option>
-                </select>
             </div>
-        </form>
-
-        <div id="admin-users-fragment"
-             hx-get="{{ url_for('admin.admin_users_fragment') }}"
-             hx-include="#admin-user-filters"
-             hx-trigger="load, input from:.admin-search-input delay:350ms, change from:.admin-filter-select delay:150ms"
-             hx-swap="innerHTML"
-             hx-push-url="true">
-          <!-- Fragment will load here -->
-        </div>
-
-        <script>
-            function openEdit(detail) {
-                try {
-                    const id = detail.id;
-                    document.getElementById('edit_username').value = detail.username || '';
-                    document.getElementById('edit_email').value = detail.email || '';
-                    document.getElementById('edit_role').value = detail.role || 'viewer';
-                    const orgInput = document.getElementById('edit_organization_id');
-                    if (orgInput) {
-                        orgInput.value = detail.organization_id || '';
-                        orgInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                    document.getElementById('edit_phone_whatsapp').value = detail.phone_whatsapp || '';
-                    document.getElementById('edit_teams_url').value = detail.teams_url || '';
-                    document.getElementById('edit_zoom_url').value = detail.zoom_url || '';
-                    document.getElementById('edit_other_url').value = detail.other_url || '';
-                    document.getElementById('editForm').action = '/admin/edit/' + id;
-                    AppModal.open('editModal');
-                } catch (e) { console.error(e); }
-            }
-
-            function openSuspend(detail) {
-                try {
-                    document.getElementById('suspend_username_label').innerText = detail.username || '';
-                    document.getElementById('confirm_suspend_form').action = '/admin/suspend/' + detail.id;
-                    AppModal.open('suspendModal');
-                } catch (e) { console.error(e); }
-            }
-
-            function openReactivate(detail) {
-                try {
-                    document.getElementById('reactivate_username_label').innerText = detail.username || '';
-                    document.getElementById('confirm_reactivate_form').action = '/admin/reactivate/' + detail.id;
-                    AppModal.open('reactivateModal');
-                } catch (e) { console.error(e); }
-            }
-
-            // Wire window-level handlers to these functions so Alpine-dispatched events reach them
-            window.addEventListener('admin-open-edit', function(ev){ openEdit(ev.detail); });
-            window.addEventListener('admin-open-suspend', function(ev){ openSuspend(ev.detail); });
-            window.addEventListener('admin-open-reactivate', function(ev){ openReactivate(ev.detail); });
-        </script>
-    </div>
-
-    <div class="admin-settings-section">
-        <div class="crud-panel mb-4">
-            <h2 class="crud-panel-title">Audit Log <span class="text-muted small">(last 100 events)</span></h2>
-            <div class="crud-table-wrapper">
-                <table class="crud-table">
-                    <thead>
-                        <tr>
-                            <th>Time</th>
-                            <th>User</th>
-                            <th>Action</th>
-                            <th>Resource</th>
-                            <th>Details</th>
-                            <th>IP</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for entry in audit_logs %}
-                        <tr>
-                            <td class="small text-muted" style="white-space:nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') if entry.created_at else '—' }}</td>
-                            <td>{{ entry.username or '—' }}</td>
-                            <td><code class="small">{{ entry.action }}</code></td>
-                            <td class="small">{{ entry.resource_type or '' }}{% if entry.resource_id %} #{{ entry.resource_id }}{% endif %}</td>
-                            <td class="small text-muted">{{ entry.details or '' }}</td>
-                            <td class="small text-muted">{{ entry.ip_address or '—' }}</td>
-                        </tr>
-                        {% else %}
-                        <tr><td colspan="6" class="text-muted text-center small">No audit events yet.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="crud-panel admin-settings-form">
+                <p class="text-muted small admin-sla-copy">These targets apply to incidents only. Service requests use the ticket due date and are considered on time when completed on or before that date.</p>
+                {% if current_user_is_admin %}
+                <form action="{{ url_for('admin.admin_service_desk_sla') }}" method="POST" class="admin-settings-form-inner">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-row mb-3">
+                        <div class="form-group">
+                            <label class="form-label" for="sla_critical_hours">Critical (hours)</label>
+                            <input type="number" step="0.25" min="0.25" max="720" name="sla_critical_hours" id="sla_critical_hours" class="form-control" value="{{ sla_critical_hours }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="sla_high_hours">High (hours)</label>
+                            <input type="number" step="0.25" min="0.25" max="720" name="sla_high_hours" id="sla_high_hours" class="form-control" value="{{ sla_high_hours }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="sla_medium_hours">Medium (hours)</label>
+                            <input type="number" step="0.25" min="0.25" max="720" name="sla_medium_hours" id="sla_medium_hours" class="form-control" value="{{ sla_medium_hours }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="sla_low_hours">Low (hours)</label>
+                            <input type="number" step="0.25" min="0.25" max="720" name="sla_low_hours" id="sla_low_hours" class="form-control" value="{{ sla_low_hours }}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-settings-save">Save SLA targets</button>
+                </form>
+                {% else %}
+                <p class="text-muted small mb-0 admin-sla-summary">Critical: {{ sla_critical_hours }}h · High: {{ sla_high_hours }}h · Medium: {{ sla_medium_hours }}h · Low: {{ sla_low_hours }}h</p>
+                {% endif %}
             </div>
-        </div>
-    </div>
+        </section>
 
-    <div class="admin-settings-section">
-        <div class="crud-panel admin-settings-form">
-            <h2 class="crud-panel-title">Site settings</h2>
-            {% if current_user_is_admin %}
-            <form action="{{ url_for('admin.admin_settings') }}" method="POST" class="admin-settings-form-inner">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="settings-toggle-row">
-                    <span class="settings-toggle-label">Allow new sign ups</span>
-                    <label class="settings-switch">
-                        <input type="checkbox" name="allow_signup" value="1" class="settings-switch-input" {% if allow_signup_setting %}checked{% endif %}>
-                        <span class="settings-switch-slider"></span>
-                    </label>
+        <section class="admin-section card admin-card admin-audit-card">
+            <div class="admin-section-header">
+                <div>
+                    <h2 class="crud-panel-title">Audit Log</h2>
+                    <p class="admin-section-description">Last 100 events, newest entries first.</p>
                 </div>
-                <input type="hidden" name="allow_signup" value="0">
-                <button type="submit" class="btn btn-primary btn-settings-save">Save settings</button>
-            </form>
-            {% else %}
-            <p class="text-muted small">Allow new sign ups: <strong>{{ 'Yes' if allow_signup_setting else 'No' }}</strong></p>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="admin-settings-section">
-        <div class="crud-panel admin-settings-form">
-            <h2 class="crud-panel-title">Service Desk SLA</h2>
-            <p class="text-muted small">Target response time in hours by priority (0.25–720). Used for countdown and breach indicators. <strong>These targets apply to incidents only.</strong> Service requests use the ticket Due Date; SLA is met when the request is completed on or before that date.</p>
-            {% if current_user_is_admin %}
-            <form action="{{ url_for('admin.admin_service_desk_sla') }}" method="POST" class="admin-settings-form-inner">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="form-row mb-3">
-                    <div class="form-group">
-                        <label class="form-label" for="sla_critical_hours">Critical (hours)</label>
-                        <input type="number" step="0.25" min="0.25" max="720" name="sla_critical_hours" id="sla_critical_hours" class="form-control" value="{{ sla_critical_hours }}">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="sla_high_hours">High (hours)</label>
-                        <input type="number" step="0.25" min="0.25" max="720" name="sla_high_hours" id="sla_high_hours" class="form-control" value="{{ sla_high_hours }}">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="sla_medium_hours">Medium (hours)</label>
-                        <input type="number" step="0.25" min="0.25" max="720" name="sla_medium_hours" id="sla_medium_hours" class="form-control" value="{{ sla_medium_hours }}">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="sla_low_hours">Low (hours)</label>
-                        <input type="number" step="0.25" min="0.25" max="720" name="sla_low_hours" id="sla_low_hours" class="form-control" value="{{ sla_low_hours }}">
-                    </div>
+            </div>
+            <div class="crud-panel admin-audit-panel">
+                <div class="crud-table-wrapper admin-audit-table-wrapper">
+                    <table class="crud-table admin-audit-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Resource</th>
+                                <th>Details</th>
+                                <th>IP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in audit_logs %}
+                            <tr>
+                                <td class="small text-muted admin-nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') if entry.created_at else '—' }}</td>
+                                <td>{{ entry.username or '—' }}</td>
+                                <td><code class="small">{{ entry.action }}</code></td>
+                                <td class="small">{{ entry.resource_type or '' }}{% if entry.resource_id %} #{{ entry.resource_id }}{% endif %}</td>
+                                <td class="small text-muted">{{ entry.details or '' }}</td>
+                                <td class="small text-muted">{{ entry.ip_address or '—' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" class="text-muted text-center small">No audit events yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
-                <button type="submit" class="btn btn-primary btn-settings-save">Save SLA targets</button>
-            </form>
-            {% else %}
-            <p class="text-muted small mb-0">Critical: {{ sla_critical_hours }}h · High: {{ sla_high_hours }}h · Medium: {{ sla_medium_hours }}h · Low: {{ sla_low_hours }}h</p>
-            {% endif %}
-        </div>
+            </div>
+        </section>
     </div>
 </div>
 
@@ -227,7 +278,7 @@
             </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Create User</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('addModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('addModal')">Cancel</button>
             </div>
         </form>
 {% endcall %}
@@ -279,7 +330,7 @@
             </div>
             <div class="modal-actions">
                 <button type="submit" class="btn btn-primary">Update User</button>
-                <button type="button" class="btn btn-secondary" onclick="AppModal.close('editModal')">Cancel</button>
+                <button type="button" class="btn btn-secondary" @click="AppModal.close('editModal')">Cancel</button>
             </div>
         </form>
 {% endcall %}
@@ -288,8 +339,8 @@
 
 <!-- Suspend Confirmation Modal -->
 {% call modal('suspendModal', 'modal-compact') %}
-    <div style="text-align: center;">
-        <div class="app-modal-danger-icon">
+    <div class="admin-modal-stack admin-modal-center">
+        <div class="app-modal-danger-icon admin-modal-icon">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -298,25 +349,24 @@
             </svg>
         </div>
         <h2>Suspend User?</h2>
-        <p class="app-modal-body-muted">
-            You are about to suspend user <strong id="suspend_username_label"
-                style="color: var(--text-primary);"></strong>. They will no longer be able to log in.
+        <p class="app-modal-body-muted admin-modal-muted">
+            You are about to suspend user <strong id="suspend_username_label" class="admin-modal-username"></strong>. They will no longer be able to log in.
         </p>
-        <div class="app-modal-actions">
-            <form id="confirm_suspend_form" method="POST" action="#" style="flex: 1;">
+        <div class="app-modal-actions admin-modal-actions">
+            <form id="confirm_suspend_form" method="POST" action="#" class="admin-modal-action-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button id="confirm_suspend_btn" type="submit" class="btn btn-danger w-100">Suspend User</button>
             </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('suspendModal')">Cancel</button>
+            <button type="button" class="btn btn-secondary" @click="AppModal.close('suspendModal')">Cancel</button>
         </div>
     </div>
 {% endcall %}
 
 <!-- Reactivate Confirmation Modal -->
 {% call modal('reactivateModal', 'modal-compact') %}
-    <div style="text-align: center;">
-        <div class="app-modal-success-icon" style="margin-bottom: 1.5rem; display: flex; justify-content: center;">
-            <div style="background: rgba(16, 185, 129, 0.1); border-radius: 50%; padding: 1rem;">
+    <div class="admin-modal-stack admin-modal-center">
+        <div class="app-modal-success-icon admin-modal-icon">
+            <div class="admin-modal-success-glyph">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"
                     stroke-linecap="round" stroke-linejoin="round">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
@@ -325,16 +375,15 @@
             </div>
         </div>
         <h2>Reactivate User?</h2>
-        <p class="app-modal-body-muted">
-            You are about to reactivate user <strong id="reactivate_username_label"
-                style="color: var(--text-primary);"></strong>. Their access will be restored.
+        <p class="app-modal-body-muted admin-modal-muted">
+            You are about to reactivate user <strong id="reactivate_username_label" class="admin-modal-username"></strong>. Their access will be restored.
         </p>
-        <div class="app-modal-actions">
-            <form id="confirm_reactivate_form" method="POST" action="#" style="flex: 1;">
+        <div class="app-modal-actions admin-modal-actions">
+            <form id="confirm_reactivate_form" method="POST" action="#" class="admin-modal-action-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button id="confirm_reactivate_btn" type="submit" class="btn btn-primary w-100" style="background-color: var(--status-success); border-color: var(--status-success);">Reactivate User</button>
+                <button id="confirm_reactivate_btn" type="submit" class="btn btn-primary w-100 admin-reactivate-btn">Reactivate User</button>
             </form>
-            <button type="button" class="btn btn-secondary" onclick="AppModal.close('reactivateModal')">Cancel</button>
+            <button type="button" class="btn btn-secondary" @click="AppModal.close('reactivateModal')">Cancel</button>
         </div>
     </div>
 {% endcall %}
@@ -356,61 +405,6 @@
             openAddModal();
         }
     })();
-
-    // Handle Edit User Clicks
-    document.querySelectorAll('.edit-user-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            const id = button.getAttribute('data-id');
-            const username = button.getAttribute('data-username');
-            const email = button.getAttribute('data-email');
-            const role = button.getAttribute('data-role') || 'viewer';
-            const orgId = button.getAttribute('data-organization-id') || '';
-            const phone = button.getAttribute('data-phone-whatsapp') || '';
-            const teamsUrl = button.getAttribute('data-teams-url') || '';
-            const zoomUrl = button.getAttribute('data-zoom-url') || '';
-            const otherUrl = button.getAttribute('data-other-url') || '';
-
-            document.getElementById('edit_username').value = username;
-            document.getElementById('edit_email').value = email;
-            document.getElementById('edit_role').value = role;
-            
-            let orgInput = document.getElementById('edit_organization_id');
-            orgInput.value = orgId;
-            orgInput.dispatchEvent(new Event('input', { bubbles: true }));
-            document.getElementById('edit_phone_whatsapp').value = phone;
-            document.getElementById('edit_teams_url').value = teamsUrl;
-            document.getElementById('edit_zoom_url').value = zoomUrl;
-            document.getElementById('edit_other_url').value = otherUrl;
-
-            document.getElementById('editForm').action = "/admin/edit/" + id;
-            AppModal.open('editModal');
-        });
-    });
-
-    // Handle Suspend User Clicks
-    document.querySelectorAll('.suspend-user-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            const id = button.getAttribute('data-id');
-            const username = button.getAttribute('data-username');
-
-            document.getElementById('suspend_username_label').innerText = username;
-            document.getElementById('confirm_suspend_form').action = "/admin/suspend/" + id;
-            AppModal.open('suspendModal');
-        });
-    });
-
-    // Handle Reactivate User Clicks
-    document.querySelectorAll('.reactivate-user-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            const id = button.getAttribute('data-id');
-            const username = button.getAttribute('data-username');
-
-            document.getElementById('reactivate_username_label').innerText = username;
-            document.getElementById('confirm_reactivate_form').action = "/admin/reactivate/" + id;
-            AppModal.open('reactivateModal');
-        });
-    });
-
 
     // HTMX: after swapping admin users fragment, re-initialize Lucide icons
     document.body.addEventListener('htmx:afterSwap', function (evt) {

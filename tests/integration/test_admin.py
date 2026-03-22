@@ -45,8 +45,24 @@ class TestAdminSettings:
     def test_admin_can_access_settings(self, logged_in_admin_client):
         resp = logged_in_admin_client.get("/admin")
         assert resp.status_code == 200
-        # Settings section should be visible
-        assert b"Site settings" in resp.data or b"Allow" in resp.data
+        assert b"Admin Panel" in resp.data
+        assert b"Site settings" in resp.data
+        assert b"Service Desk SLA" in resp.data
+        assert b"Audit Log" in resp.data
+
+    def test_admin_users_fragment_requires_htmx_header(self, logged_in_admin_client):
+        resp = logged_in_admin_client.get("/admin/fragments/users", follow_redirects=False)
+        assert resp.status_code == 302
+        assert "/admin" in resp.headers["Location"]
+
+    def test_admin_users_fragment_renders_for_htmx_request(self, logged_in_admin_client):
+        resp = logged_in_admin_client.get(
+            "/admin/fragments/users",
+            headers={"HX-Request": "true"},
+        )
+        assert resp.status_code == 200
+        assert b"Username" in resp.data
+        assert b"Actions" in resp.data
 
 
 def _seed_user(username: str, email: str, role: str) -> int:

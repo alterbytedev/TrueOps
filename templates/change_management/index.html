@@ -69,7 +69,13 @@
                     <select name="status" class="form-control form-select change-mgmt-filter-select" x-model="status">
                         <option value="">All statuses</option>
                         {% for s in valid_statuses %}
-                        <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
+                        <option value="{{ s }}" {% if status == s %}selected{% endif %}>
+                            {% if s == 'approved_second_approval' %}
+                                Fully approved - Ready to implement
+                            {% else %}
+                                {{ status_labels.get(s, s) }}
+                            {% endif %}
+                        </option>
                         {% endfor %}
                     </select>
                     <div class="change-mgmt-per-page-wrapper">

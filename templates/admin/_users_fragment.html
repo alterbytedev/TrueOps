@@ -1,3 +1,6 @@
+<div class="admin-users-summary text-muted small">
+    Showing {{ users|length }} user{% if users|length != 1 %}s{% endif %}
+</div>
 <div class="crud-table-wrapper">
     <table class="crud-table">
         <thead>
@@ -65,12 +68,12 @@
                 <td>
                     <div class="actions">
                         {% if current_user_is_admin %}
-                        <button class="action-btn edit-user-btn" data-user='{{ {'id': user.id, 'username': user.username, 'email': user.email, 'role': (user.role or 'viewer'), 'organization_id': (user.organization_id or ''), 'phone_whatsapp': (user.phone_whatsapp or ''), 'teams_url': (user.teams_url or ''), 'zoom_url': (user.zoom_url or ''), 'other_url': (user.other_url or '')}|tojson|forceescape }}' @click="$dispatch('admin-open-edit', JSON.parse($el.dataset.user))">Edit</button>
+                        <button type="button" class="action-btn edit-user-btn" data-user='{{ {'id': user.id, 'username': user.username, 'email': user.email, 'role': (user.role or 'viewer'), 'organization_id': (user.organization_id or ''), 'phone_whatsapp': (user.phone_whatsapp or ''), 'teams_url': (user.teams_url or ''), 'zoom_url': (user.zoom_url or ''), 'other_url': (user.other_url or '')}|tojson|forceescape }}' @click="$dispatch('admin-open-edit', JSON.parse($el.dataset.user))">Edit</button>
                         {% if user.id != current_user.id %}
                             {% if user.is_active %}
-                            <button class="action-btn btn-delete suspend-user-btn" data-payload='{{ {'id': user.id, 'username': user.username}|tojson|forceescape }}' @click="$dispatch('admin-open-suspend', JSON.parse($el.dataset.payload))">Suspend</button>
+                            <button type="button" class="action-btn btn-delete suspend-user-btn" data-payload='{{ {'id': user.id, 'username': user.username}|tojson|forceescape }}' @click="$dispatch('admin-open-suspend', JSON.parse($el.dataset.payload))">Suspend</button>
                             {% else %}
-                            <button class="action-btn btn-success reactivate-user-btn" data-payload='{{ {'id': user.id, 'username': user.username}|tojson|forceescape }}' @click="$dispatch('admin-open-reactivate', JSON.parse($el.dataset.payload))">Reactivate</button>
+                            <button type="button" class="action-btn btn-success reactivate-user-btn" data-payload='{{ {'id': user.id, 'username': user.username}|tojson|forceescape }}' @click="$dispatch('admin-open-reactivate', JSON.parse($el.dataset.payload))">Reactivate</button>
                             {% endif %}
                         {% endif %}
                         {% endif %}

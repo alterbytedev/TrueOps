@@ -19,13 +19,42 @@
         <div class="organizations-header-icon" aria-hidden="true">
           <i data-lucide="building"></i>
         </div>
-        <div>
+        <div class="organizations-header-copy">
           <h1 class="organizations-title">{{ organization.legal_name }}</h1>
           <p class="organizations-subtitle">
             {{ organization.org_id_display }} · {{ organization.org_type }}
           </p>
         </div>
+        <div class="organizations-header-actions">
+          <span class="badge {% if organization.status == 'active' %}badge-success{% else %}badge-secondary{% endif %}">
+            {{ organization.status.title() }}
+          </span>
+          {% if organization.id != internal_org_id %}
+            <a class="btn btn-primary btn-small" href="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}">
+              <i data-lucide="edit" aria-hidden="true"></i>
+              Edit
+            </a>
+          {% endif %}
+        </div>
       </header>
+
+      <section class="organizations-summary organizations-summary--detail" aria-label="Organization snapshot">
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Organization ID</span>
+          <strong class="organizations-summary-value">{{ organization.org_id_display }}</strong>
+          <span class="organizations-summary-note">Reference used across tickets and change requests.</span>
+        </div>
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Members</span>
+          <strong class="organizations-summary-value">{{ members|length }}</strong>
+          <span class="organizations-summary-note">Active users assigned to this organization.</span>
+        </div>
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Visibility</span>
+          <strong class="organizations-summary-value">{{ organization.org_type|title }}</strong>
+          <span class="organizations-summary-note">{% if organization.org_type == 'internal' %}Used for staff-owned records.{% else %}Customer-facing boundary records.{% endif %}</span>
+        </div>
+      </section>
 
       <div class="organizations-detail-grid">
         <div class="organizations-main">
@@ -48,7 +77,7 @@
           <section class="organizations-section">
             <h2 class="organizations-section-title">
               <i data-lucide="users" aria-hidden="true"></i>
-              Members
+              Members ({{ members|length }})
             </h2>
             {% if members %}
               <ul class="organizations-members">
@@ -95,17 +124,19 @@
 
             <div class="organizations-action-buttons">
               {% if organization.id != internal_org_id %}
-                <a class="btn btn-primary" href="{{ url_for('organizations.organizations_edit', org_id=organization.id) }}">
-                  <i data-lucide="edit" aria-hidden="true"></i>
-                  Edit
-                </a>
-                <form method="post" action="{{ url_for('organizations.organizations_delete', org_id=organization.id) }}" class="organizations-delete-form" onsubmit="return confirm('Set organization to inactive?')">
+                <form method="post"
+                      action="{{ url_for('organizations.organizations_delete', org_id=organization.id) }}"
+                      class="organizations-delete-form"
+                      x-data="{}"
+                      @submit="if (!confirm('Set organization to inactive?')) { $event.preventDefault(); }">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-secondary btn-danger">
                     <i data-lucide="trash-2" aria-hidden="true"></i>
                     Set Inactive
                   </button>
                 </form>
+              {% else %}
+                <p class="form-hint organizations-action-hint">Internal organizations are protected from direct deactivation here.</p>
               {% endif %}
             </div>
           </section>
@@ -113,7 +144,7 @@
       </div>
 
       <div class="organizations-lists">
-        <div class="organizations-list-col">
+        <div class="organizations-list-col organizations-list-card">
           <h2 class="organizations-section-title">
             <i data-lucide="life-buoy" aria-hidden="true"></i>
             Recent Tickets
@@ -144,7 +175,7 @@
           </div>
         </div>
 
-        <div class="organizations-list-col">
+        <div class="organizations-list-col organizations-list-card">
           <h2 class="organizations-section-title">
             <i data-lucide="git-pull-request" aria-hidden="true"></i>
             Recent Changes
@@ -180,4 +211,3 @@
   </div>
 </div>
 {% endblock %}
-

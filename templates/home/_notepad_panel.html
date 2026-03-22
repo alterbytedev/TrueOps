@@ -1,0 +1,52 @@
+<div class="home-hero-notepad-layout" id="notepad-panel" hx-target="this" hx-swap="outerHTML">
+    <aside class="home-hero-notepad-sidebar">
+        <header class="home-hero-tool-header home-hero-notepad-sidebar-header">
+            <h2 class="home-hero-tool-title">Notes</h2>
+            <button type="button" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}" data-home-url="{{ url_for('home.index') }}">
+                <i data-lucide="plus" aria-hidden="true"></i>
+                <span>New Note</span>
+            </button>
+        </header>
+        <div class="home-hero-notepad-tabs scrollbar-thin">
+            {% for notepad in notepads %}
+            <a href="{{ url_for('home.notepad_panel', notepad_id=notepad.id) }}"
+               class="notepad-tab {% if active_notepad_id == notepad.id %}active{% endif %}"
+               title="{{ notepad.title }}"
+               data-note-id="{{ notepad.id }}"
+               hx-get="{{ url_for('home.notepad_panel', notepad_id=notepad.id) }}"
+               hx-target="#notepad-panel"
+               hx-swap="outerHTML"
+               hx-push-url="{{ url_for('home.index', note=notepad.id) }}">
+                <span class="notepad-tab-title">{{ notepad.title }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </aside>
+
+    <main class="home-hero-notepad-main">
+        <div class="home-hero-notepad-body">
+            <form id="notepad-form" action="{{ url_for('home.notepad_update', notepad_id=active_notepad.id) }}" method="POST" class="home-hero-notepad-form" data-notepad-id="{{ active_notepad.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="notepad-title-row">
+                    <div class="notepad-title-stack">
+                        <span class="notepad-title-kicker">Active note</span>
+                        <input type="text" name="title" value="{{ active_notepad.title if active_notepad.title and active_notepad.title != 'New Note' else '' }}" class="notepad-title-input" placeholder="Note title...">
+                    </div>
+                    <div class="notepad-actions">
+                        <button type="button" id="btn-notepad-expand" class="btn-notepad-expand" title="Open in larger view" aria-label="Open in larger view">
+                            <i data-lucide="maximize-2" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note" aria-label="Delete note">
+                            <i data-lucide="trash-2" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
+            </form>
+            <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            </form>
+            <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
+        </div>
+    </main>
+</div>

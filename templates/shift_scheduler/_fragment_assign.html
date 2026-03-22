@@ -5,7 +5,7 @@
     <div class="shift-assign-fragment-header">
         <h3 id="shift-assign-panel-title" class="shift-assign-fragment-title">Assign shift{% if preset_date %} for {{ preset_date }}{% endif %}</h3>
         <button type="button" class="btn btn-ghost shift-assign-fragment-close" aria-label="Close"
-                onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">
+                @click="$dispatch('shift-assign-panel-close')">
             <i data-lucide="x" aria-hidden="true"></i>
         </button>
     </div>
@@ -57,7 +57,7 @@
         </div>
         <footer class="shift-assign-fragment-footer">
             <button type="submit" class="btn btn-primary">Assign</button>
-            <button type="button" class="btn btn-secondary" onclick="document.body.dispatchEvent(new CustomEvent('shift-assign-panel-close'))">
+            <button type="button" class="btn btn-secondary" @click="$dispatch('shift-assign-panel-close')">
                 Cancel
             </button>
         </footer>

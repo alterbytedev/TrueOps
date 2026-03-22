@@ -67,12 +67,17 @@
                                 </td>
                                 <td>{{ t.min_people }}</td>
                                 <td>{{ t.max_people if t.max_people is not none else 'Unlimited' }}</td>
-                                <td>{% if t.color %}<span class="shift-scheduler-color-swatch" style="background-color: {{ t.color }}"></span> {{ t.color }}{% else %}—{% endif %}</td>
+                                <td>{% if t.color %}<span class="shift-scheduler-color-swatch" aria-hidden="true"></span> {{ t.color }}{% else %}—{% endif %}</td>
                                 <td>
                                     <a href="{{ url_for('shift_scheduler.template_edit', template_id=t.id) }}" class="btn btn-secondary btn-sm">Edit</a>
-                                    <form action="{{ url_for('shift_scheduler.template_delete', template_id=t.id) }}" method="POST" class="shift-scheduler-inline-form">
+                                    <form action="{{ url_for('shift_scheduler.template_delete', template_id=t.id) }}"
+                                          method="POST"
+                                          class="shift-scheduler-inline-form"
+                                          x-data="{}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Delete this template?');">Delete</button>
+                                        <button type="submit"
+                                                class="btn btn-secondary btn-sm"
+                                                @click="if (!confirm('Delete this template?')) { $event.preventDefault(); }">Delete</button>
                                     </form>
                                 </td>
                             </tr>

@@ -25,6 +25,24 @@
         </div>
       </header>
 
+      <section class="organizations-summary" aria-label="Organization overview">
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Filters</span>
+          <strong class="organizations-summary-value">Search, type, status</strong>
+          <span class="organizations-summary-note">Narrow the list without leaving the page.</span>
+        </div>
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Rows per page</span>
+          <strong class="organizations-summary-value">{{ per_page }}</strong>
+          <span class="organizations-summary-note">Keep the table compact or inspect more at once.</span>
+        </div>
+        <div class="organizations-summary-card">
+          <span class="organizations-summary-label">Total matches</span>
+          <strong class="organizations-summary-value">{{ total }}</strong>
+          <span class="organizations-summary-note">Matching organizations for the current filters.</span>
+        </div>
+      </section>
+
       <form method="GET" action="{{ url_for('organizations.organizations_index') }}" class="organizations-index-filters"
             x-data="{
               search: {{ search|tojson|forceescape }},
@@ -42,35 +60,34 @@
             }"
             x-ref="filterForm">
           <input type="hidden" name="page" value="1">
-          <div class="organizations-filters-row" style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 1rem; flex-wrap: nowrap;">
-              <div class="organizations-search-wrapper" style="position: relative; flex: 1 1 auto; min-width: 150px;">
-                  <i data-lucide="search" class="search-icon" aria-hidden="true" style="position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-muted);"></i>
+          <div class="organizations-filters-row">
+              <div class="organizations-search-wrapper">
+                  <i data-lucide="search" class="organizations-search-icon" aria-hidden="true"></i>
                   <input id="org-filter-q" name="search" type="search" placeholder="Search by Display ID or legal name…"
                          class="form-control organizations-search-input"
-                         style="padding-left: 2.25rem; width: 100%;"
                          x-model="search"
                          autocomplete="off">
               </div>
-              <select name="org_type" class="form-control form-select organizations-filter-select" x-model="type" style="flex: 0 0 auto; width: 130px;">
+              <select name="org_type" class="form-control form-select organizations-filter-select" x-model="type">
                   <option value="">Any type</option>
                   <option value="internal" {% if org_type == 'internal' %}selected{% endif %}>Internal</option>
                   <option value="external" {% if org_type == 'external' %}selected{% endif %}>External</option>
               </select>
-              <select name="status" class="form-control form-select organizations-filter-select" x-model="status" style="flex: 0 0 auto; width: 130px;">
+              <select name="status" class="form-control form-select organizations-filter-select" x-model="status">
                   <option value="">Any status</option>
                   <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
                   <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
               </select>
-              <div class="organizations-per-page-wrapper" style="display: flex; align-items: center; gap: 0.5rem; flex: 0 0 auto;">
+              <div class="organizations-per-page-wrapper">
                   <span class="organizations-per-page-label text-sm text-muted">Per page</span>
-                  <select name="per_page" class="form-control form-select organizations-per-page-select" x-model="perPage" style="width: auto;">
+                  <select name="per_page" class="form-control form-select organizations-per-page-select" x-model="perPage">
                       {% for opt in per_page_options %}
                       <option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>
                       {% endfor %}
                   </select>
               </div>
-              <div class="organizations-filter-actions" x-show="hasActiveFilters" x-cloak x-transition style="flex: 0 0 auto;">
-                  <a :href="resetUrl" class="btn btn-secondary organizations-reset-btn" title="Clear all filters" style="padding: 0.375rem 0.75rem;">
+              <div class="organizations-filter-actions" x-show="hasActiveFilters" x-cloak x-transition>
+                  <a :href="resetUrl" class="btn btn-secondary organizations-reset-btn" title="Clear all filters">
                       <i data-lucide="rotate-ccw" aria-hidden="true"></i>
                       <span>Reset</span>
                   </a>
@@ -81,8 +98,8 @@
                x-data="{ loading: false }"
                @htmx:beforeRequest="loading = true"
                @htmx:afterSwap="loading = false; lucide.createIcons({ nodes: document.getElementById('organizations-list') }); document.getElementById('organizations-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
-               style="position: relative; min-height: 200px;">
-              <div x-show="loading" class="organizations-list-loading" x-cloak aria-hidden="true" style="position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; z-index: 10;">
+               :aria-busy="loading ? 'true' : 'false'">
+              <div x-show="loading" class="organizations-list-loading" x-cloak aria-hidden="true">
                   <span class="organizations-list-loading-spinner" aria-hidden="true"></span>
                   <span>Loading…</span>
               </div>
@@ -109,4 +126,3 @@
   </div>
 </div>
 {% endblock %}
-

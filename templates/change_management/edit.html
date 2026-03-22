@@ -21,19 +21,21 @@
                 <div class="change-mgmt-form-header-icon" aria-hidden="true">
                     <i data-lucide="pencil"></i>
                 </div>
-                <div>
+                <div class="change-mgmt-form-header-content">
                     <h1 class="change-mgmt-form-title">Edit Change Request</h1>
                     <p class="change-mgmt-form-subtitle">Update {{ cr.display_id }}. Modify the details below.</p>
                 </div>
+                <div class="change-mgmt-form-header-actions">
+                    <button type="submit" form="change-mgmt-edit-form" class="btn btn-primary change-mgmt-form-submit">
+                        <i data-lucide="save" aria-hidden="true"></i>
+                        Update Change Request
+                    </button>
+                    <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary change-mgmt-form-cancel">Cancel</a>
+                </div>
             </header>
 
-            <form action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
+            <form id="change-mgmt-edit-form" action="{{ url_for('change_management.edit', request_id=cr.id) }}" method="POST" class="change-mgmt-form" autocomplete="off" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-primary btn-small change-mgmt-form-submit">
-                    <i data-lucide="save" aria-hidden="true"></i>
-                    Update Change Request
-                </button>
-                <a href="{{ url_for('change_management.view', request_id=cr.id) }}" class="btn btn-secondary btn-small change-mgmt-form-cancel">Cancel</a>
                 <div class="change-mgmt-form-grid">
                     <div class="change-mgmt-form-main">
                         <section class="change-mgmt-form-section" role="group" aria-labelledby="section-overview">
@@ -96,13 +98,43 @@
                                 <i data-lucide="settings" aria-hidden="true"></i>
                                 Details
                             </h3>
-                            <div class="form-group">
+                            <div class="form-group" x-data="datetimePicker('execute_at', false, { chipMode: 'change' })" x-init="init()">
                                 <label class="form-label" for="execute_at">
                                     <i data-lucide="calendar-clock" class="label-icon"></i>
                                     Execution Schedule
                                 </label>
-                                <input class="form-control" type="datetime-local" name="execute_at" id="execute_at"
-                                    value="{{ cr.execute_at.strftime('%Y-%m-%dT%H:%M') if cr.execute_at else '' }}">
+                                <div class="datetime-picker">
+                                    <div class="datetime-picker__input-wrap">
+                                        <input class="form-control datetime-picker__field" type="datetime-local" name="execute_at" id="execute_at" step="60"
+                                            value="{{ cr.execute_at.strftime('%Y-%m-%dT%H:%M') if cr.execute_at else '' }}"
+                                            x-ref="input" x-model="value" @input="sync()" @change="sync()">
+                                    </div>
+                                    <div class="datetime-picker__meta">
+                                        <span class="datetime-picker__preview" x-show="preview" x-cloak>
+                                            <i data-lucide="clock-3" aria-hidden="true"></i>
+                                            <span x-text="preview"></span>
+                                        </span>
+                                        <p class="datetime-picker__status" x-show="status" x-cloak x-text="status"></p>
+                                    </div>
+                                    <div class="datetime-picker__chips" aria-label="Execution time shortcuts">
+                                        <button type="button" class="datetime-picker__chip" @click="setNow(60)">
+                                            <i data-lucide="clock" aria-hidden="true"></i>
+                                            Now + 1h
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelative(15)">
+                                            +15m
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelativeDays(3)">
+                                            In 3 days
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setRelativeDays(7)">
+                                            In 7 days
+                                        </button>
+                                        <button type="button" class="datetime-picker__chip" @click="setTomorrowMorning()">
+                                            Tomorrow 09:00
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label class="form-label" for="severity">
@@ -150,7 +182,12 @@
                                         <li class="change-mgmt-edit-attachment-item">
                                             <i data-lucide="file" class="text-muted"></i>
                                             <a href="{{ url_for('change_management.attachment', filename=att.stored_filename) }}" target="_blank">{{ att.original_filename or att.stored_filename }}</a>
-                                            <button type="submit" form="delete-attachment-form-{{ att.id }}" class="btn-icon-link text-danger" title="Remove attachment" onclick="return confirm('Are you sure you want to remove this attachment?')">
+                                            <button type="submit"
+                                                    form="delete-attachment-form-{{ att.id }}"
+                                                    class="btn-icon-link text-danger"
+                                                    title="Remove attachment"
+                                                    x-data="{}"
+                                                    @click="if (!confirm('Are you sure you want to remove this attachment?')) { $event.preventDefault(); }">
                                                 <i data-lucide="x"></i>
                                             </button>
                                         </li>
@@ -180,6 +217,79 @@
 
 {% block extra_js %}
 <script>
+(function () {
+    function pad(num) {
+        return String(num).padStart(2, '0');
+    }
+
+    function toLocalInputValue(date) {
+        return [
+            date.getFullYear(), '-', pad(date.getMonth() + 1), '-', pad(date.getDate()),
+            'T', pad(date.getHours()), ':', pad(date.getMinutes())
+        ].join('');
+    }
+
+    function roundUpMinutes(date, minutes) {
+        var next = new Date(date.getTime());
+        next.setSeconds(0, 0);
+        next.setMinutes(next.getMinutes() + minutes);
+        return next;
+    }
+
+    window.datetimePicker = function () {
+        return {
+            value: '',
+            preview: '',
+            status: '',
+            init: function () {
+                this.value = this.$refs.input.value || '';
+                this.$refs.input.min = toLocalInputValue(roundUpMinutes(new Date(), 5));
+                this.sync();
+            },
+            sync: function () {
+                if (!this.value) {
+                    this.preview = '';
+                    this.status = 'Choose a schedule or use a quick shortcut.';
+                    return;
+                }
+                var parsed = new Date(this.value);
+                if (isNaN(parsed.getTime())) {
+                    this.preview = '';
+                    this.status = 'Enter a valid date and time.';
+                    return;
+                }
+                this.preview = parsed.toLocaleString([], {
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+                });
+                this.status = 'Saved in your local time zone.';
+            },
+            setValue: function (date) {
+                this.value = toLocalInputValue(date);
+                this.$refs.input.value = this.value;
+                this.sync();
+                this.$refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+            setRelative: function (minutes) {
+                this.setValue(roundUpMinutes(new Date(), minutes));
+            },
+            setRelativeDays: function (days) {
+                var next = new Date();
+                next.setDate(next.getDate() + days);
+                this.setValue(next);
+            },
+            setNow: function (minutes) {
+                this.setValue(roundUpMinutes(new Date(), minutes));
+            },
+            setTomorrowMorning: function () {
+                var next = new Date();
+                next.setDate(next.getDate() + 1);
+                next.setHours(9, 0, 0, 0);
+                this.setValue(next);
+            }
+        };
+    };
+})();
+
 (function () {
     var MAX_H = 320;
 
