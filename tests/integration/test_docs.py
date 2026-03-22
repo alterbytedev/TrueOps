@@ -65,6 +65,7 @@ def _docs_app() -> Flask:
         [
             ("/login", "login"),
             ("/logout", "logout"),
+            ("/account", "account"),
             ("/change-password", "change_password"),
             ("/profile", "profile"),
         ],
@@ -190,8 +191,16 @@ class TestDocsIndex:
             docs_routes,
             "list_document_sidebar",
             lambda **kwargs: [
-                SimpleNamespace(title="Incident Response Runbook", slug="incident-response-runbook", summary="Steps to triage and resolve a production incident."),
-                SimpleNamespace(title="Runbook Template", slug="runbook-template", summary="Reusable template for new runbooks."),
+                SimpleNamespace(
+                    title="Incident Response Runbook",
+                    slug="incident-response-runbook",
+                    summary="Steps to triage and resolve a production incident.",
+                ),
+                SimpleNamespace(
+                    title="Runbook Template",
+                    slug="runbook-template",
+                    summary="Reusable template for new runbooks.",
+                ),
             ],
         )
 
@@ -279,8 +288,16 @@ class TestDocsView:
             docs_routes,
             "list_document_sidebar",
             lambda **kwargs: [
-                SimpleNamespace(title="On-Call Handoff", slug="on-call-handoff", summary="Everything the next shift needs to know."),
-                SimpleNamespace(title="Incident Response Runbook", slug="incident-response-runbook", summary="Steps to triage and resolve a production incident."),
+                SimpleNamespace(
+                    title="On-Call Handoff",
+                    slug="on-call-handoff",
+                    summary="Everything the next shift needs to know.",
+                ),
+                SimpleNamespace(
+                    title="Incident Response Runbook",
+                    slug="incident-response-runbook",
+                    summary="Steps to triage and resolve a production incident.",
+                ),
             ],
         )
         monkeypatch.setattr(docs_routes, "get_all_tags", lambda: ["ops", "shift"])

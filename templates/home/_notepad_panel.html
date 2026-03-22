@@ -2,10 +2,13 @@
     <aside class="home-hero-notepad-sidebar">
         <header class="home-hero-tool-header home-hero-notepad-sidebar-header">
             <h2 class="home-hero-tool-title">Notes</h2>
-            <button type="button" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note" data-create-url="{{ url_for('home.notepad_create') }}" data-home-url="{{ url_for('home.index') }}">
-                <i data-lucide="plus" aria-hidden="true"></i>
-                <span>New Note</span>
-            </button>
+            <form hx-post="{{ url_for('home.notepad_create') }}" hx-target=".home-hero-notepad" hx-swap="innerHTML" style="width: 100%;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" id="btn-notepad-add" class="btn-notepad-add btn-notepad-add-sidebar" title="Add new note">
+                    <i data-lucide="plus" aria-hidden="true"></i>
+                    <span>New Note</span>
+                </button>
+            </form>
         </header>
         <div class="home-hero-notepad-tabs scrollbar-thin">
             {% for notepad in notepads %}
@@ -36,15 +39,17 @@
                         <button type="button" id="btn-notepad-expand" class="btn-notepad-expand" title="Open in larger view" aria-label="Open in larger view">
                             <i data-lucide="maximize-2" aria-hidden="true"></i>
                         </button>
-                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" title="Delete note" aria-label="Delete note">
+                        <button type="button" id="btn-notepad-delete" class="btn-notepad-delete" 
+                                title="Delete note" aria-label="Delete note"
+                                hx-post="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}"
+                                hx-confirm="Delete this note?"
+                                hx-target=".home-hero-notepad"
+                                hx-swap="innerHTML">
                             <i data-lucide="trash-2" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
                 <textarea name="content" class="notepad-content-input scrollbar-thin" placeholder="Start typing...">{{ active_notepad.content }}</textarea>
-            </form>
-            <form id="delete-note-form" action="{{ url_for('home.notepad_delete', notepad_id=active_notepad.id) }}" method="POST" class="hidden-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             </form>
             <span class="notepad-save-status" id="notepad-save-status" aria-live="polite"></span>
         </div>

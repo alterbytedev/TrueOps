@@ -56,7 +56,7 @@ For tiny docs-only fixes, a full spec is optional, but keep the change minimal.
 
 - `health`: `/health`
 - `home`: `/`
-- `auth`: `/login`, `/signup`, `/logout`, `/change-password`, `/profile`, `/auth-check`
+- `auth`: `/login`, `/signup`, `/logout`, `/account`, `/change-password`, `/profile`, `/auth-check`
 - `admin`: `/admin`, `/admin/settings`, `/admin/service-desk-sla`, `/admin/add`, `/admin/edit/<id>`, `/admin/suspend/<id>`, `/admin/reactivate/<id>`, `/admin/delete/<id>`, `/admin/fragments/users`
 - `docs`: `/docs`, `/docs/tag/<tag>`, `/docs/<slug>`, `/docs/editor/<id>`, `/docs/upload-image`, `/docs/attachments/<filename>`, `/docs/admin/attachments-housekeeping`, `/docs/admin/delete/<id>`
 - `iframe_app_streamlit`: `/analytics`
@@ -75,8 +75,8 @@ When you need exact endpoint names, open the blueprint module in `flask_app/rout
 - Permissions decorators: `flask_app/routes/permissions.py`
 - Core models and helpers: `app_db/models.py`, `app_db/user_roles.py`, `app_db/config.py`
 - Feature helpers: `app_db/change_management.py`, `app_db/service_desk.py`, `app_db/notifications.py`, `app_db/organizations.py`, `app_db/shift_scheduler.py`, `app_db/docs.py`, `app_db/home.py`, `app_db/personal_notes.py`, `app_db/audit.py`
-- Flask templates: `templates/base.html`, `templates/home.html`, `templates/admin.html`, `templates/profile.html`, `templates/login.html`, `templates/signup.html`, `templates/change_password.html`, `templates/docs_*.html`, `templates/notifications/*`, `templates/change_management/*`, `templates/service_desk/*`, `templates/organizations/*`, `templates/shift_scheduler/*`, `templates/errors/*`
-- CSS entrypoint and modules: `static/css/base.css`, `static/css/variables.css`, `static/css/reset.css`, `static/css/inputs.css`, `static/css/navbar.css`, `static/css/notifications.css`, `static/css/home.css`, `static/css/footer.css`, `static/css/showcase.css`, `static/css/components.css`, `static/css/docs.css`, `static/css/utilities.css`, `static/css/crud.css`, `static/css/admin.css`, `static/css/dashboard.css`, `static/css/change_management.css`, `static/css/service_desk.css`, `static/css/organizations.css`, `static/css/shift_scheduler.css`, `static/css/errors.css`
+- Flask templates: `templates/base.html`, `templates/home.html`, `templates/admin.html`, `templates/account.html`, `templates/login.html`, `templates/signup.html`, `templates/docs_*.html`, `templates/notifications/*`, `templates/change_management/*`, `templates/service_desk/*`, `templates/organizations/*`, `templates/shift_scheduler/*`, `templates/errors/*`
+- CSS entrypoint and modules: `static/css/base.css`, `static/css/variables.css`, `static/css/reset.css`, `static/css/inputs.css`, `static/css/navbar.css`, `static/css/notifications.css`, `static/css/home.css`, `static/css/footer.css`, `static/css/showcase.css`, `static/css/components.css`, `static/css/docs.css`, `static/css/utilities.css`, `static/css/crud.css`, `static/css/admin.css`, `static/css/dashboard.css`, `static/css/change_management.css`, `static/css/service_desk.css`, `static/css/organizations.css`, `static/css/shift_scheduler.css`, `static/css/errors.css`, `static/css/account.css`
 - Streamlit app and pages: `streamlit_app.py`, `streamlit_pages/home.py`, `streamlit_pages/ops_reporting.py`, `streamlit_pages/service_desk_analytics.py`
 - Tests: `tests/conftest.py`, `tests/unit/`, `tests/integration/`
 

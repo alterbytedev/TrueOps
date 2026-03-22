@@ -102,13 +102,13 @@
                     Hi, <strong>{{ current_user.username }}</strong>
                     <span class="nav-dropdown-caret">▾</span>
                 </button>
-                <div class="nav-dropdown-menu">
-                    <a href="{{ url_for('auth.change_password') }}" @click="menuOpen = false">Change password</a>
-                    <a href="{{ url_for('auth.profile') }}" @click="menuOpen = false">Update your profile</a>
+                <div class="nav-dropdown-menu" role="menu">
+                    <a href="{{ url_for('auth.account') }}" @click="menuOpen = false">Account</a>
+                    <div class="nav-dropdown-divider" role="separator"></div>
+                    <a href="{{ url_for('auth.logout') }}" class="nav-dropdown-logout" @click="menuOpen = false">Logout</a>
                 </div>
             </div>
             {% endif %}
-            <a href="{{ url_for('auth.logout') }}" class="nav-link-logout" @click="menuOpen = false">Logout</a>
         </div>
     </nav>
 

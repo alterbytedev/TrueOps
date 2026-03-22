@@ -1301,7 +1301,7 @@ Heavy inline JavaScript in base and home templates hurt readability and maintain
 - Status: Draft
 - Priority: P2
 - Target date: 2026-03-19
-- Related files: `templates/base.html`, `templates/login.html`, `templates/signup.html`, `templates/change_password.html`, `templates/profile.html`, `static/css/reset.css`, `static/css/components.css`
+- Related files: `templates/base.html`, `templates/login.html`, `templates/signup.html`, `templates/account.html`, `static/css/account.css`, `static/css/reset.css`, `static/css/components.css`
 
 ### Problem Statement
 New feature pages can render “narrow” (single card area looks like ~1/3 width) when the page forgets to set a wide `body_class` and/or relies on the default `.card` width constraints. This makes every new feature harder to build and easy to get wrong.
@@ -1334,7 +1334,7 @@ New feature pages can render “narrow” (single card area looks like ~1/3 widt
 
 #### UI / Template changes
 - `templates/base.html`: default `body_class` to `content-top`.
-- `templates/login.html`, `templates/signup.html`, `templates/change_password.html`, `templates/profile.html`: explicitly set `{% block body_class %}{% endblock %}` so they remain centered.
+- `templates/login.html`, `templates/signup.html`, `templates/account.html`: explicitly set `{% block body_class %}{% endblock %}` so they remain centered (account bundles legacy `/profile` and `/change-password` flows).
 
 #### CSS changes
 - `static/css/reset.css`: add a global rule for nested containers on wide pages:
@@ -1350,14 +1350,14 @@ New feature pages can render “narrow” (single card area looks like ~1/3 widt
 
 ### Acceptance Criteria
 - [ ] Any new feature page that only omits `body_class` and uses the standard inner wrapper (e.g. `<div class="container page-content-full">`) becomes wide by default.
-- [ ] `/login`, `/signup`, `/change-password`, and `/profile` remain centered and not full-width.
+- [ ] `/login`, `/signup`, and `/account` (and legacy `/change-password`, `/profile`) remain centered and not full-width.
 - [ ] Existing wide pages (home/content-top and docs-light) do not lose their intended spacing.
 
 ### Verification Plan
 - Compile checks:
   - `python3 -m compileall -q app_db flask_app flask_server.py scripts models.py`
 - Manual UI checks:
-  - Open `/login`, `/signup`, `/change-password`, `/profile` and confirm cards remain narrow/centered.
+  - Open `/login`, `/signup`, `/account` (and `/change-password`, `/profile` redirects) and confirm cards remain narrow/centered.
   - Open `/` (home) and confirm layout unchanged.
   - Open any existing feature page (e.g. `/change-management`) and confirm it’s still wide.
 
@@ -1458,7 +1458,7 @@ This leads to divergences between Streamlit analytics and the rest of the applic
 - Status: Done
 - Priority: P1
 - Target date: 2026-03-19
-- Related files: `app_db/models.py`, `app_db/user_contacts.py`, `flask_app/__init__.py`, `flask_app/routes/admin.py`, `flask_app/routes/auth.py`, `templates/admin.html`, `templates/profile.html`, `tests/integration/test_admin.py`, `tests/integration/test_profile.py`, `tests/integration/test_permissions.py`
+- Related files: `app_db/models.py`, `app_db/user_contacts.py`, `flask_app/__init__.py`, `flask_app/routes/admin.py`, `flask_app/routes/auth.py`, `templates/admin.html`, `templates/account.html`, `tests/integration/test_admin.py`, `tests/integration/test_profile.py`, `tests/integration/test_permissions.py`
 
 ### Problem Statement
 Users and staff need optional per-account contact details (WhatsApp phone, Ms Teams, Zoom, and an “other” manual link) so the admin team can manage them centrally, while each user can also update their own contact details when needed.
@@ -1512,8 +1512,8 @@ Users and staff need optional per-account contact details (WhatsApp phone, Ms Te
   - Add “Edit Contact” button per row:
     - Admin: for all users.
   - Add an “Edit Contact” modal and wire inputs via the existing inline JS modal pattern.
- - Add `templates/profile.html`:
-   - Self-service edit form for `phone_whatsapp`, `teams_url`, `zoom_url`, `other_url`.
+ - Add self-service account UI (`templates/account.html`; legacy `GET /profile`):
+   - Edit form for `phone_whatsapp`, `teams_url`, `zoom_url`, `other_url`.
 
 ### Implementation Plan
 1. Add contact columns to `app_db/models.py::User`.
@@ -1943,3 +1943,53 @@ Change-request approval notifications stay unread after the work moves to the ne
 - Command output summary:
 - Manual test summary:
 - Open follow-ups:
+
+---
+
+## SPEC-Unified-Account-2026-03-22: Single account page and user menu
+
+### Metadata
+- Owner: agent
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-22
+- Related files: `flask_app/routes/auth.py`, `templates/base.html`, `templates/account.html`, `static/css/account.css`, `static/css/navbar.css`, `tests/integration/test_profile.py`, `tests/integration/test_auth.py`, `tests/integration/test_docs.py`
+
+### Problem Statement
+Profile and password lived on separate pages and the navbar exposed two separate user-menu links plus a standalone Logout, which felt fragmented.
+
+### Goals
+- One canonical `/account` page with profile and password sections and in-page navigation.
+- Navbar user menu: one Account link and Logout grouped in the same dropdown.
+- Preserve legacy `GET/POST /profile` and `GET/POST /change-password` behavior via redirects and shared handlers.
+
+### Non-Goals
+- Changing password validation rules or profile field semantics.
+
+### Constraints
+- CSRF on all POST forms; `@login_required` on account routes.
+- Flask-Limiter rate limits unchanged in spirit (`5 per minute` on account-related routes).
+
+### Current State Notes
+- `GET /profile` → `302` to `/account#profile`; `GET /change-password` → `302` to `/account#password`.
+- `POST /account` dispatches on `save_profile` / `save_password`; legacy POSTs to old URLs still work.
+
+### Proposed Design
+#### API / Route changes
+- `GET/POST /account` — unified account settings.
+
+#### UI / Template changes
+- `templates/account.html` with `#profile` and `#password` sections, `scroll-margin-top` via `static/css/account.css`.
+- Navbar: `Account` → `auth.account`; `Logout` inside dropdown with divider.
+
+### Acceptance Criteria
+- [x] Authenticated users reach profile and password from one Account entry and one page.
+- [x] Legacy URLs still function (GET redirects; POST unchanged for clients/tests).
+- [x] `pytest tests/ -v`, `ruff check .`, `ruff format . --check`, `python3 -m compileall -q app_db flask_app flask_server.py scripts` pass.
+
+### Verification Evidence
+- `pytest tests/ -v` — 98 passed (2026-03-22).
+- `ruff check .` — clean.
+- `ruff format . --check` — clean.
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts` — clean.

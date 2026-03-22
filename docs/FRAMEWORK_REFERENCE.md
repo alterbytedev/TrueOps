@@ -161,7 +161,7 @@ flowchart LR
 flowchart TB
     subgraph blueprints["Blueprints"]
         home["home\n/"]
-        auth["auth\n/login, /signup, /logout,\n/change-password, /auth-check"]
+        auth["auth\n/login, /signup, /logout,\n/account, /change-password, /profile,\n/auth-check"]
         admin["admin\n/admin, /admin/settings\n/admin/add|edit|delete"]
         example_crud["example_crud\n/example-crud/*\n/example-form"]
         example_api_form["example_api_form\n/example-api-form"]
@@ -488,7 +488,9 @@ Authentication is handled by **Flask-Login**. The implementation lives in `flask
 | `/login`           | GET/POST | Login form + credential check                                                                 |
 | `/signup`          | GET/POST | Self-service registration (default role: `viewer`); can be disabled by admin in Site settings |
 | `/logout`          | GET      | Logs out the current user                                                                     |
-| `/change-password` | GET/POST | Change password form (logged-in users only)                                                   |
+| `/account`         | GET/POST | Unified profile + password settings (logged-in users only)                                    |
+| `/change-password` | GET/POST | Legacy URL; GET redirects to `/account#password`; POST still accepted                         |
+| `/profile`         | GET/POST | Legacy URL; GET redirects to `/account#profile`; POST still accepted                          |
 | `/auth-check`      | GET      | Returns `200 Authenticated` or `401 Unauthorized`                                             |
 
 

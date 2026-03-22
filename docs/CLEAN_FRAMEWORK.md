@@ -101,7 +101,7 @@ Delete these templates:
 - `templates/docs_editor.html`
 - `templates/iframe_app_streamlit.html`
 
-Keep: `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `change_password.html`, `components/modal.html`.
+Keep: `base.html`, `home.html`, `login.html`, `signup.html`, `admin.html`, `account.html`, `components/modal.html`.
 
 ---
 

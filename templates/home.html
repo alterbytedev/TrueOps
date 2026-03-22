@@ -488,7 +488,7 @@
     </div>
 
         <!-- Personal Toolkit — Todo and Notepad -->
-        <section class="home-hero home-hero-tools" aria-label="Personal productivity tools">
+        <section class="home-hero home-hero-tools" id="personal-tools" aria-label="Personal productivity tools">
             <header class="home-hero-tools-section-header">
                 <div class="home-hero-tools-section-header-icon" aria-hidden="true">
                     <i data-lucide="layout-grid" aria-hidden="true"></i>
@@ -585,9 +585,7 @@
                     {% if active_notepad %}
                         {% include "home/_notepad_panel.html" %}
                     {% else %}
-                    <div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
-                        <p>Select or create a note</p>
-                    </div>
+                        {% include "home/_notepad_empty.html" %}
                     {% endif %}
                 </div>
             </div>
@@ -975,26 +973,8 @@
             notepadModalTitle.addEventListener('input', syncModalToFormAndSave);
             notepadModalContent.addEventListener('input', syncModalToFormAndSave);
         }
-        var notepadDeleteBtn = document.getElementById('btn-notepad-delete');
-        var notepadDeleteForm = document.getElementById('delete-note-form');
-        if (notepadDeleteBtn && notepadDeleteForm && !notepadDeleteBtn.dataset.bound) {
-            notepadDeleteBtn.dataset.bound = '1';
-            notepadDeleteBtn.addEventListener('click', function () {
-                if (!confirm('Delete this note?')) return;
-                postAjax(notepadDeleteForm.action, {}, function (data) {
-                    if (!data.ok) return;
-                    var activeTab = document.querySelector('.notepad-tab.active');
-                    if (activeTab) activeTab.remove();
-                    var nextTab = document.querySelector('.notepad-tab[data-note-id]');
-                    if (nextTab) {
-                        nextTab.click();
-                    } else {
-                        window.location = window.location.pathname || '/';
-                    }
-                });
-            });
-        }
     }
+
     window.notepadLargeModalOnClose = function () {
         if (!notepadTitleInput || !notepadContentInput || !notepadModalTitle || !notepadModalContent) return;
         notepadTitleInput.value = notepadModalTitle.value;
@@ -1003,6 +983,7 @@
         if (autoSaveTimer) clearTimeout(autoSaveTimer);
         saveNotepad();
     };
+
     if (notepadLargeModalEl) {
         notepadLargeModalEl.addEventListener('click', function (e) {
             if (e.target === notepadLargeModalEl) notepadModalWasOpen = true;
@@ -1011,30 +992,15 @@
             var isOpen = notepadLargeModalEl.classList.contains('is-open');
             if (notepadModalWasOpen && !isOpen) {
                 notepadModalWasOpen = false;
-                if (window.notepadLargeModalOnClose) notepadLargeModalOnClose();
+                if (window.notepadLargeModalOnClose) window.notepadLargeModalOnClose();
             }
             if (isOpen) notepadModalWasOpen = true;
         });
         notepadModalObs.observe(notepadLargeModalEl, { attributes: true, attributeFilter: ['class'] });
     }
 
-    function createNotepad(done) {
-        var addBtn = document.getElementById('btn-notepad-add');
-        var createUrl = (addBtn && addBtn.dataset.createUrl) ||
-            (document.querySelector('.home-hero-notepad-empty') && document.querySelector('.home-hero-notepad-empty').dataset.createUrl);
-        if (!createUrl) return;
-        postAjax(createUrl, { title: 'New Note' }, function (data) {
-            if (!data.ok) return;
-            var homeUrl = (addBtn && addBtn.dataset.homeUrl) || window.location.pathname;
-            window.location = homeUrl + '?note=' + data.id;
-            if (done) done(data);
-        });
-    }
-
-    var btnNotepadAdd = document.getElementById('btn-notepad-add');
-    if (btnNotepadAdd) {
-        btnNotepadAdd.addEventListener('click', function () { createNotepad(); });
-    }
+    // Manual createNotepad and btnNotepadAdd bindings removed.
+    // They are now handled by hx-post in the templates.
 
     document.body.addEventListener('htmx:afterSwap', function (event) {
         if (!event.target || !event.target.id || event.target.id !== 'notepad-panel') return;

@@ -279,7 +279,7 @@ Makefile            # Common developer commands
 
 ## Routes (Summary)
 
-- **Auth:** `/login`, `/signup`, `/logout`, `/change-password`, `/auth-check`
+- **Auth:** `/login`, `/signup`, `/logout`, `/account`, `/change-password`, `/profile`, `/auth-check`
 - **Home:** `/` (protected; shows portal)
 - **Admin:** `/admin`, `/admin/settings` (admin only)
 - **CRUD examples:** `/example-crud`, `/example-api-form`

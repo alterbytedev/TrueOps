@@ -340,7 +340,7 @@ Here is a simple dropdown:
   </button>
 
   <div x-cloak x-show="open" @click.outside="open = false">
-    <a href="/profile">Profile</a>
+    <a href="/account">Account</a>
     <a href="/logout">Logout</a>
   </div>
 </div>

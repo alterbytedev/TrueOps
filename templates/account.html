@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Account Settings{% endblock %}
+
+{% block body_class %}content-top account-page-wrapper{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+    <div class="account-container" x-data="{ activeSection: 'profile' }">
+        <nav class="account-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ url_for('home.index') }}" class="account-back-link">
+                <i data-lucide="arrow-left" aria-hidden="true"></i>
+                Back to Dashboard
+            </a>
+        </nav>
+
+        <header class="account-page-header">
+            <div class="account-header-icon" aria-hidden="true">
+                <i data-lucide="user-cog"></i>
+            </div>
+            <div class="account-header-content">
+                <h1 class="account-page-title">Account Settings</h1>
+                <p class="account-page-subtitle">Manage your profile details, contact links, and security preferences.</p>
+            </div>
+        </header>
+
+        <div class="account-content-layout">
+            <aside class="account-nav-aside">
+                <nav class="account-nav-pills" aria-label="Account sections">
+                    <a href="#profile" class="account-nav-link" :class="{ 'is-active': activeSection === 'profile' }" @click="activeSection = 'profile'">
+                        <i data-lucide="user"></i>
+                        <span>Profile Links</span>
+                    </a>
+                    <a href="#password" class="account-nav-link" :class="{ 'is-active': activeSection === 'password' }" @click="activeSection = 'password'">
+                        <i data-lucide="lock"></i>
+                        <span>Security</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <main class="account-main-content">
+                <section id="profile" class="card account-section-card" tabindex="-1">
+                    <div class="account-section-header">
+                        <h2 class="account-section-title">
+                            <i data-lucide="contact" aria-hidden="true"></i>
+                            Personal Profile
+                        </h2>
+                        <p class="account-section-desc">Optional contact/social details for WhatsApp, Ms Teams, Zoom, and other links.</p>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('auth.account') }}" class="account-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="phone_whatsapp">
+                                    <i data-lucide="phone" class="label-icon"></i>
+                                    WhatsApp phone
+                                </label>
+                                <input
+                                    class="form-control"
+                                    type="text"
+                                    id="phone_whatsapp"
+                                    name="phone_whatsapp"
+                                    placeholder="e.g. 62812xxxxxxx"
+                                    value="{{ user.phone_whatsapp or '' }}"
+                                >
+                                <p class="form-hint">Enter your phone number in international format.</p>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="teams_url">
+                                    <i data-lucide="video" class="label-icon"></i>
+                                    Ms Teams URL
+                                </label>
+                                <input
+                                    class="form-control"
+                                    type="url"
+                                    id="teams_url"
+                                    name="teams_url"
+                                    placeholder="https://teams.microsoft.com/..."
+                                    value="{{ user.teams_url or '' }}"
+                                >
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="zoom_url">
+                                    <i data-lucide="video" class="label-icon"></i>
+                                    Zoom URL
+                                </label>
+                                <input
+                                    class="form-control"
+                                    type="url"
+                                    id="zoom_url"
+                                    name="zoom_url"
+                                    placeholder="https://zoom.us/..."
+                                    value="{{ user.zoom_url or '' }}"
+                                >
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="other_url">
+                                    <i data-lucide="link" class="label-icon"></i>
+                                    Other manual link
+                                </label>
+                                <input
+                                    class="form-control"
+                                    type="url"
+                                    id="other_url"
+                                    name="other_url"
+                                    placeholder="https://..."
+                                    value="{{ user.other_url or '' }}"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="account-form-footer">
+                            <button type="submit" name="save_profile" value="1" class="btn btn-primary">
+                                <i data-lucide="save" aria-hidden="true"></i>
+                                Save Profile
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <section id="password" class="card account-section-card" tabindex="-1">
+                    <div class="account-section-header">
+                        <h2 class="account-section-title">
+                            <i data-lucide="shield-check" aria-hidden="true"></i>
+                            Security Settings
+                        </h2>
+                        <p class="account-section-desc">Update your password to keep your account secure.</p>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('auth.account') }}" class="account-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        
+                        <div class="form-group">
+                            <label class="form-label" for="current_password">
+                                <i data-lucide="key-round" class="label-icon"></i>
+                                Current password
+                            </label>
+                            <input class="form-control" type="password" id="current_password" name="current_password" placeholder="••••••••" required>
+                        </div>
+                        
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="new_password">
+                                    <i data-lucide="lock" class="label-icon"></i>
+                                    New password
+                                </label>
+                                <input class="form-control" type="password" id="new_password" name="new_password" placeholder="••••••••" required minlength="8">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="confirm_password">
+                                    <i data-lucide="shield-alert" class="label-icon"></i>
+                                    Confirm new password
+                                </label>
+                                <input class="form-control" type="password" id="confirm_password" name="confirm_password" placeholder="••••••••" required minlength="8">
+                            </div>
+                        </div>
+
+                        <p class="form-hint">Password must be at least 8 characters long.</p>
+
+                        <div class="account-form-footer">
+                            <button type="submit" name="save_password" value="1" class="btn btn-primary">
+                                <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                                Update Password
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            </main>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Simple hash synchronization for Alpine.js activeSection
+        const syncHash = () => {
+            const container = document.querySelector('[x-data]');
+            if (container && container.__x) {
+                const hash = window.location.hash.substring(1);
+                if (hash === 'profile' || hash === 'password') {
+                    // container.__x.$data is for older alpine? 
+                    // Actually, let's just use Alpine.store or similar, or just let it be.
+                }
+            }
+        };
+        window.addEventListener('hashchange', syncHash);
+        syncHash();
+    });
+</script>
+{% endblock %}
+

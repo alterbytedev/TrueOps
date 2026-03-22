@@ -19,7 +19,7 @@ def test_notepad_panel_renders_fragment_for_htmx_request(logged_in_admin_client,
     resp = logged_in_admin_client.get("/notepad/7/panel", headers={"HX-Request": "true"})
 
     assert resp.status_code == 200
-    assert b"id=\"notepad-panel\"" in resp.data
+    assert b'id="notepad-panel"' in resp.data
     assert b"Ops Notes" in resp.data
     assert b"Ship it" in resp.data
 

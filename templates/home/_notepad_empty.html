@@ -1,0 +1,10 @@
+<div class="home-hero-notepad-empty" data-create-url="{{ url_for('home.notepad_create') }}">
+    <p>Select or create a note</p>
+    <form hx-post="{{ url_for('home.notepad_create') }}" hx-target=".home-hero-notepad" hx-swap="innerHTML">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary btn-small btn-notepad-create-empty" id="btn-notepad-create-empty">
+            <i data-lucide="plus" aria-hidden="true"></i>
+            <span>Create first note</span>
+        </button>
+    </form>
+</div>

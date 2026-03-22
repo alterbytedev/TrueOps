@@ -1,4 +1,12 @@
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from flask_login import current_user, login_required
 
 from app_db import (
@@ -199,6 +207,11 @@ def todo_delete(item_id):
 def notepad_create():
     title = (request.form.get("title") or "New Note").strip()
     new_note = create_notepad(current_user.id, title=title)
+    if request.headers.get("HX-Request"):
+        fragment = notepad_panel(new_note.id)
+        resp = make_response(fragment)
+        resp.headers["HX-Push-Url"] = url_for("home.index", note=new_note.id)
+        return resp
     if _is_ajax():
         return jsonify({"ok": True, "id": new_note.id, "title": new_note.title})
     return redirect(url_for("home.index", note=new_note.id))
@@ -229,29 +242,49 @@ def notepad_fetch(notepad_id):
 
 
 @bp.route("/notepad/<int:notepad_id>/panel")
+@bp.route("/notepad/panel")
 @login_required
-def notepad_panel(notepad_id):
+def notepad_panel(notepad_id=None):
     """Render the note editor fragment for HTMX swaps.
 
     The home page loads only the active note shell initially; switching notes
     swaps this fragment into place without re-rendering the full dashboard.
     """
-    notepad = get_notepad(current_user.id, notepad_id)
-    if not notepad:
-        return jsonify({"ok": False}), 404
     notepads = list_notepads(current_user.id)
-    return render_template(
-        "home/_notepad_panel.html",
-        active_notepad=notepad,
-        notepads=notepads,
-        active_notepad_id=notepad.id,
-    )
+    notepad = None
+    if notepad_id:
+        notepad = get_notepad(current_user.id, notepad_id)
+
+    if not notepad and notepads:
+        notepad = notepads[0]
+
+    if notepad:
+        return render_template(
+            "home/_notepad_panel.html",
+            active_notepad=notepad,
+            notepads=notepads,
+            active_notepad_id=notepad.id,
+        )
+    return render_template("home/_notepad_empty.html")
 
 
 @bp.route("/notepad/<int:notepad_id>/delete", methods=["POST"])
 @login_required
 def notepad_delete(notepad_id):
     delete_notepad(current_user.id, notepad_id)
+    if request.headers.get("HX-Request"):
+        fragment = notepad_panel()
+        resp = make_response(fragment)
+        
+        # Determine new active note ID for the URL
+        notepads = list_notepads(current_user.id)
+        if notepads:
+            new_url = url_for("home.index", note=notepads[0].id)
+        else:
+            new_url = url_for("home.index")
+            
+        resp.headers["HX-Push-Url"] = new_url
+        return resp
     if _is_ajax():
         return jsonify({"ok": True})
     return redirect(url_for("home.index"))

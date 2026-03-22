@@ -69,9 +69,9 @@ class TestProfileRoute:
         # Ensure a second user at id=1 also exists (used to verify isolation).
         _ensure_user_at_id(1)
 
-        resp = logged_in_viewer_client.get("/profile")
+        resp = logged_in_viewer_client.get("/profile", follow_redirects=True)
         assert resp.status_code == 200
-        assert b"Update your profile" in resp.data
+        assert b"Your profile" in resp.data
         assert b"WhatsApp phone" in resp.data
 
         resp = logged_in_viewer_client.post(

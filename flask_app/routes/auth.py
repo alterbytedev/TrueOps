@@ -1,4 +1,4 @@
-"""Authentication routes: login, signup, logout, change-password, auth-check."""
+"""Authentication routes: login, signup, logout, account, change-password, auth-check."""
 
 from __future__ import annotations
 
@@ -13,6 +13,99 @@ from app_db.models import validate_password
 from flask_app.extensions import limiter, login_manager
 
 bp = Blueprint("auth", __name__)
+
+
+def _account_user() -> User | None:
+    """Return the logged-in user row for account/profile views."""
+    return db.session.get(User, current_user.id)
+
+
+def _render_account(user: User):
+    return render_template("account.html", user=user)
+
+
+def _handle_profile_post(user: User):
+    """Validate and persist profile contact fields; render account or redirect on success."""
+
+    def _blank_to_none(value: str | None) -> str | None:
+        cleaned = (value or "").strip()
+        return cleaned if cleaned else None
+
+    phone_whatsapp = (request.form.get("phone_whatsapp") or "").strip()
+    phone_whatsapp = phone_whatsapp if phone_whatsapp else None
+
+    teams_url = _blank_to_none(request.form.get("teams_url"))
+    zoom_url = _blank_to_none(request.form.get("zoom_url"))
+    other_url = _blank_to_none(request.form.get("other_url"))
+
+    def _validate_http_url(value: str | None, field_name: str) -> bool:
+        if value is None:
+            return True
+        if not re.match(r"^https?://", value, flags=re.IGNORECASE):
+            flash(f"Invalid URL for {field_name}. Only http(s) links are allowed.")
+            return False
+        return True
+
+    if not _validate_http_url(teams_url, "Ms Teams"):
+        return _render_account(user)
+    if not _validate_http_url(zoom_url, "Zoom"):
+        return _render_account(user)
+    if not _validate_http_url(other_url, "Other"):
+        return _render_account(user)
+
+    user.phone_whatsapp = phone_whatsapp
+    user.teams_url = teams_url
+    user.zoom_url = zoom_url
+    user.other_url = other_url
+    db.session.commit()
+
+    log_audit(
+        action="user.edit_contact",
+        resource_type="user",
+        resource_id=user.id,
+        details=f"User '{user.username}' updated their profile contact details",
+    )
+    flash("Profile updated.")
+    return redirect(url_for("home.index"))
+
+
+def _handle_change_password_post(user: User):
+    """Validate password change; render account or redirect on success."""
+    current = request.form.get("current_password") or ""
+    new_password = request.form.get("new_password") or ""
+    confirm = request.form.get("confirm_password") or ""
+
+    if not current:
+        flash("Current password is required.")
+        return _render_account(user)
+
+    if not current_user.check_password(current):
+        flash("Current password is incorrect.")
+        return _render_account(user)
+
+    password_error = validate_password(new_password)
+    if password_error:
+        flash(password_error)
+        return _render_account(user)
+
+    if new_password != confirm:
+        flash("New password and confirmation do not match.")
+        return _render_account(user)
+
+    try:
+        current_user.set_password(new_password)
+        db.session.commit()
+        log_audit(
+            action="user.password_change",
+            resource_type="user",
+            resource_id=current_user.id,
+            details=f"User '{current_user.username}' changed their password",
+        )
+        flash("Your password has been updated.")
+        return redirect(url_for("home.index"))
+    except ValueError:
+        flash("Invalid new password.")
+        return _render_account(user)
 
 
 @login_manager.user_loader
@@ -148,105 +241,55 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+@bp.route("/account", methods=["GET", "POST"])
+@login_required
+@limiter.limit("5 per minute")
+def account():
+    """Unified profile and password settings for the logged-in user."""
+    user = _account_user()
+    if not user:
+        flash("Profile not found.")
+        return redirect(url_for("home.index"))
+
+    if request.method == "POST":
+        if "save_profile" in request.form:
+            return _handle_profile_post(user)
+        if "save_password" in request.form:
+            return _handle_change_password_post(user)
+        flash("Invalid form submission.")
+        return _render_account(user)
+
+    return _render_account(user)
+
+
 @bp.route("/change-password", methods=["GET", "POST"])
 @login_required
 @limiter.limit("5 per minute")
 def change_password():
-    """Allow logged-in users to change their own password."""
-    if request.method == "POST":
-        current = request.form.get("current_password") or ""
-        new_password = request.form.get("new_password") or ""
-        confirm = request.form.get("confirm_password") or ""
+    """Legacy URL for password change; GET redirects to /account#password."""
+    if request.method == "GET":
+        return redirect(url_for("auth.account") + "#password")
 
-        if not current:
-            flash("Current password is required.")
-            return render_template("change_password.html")
-
-        if not current_user.check_password(current):
-            flash("Current password is incorrect.")
-            return render_template("change_password.html")
-
-        password_error = validate_password(new_password)
-        if password_error:
-            flash(password_error)
-            return render_template("change_password.html")
-
-        if new_password != confirm:
-            flash("New password and confirmation do not match.")
-            return render_template("change_password.html")
-
-        try:
-            current_user.set_password(new_password)
-            db.session.commit()
-            log_audit(
-                action="user.password_change",
-                resource_type="user",
-                resource_id=current_user.id,
-                details=f"User '{current_user.username}' changed their password",
-            )
-            flash("Your password has been updated.")
-            return redirect(url_for("home.index"))
-        except ValueError:
-            flash("Invalid new password.")
-
-    return render_template("change_password.html")
+    user = _account_user()
+    if not user:
+        flash("Profile not found.")
+        return redirect(url_for("home.index"))
+    return _handle_change_password_post(user)
 
 
 @bp.route("/profile", methods=["GET", "POST"])
 @login_required
 @limiter.limit("5 per minute")
 def profile():
-    """Allow logged-in users to update optional contact/social details."""
+    """Legacy URL for profile edit; GET redirects to /account#profile."""
+    if request.method == "GET":
+        return redirect(url_for("auth.account") + "#profile")
 
-    user = db.session.get(User, current_user.id)
+    user = _account_user()
     if not user:
         flash("Profile not found.")
         return redirect(url_for("home.index"))
-
-    if request.method == "POST":
-
-        def _blank_to_none(value: str | None) -> str | None:
-            cleaned = (value or "").strip()
-            return cleaned if cleaned else None
-
-        phone_whatsapp = (request.form.get("phone_whatsapp") or "").strip()
-        phone_whatsapp = phone_whatsapp if phone_whatsapp else None
-
-        teams_url = _blank_to_none(request.form.get("teams_url"))
-        zoom_url = _blank_to_none(request.form.get("zoom_url"))
-        other_url = _blank_to_none(request.form.get("other_url"))
-
-        def _validate_http_url(value: str | None, field_name: str) -> bool:
-            if value is None:
-                return True
-            if not re.match(r"^https?://", value, flags=re.IGNORECASE):
-                flash(f"Invalid URL for {field_name}. Only http(s) links are allowed.")
-                return False
-            return True
-
-        if not _validate_http_url(teams_url, "Ms Teams"):
-            return render_template("profile.html", user=user)
-        if not _validate_http_url(zoom_url, "Zoom"):
-            return render_template("profile.html", user=user)
-        if not _validate_http_url(other_url, "Other"):
-            return render_template("profile.html", user=user)
-
-        user.phone_whatsapp = phone_whatsapp
-        user.teams_url = teams_url
-        user.zoom_url = zoom_url
-        user.other_url = other_url
-        db.session.commit()
-
-        log_audit(
-            action="user.edit_contact",
-            resource_type="user",
-            resource_id=user.id,
-            details=f"User '{user.username}' updated their profile contact details",
-        )
-        flash("Profile updated.")
-        return redirect(url_for("home.index"))
-
-    return render_template("profile.html", user=user)
+    return _handle_profile_post(user)
 
 
 @bp.route("/auth-check")

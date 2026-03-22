@@ -59,15 +59,6 @@
     background: rgba(255, 255, 255, 0.1);
 }
 
-.nav-link-logout {
-    color: rgba(254, 226, 226, 0.95);
-}
-
-.nav-link-logout:hover {
-    color: #fecaca;
-    background: rgba(220, 38, 38, 0.2);
-}
-
 .nav-dropdown {
     position: relative;
 }
@@ -122,6 +113,22 @@
 .nav-dropdown .nav-dropdown-menu a:hover {
     background: var(--muted);
     color: var(--foreground);
+}
+
+.nav-dropdown-divider {
+    height: 1px;
+    margin: 0.25rem 0.5rem;
+    background: var(--border);
+    border: none;
+}
+
+.nav-dropdown-logout {
+    color: #b91c1c !important;
+}
+
+.nav-dropdown-logout:hover {
+    background: rgba(220, 38, 38, 0.08) !important;
+    color: #991b1b !important;
 }
 
 .nav-dropdown.open .nav-dropdown-menu {
@@ -277,6 +284,20 @@
 
     .nav-dropdown-menu a:hover {
         background: rgba(255, 255, 255, 0.1);
+    }
+
+    .nav-dropdown-divider {
+        background: rgba(255, 255, 255, 0.12);
+        margin: 0.35rem 0.75rem;
+    }
+
+    .nav-dropdown-logout {
+        color: rgba(254, 226, 226, 0.98) !important;
+    }
+
+    .nav-dropdown-logout:hover {
+        background: rgba(220, 38, 38, 0.25) !important;
+        color: #fecaca !important;
     }
 }
 
