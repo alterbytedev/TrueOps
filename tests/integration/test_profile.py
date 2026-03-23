@@ -71,7 +71,7 @@ class TestProfileRoute:
 
         resp = logged_in_viewer_client.get("/profile", follow_redirects=True)
         assert resp.status_code == 200
-        assert b"Your profile" in resp.data
+        assert b"Account Settings" in resp.data
         assert b"WhatsApp phone" in resp.data
 
         resp = logged_in_viewer_client.post(

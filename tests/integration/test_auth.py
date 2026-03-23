@@ -99,7 +99,7 @@ class TestChangePassword:
     def test_change_password_renders_for_logged_in_user(self, logged_in_admin_client):
         resp = logged_in_admin_client.get("/change-password", follow_redirects=True)
         assert resp.status_code == 200
-        assert b"Change password" in resp.data
+        assert b"Account Settings" in resp.data
 
     def test_change_password_post_empty_current_password(self, logged_in_admin_client):
         resp = logged_in_admin_client.post(

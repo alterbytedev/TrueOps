@@ -275,14 +275,14 @@ def notepad_delete(notepad_id):
     if request.headers.get("HX-Request"):
         fragment = notepad_panel()
         resp = make_response(fragment)
-        
+
         # Determine new active note ID for the URL
         notepads = list_notepads(current_user.id)
         if notepads:
             new_url = url_for("home.index", note=notepads[0].id)
         else:
             new_url = url_for("home.index")
-            
+
         resp.headers["HX-Push-Url"] = new_url
         return resp
     if _is_ajax():

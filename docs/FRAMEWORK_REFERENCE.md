@@ -163,8 +163,6 @@ flowchart TB
         home["home\n/"]
         auth["auth\n/login, /signup, /logout,\n/account, /change-password, /profile,\n/auth-check"]
         admin["admin\n/admin, /admin/settings\n/admin/add|edit|delete"]
-        example_crud["example_crud\n/example-crud/*\n/example-form"]
-        example_api_form["example_api_form\n/example-api-form"]
         docs["docs\n/docs, /docs/<slug>\n/docs/editor, /docs/upload-image\n/docs/attachments/*"]
         iframe["iframe_app_streamlit\n/iframe-app-streamlit"]
     end
@@ -190,7 +188,6 @@ flowchart TB
         roles["user_roles.py"]
         settings["app_settings.py"]
         docs_db["docs.py"]
-        example["example_crud.py"]
     end
 
     subgraph lib_pkg["lib"]
@@ -208,7 +205,6 @@ flowchart TB
     models --> roles
     base --> settings
     base --> docs_db
-    base --> example
 
     routes --> app_db
     routes --> lib_pkg
@@ -220,7 +216,7 @@ flowchart TB
 
 
 - **ORM** (Flask-SQLAlchemy): `User`, `DocumentationPage`; core CRUD and auth.
-- **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables (e.g. example_crud_items).
+- **Raw SQL** (engine from `app_db.config`): reporting, complex queries, feature tables.
 - **External API helpers** (`lib/rest_client.py`): server-side API calls (e.g. JSONPlaceholder); keep secrets in env vars.
 - DB URI comes only from `app_db/config.py` (env: `DATABASE_URL` or `DB`_*).
 
@@ -233,30 +229,19 @@ flowchart TB
     subgraph streamlit_app["streamlit_app.py"]
         nav["st.navigation()"]
         home_p["Home"]
-        basic["Basic Page"]
-        components["Streamlit Components"]
-        chat_ui["Chat UI"]
-        table_view["Table View Example CRUD"]
-        table_pag["Table Pagination Example CRUD"]
-        table_editor["Table Data Editor Example CRUD"]
+        ops_rep["Ops Reporting"]
+        sd_analytics["Service Desk Analytics"]
     end
 
     nav --> Main["Main Menu"]
-    nav --> Example["Example"]
 
     Main --> home_p
-    Example --> basic
-    Example --> components
-    Example --> chat_ui
-    Example --> table_view
-    Example --> table_pag
-    Example --> table_editor
+    Main --> ops_rep
+    Main --> sd_analytics
 
     home_p --> home_file["streamlit_pages/home.py"]
-    basic --> basic_file["streamlit_pages/example/basic.py"]
-    table_view --> table_view_file["streamlit_pages/example/table_view_example_crud.py"]
-    table_pag --> table_pag_file["streamlit_pages/example/table_pagination_example_crud.py"]
-    table_editor --> table_editor_file["streamlit_pages/example/table_data_editor_example_crud.py"]
+    ops_rep --> ops_rep_file["streamlit_pages/ops_reporting.py"]
+    sd_analytics --> sd_analytics_file["streamlit_pages/service_desk_analytics.py"]
 ```
 
 
@@ -1122,23 +1107,19 @@ Use this list if a new page doesn't work or the app won't start.
 
 ---
 
-## 23a. Streamlit CRUD patterns
+## 23a. Streamlit Reporting and Analytics patterns
 
-The framework includes three Streamlit examples that display and edit PostgreSQL data. All use `app_db.get_sql_engine()` and the `example_crud_items` table. Business logic stays in `app_db`; Streamlit focuses on UI.
-
+Streamlit pages are used for internal Ops reporting. They use `app_db.get_sql_engine()` to access real-time metrics. Business logic stays in Flask/`app_db`; Streamlit focuses exclusively on reading data and building graphs.
 
 | Page                               | File                                                        | Pattern                                                                                           |
 | ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Table View Example CRUD**        | `streamlit_pages/example/table_view_example_crud.py`        | Simple `st.dataframe` with `@st.cache_data`; read-only display                                    |
-| **Table Pagination Example CRUD**  | `streamlit_pages/example/table_pagination_example_crud.py`  | Paginated table with search (name/description); `LIMIT`/`OFFSET`                                  |
-| **Table Data Editor Example CRUD** | `streamlit_pages/example/table_data_editor_example_crud.py` | `st.data_editor` with inline editing; uses `app_db.example_crud.update_item()` to persist changes |
-
+| **Ops Reporting**                  | `streamlit_pages/ops_reporting.py`                          | Metrics across all modules `st.line_chart`, `st.metric` with `@st.cache_data`                     |
+| **Service Desk Analytics**         | `streamlit_pages/service_desk_analytics.py`                 | Specific analytics for the service desk with filters.                                             |
 
 ### Key patterns
 
-- **Caching**: Use `@st.cache_data(ttl=60)` for DB queries to avoid repeated hits.
-- **Pagination**: Compute `total_pages` from `COUNT(*)`; use `LIMIT`/`OFFSET` in the main query.
-- **Data editor**: Compare edited DataFrame to original; call `update_item()` for changed rows; call `load_table.clear()` to invalidate cache after save.
+- **Caching**: Use `@st.cache_data(ttl=60)` for DB queries to avoid repeated hits and improve loading speed over large datasets.
+- **Components**: Use `st.metric` and `st.line_chart` for simple internal reporting.
 
 ---
 
@@ -1169,10 +1150,7 @@ The nav bar in `templates/base.html` uses Jinja conditionals to show links based
         Example Features <span class="nav-dropdown-caret">▾</span>
     </button>
     <div class="nav-dropdown-menu">
-        <a href="{{ url_for('example_crud.example_crud') }}">Example CRUD</a>
-        <a href="{{ url_for('example_crud.example_form') }}">Example Form</a>
-        <a href="{{ url_for('example_api_form.example_api_form') }}">Example API Form</a>
-    </div>
+</div>
 </div>
 {% endif %}
 ```
@@ -1224,9 +1202,7 @@ python3 scripts/manage_admin.py list
 
 The framework includes two CRUD examples you can copy as a starting pattern.
 
-### Using ORM (example_crud pattern — raw SQL)
 
-See `flask_app/routes/example_crud.py`. This uses raw SQL via `get_sql_engine()` and is suitable for feature-scoped tables.
 
 ### Step-by-step
 
@@ -1378,7 +1354,7 @@ For forms that submit data to an external API (e.g. REST), make the API call **s
 
 ### Example — JSONPlaceholder
 
-> **FRAMEWORK CODE** — `flask_app/routes/example_api_form.py` and `lib/rest_client.py` — reference implementation.
+
 
 ```python
 # lib/rest_client.py

@@ -86,7 +86,7 @@ Assert (e.g. assert response.status_code == 200)
 | **responses**    | Mock HTTP requests (no real API calls) |
 
 
-**Coverage:** Tests focus on core auth/config/permissions. Demo features (docs, example CRUD/API form) are not covered. Coverage is scoped to core modules and runs automatically via `pytest.ini`.
+**Coverage:** Tests focus on core auth/config/permissions. Additional features (docs, etc.) are not covered. Coverage is scoped to core modules and runs automatically via `pytest.ini`.
 
 ---
 

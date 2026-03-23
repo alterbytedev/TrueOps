@@ -11,7 +11,7 @@ Defined in `app_db/user_roles.py` as `ROLE_CHOICES`:
 | Role                  | Description |
 | --------------------- | ----------- |
 | `viewer`              | Read-only access; default for new sign-ups. |
-| `operator`            | Staff operator: Service Desk (assign/resolve/close), Example Features nav; cannot manage docs. |
+| `operator`            | Staff operator: Service Desk (assign/resolve/close); cannot manage docs. |
 | `editor`              | Content editor: same as operator plus create/edit documentation. |
 | `change_approver_1`   | Change approval stage 1 (L1 / CAB stage 1): same as editor plus approve/reject at stage 1 (draft → approved_first_approval). |
 | `change_approver_2`   | Change approval stage 2 (L2 / CAB stage 2): same as editor plus approve/reject at stage 2 (approved_first_approval → approved_second_approval). |
@@ -37,7 +37,6 @@ All capability sets live in `app_db/user_roles.py`. Use these constants or the h
 
 | Constant | Roles | Use for |
 | -------- | ----- | ------- |
-| `ROLES_SEE_EXAMPLE_FEATURES` | operator, editor, change_approver_1, change_approver_2, admin | Example Features nav visibility. |
 | `ROLES_SERVICE_DESK_STAFF`   | operator, editor, change_approver_1, change_approver_2, admin | Assign/resolve/close tickets; staff vs requestor. |
 | `ROLES_CAN_MANAGE_DOCS`      | editor, change_approver_1, change_approver_2, admin | Create and edit documentation (excludes operator). |
 | `ROLES_CAN_MARK_CHANGE_COMPLETE` | operator, editor, change_approver_1, change_approver_2, admin | Mark approved change requests as complete. |
@@ -58,7 +57,6 @@ Import from `app_db` and call with a role string (e.g. `current_user.role` or `g
 | -------- | ----------------- |
 | `can_manage_docs(role)` | Role can create/edit docs. |
 | `is_service_desk_staff(role)` | Role can assign/resolve/close tickets. |
-| `can_see_example_features(role)` | Role sees Example Features nav. |
 | `can_mark_change_complete(role)` | Role can mark approved change requests as complete. |
 | `can_change_full_crud(role)` | Role can edit any change request and perform approvals. |
 | `can_approve_change_stage1(role)` | Role can approve at stage 1. |
@@ -76,7 +74,6 @@ The app injects these booleans into every template so you can avoid hardcoded ro
 
 - `current_user_can_manage_docs`
 - `current_user_is_staff`
-- `current_user_can_see_example_features`
 - `current_user_is_admin`
 - `current_user_can_view_admin`
 - `current_user_is_auditor`
