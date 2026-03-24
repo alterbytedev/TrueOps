@@ -33,6 +33,24 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 - **inputs.css**: Default styling for `input`, `textarea`, `select`; uniform across all pages.
 - **utilities.css**: Reusable utilities (flex, spacing, scrollbar, etc.); no feature-specific selectors.
 - **home.css**, **docs.css**, etc.**: Feature-scoped styles; use `home-*`, `docs-*` prefixes.
+- **account.css**: Layout and components for the Unified Profile and Security settings.
+
+## Premium Interaction & Behaviors
+
+- **Transitions**: Use `var(--transition)` on all interactive elements (links, buttons, pills).
+- **Alpine.js Hygiene**: Elements using `x-show` or `x-if` must use the `[x-cloak]` attribute (from `utilities.css`) to prevent flashes of unstyled content (FOUC) during page load.
+- **Hover States**: Ensure hover effects use `var(--accent-hover)`, `var(--secondary)`, or `var(--destructive-hover)` for consistent "premium" tactile feedback.
+
+## Screen Reader & Accessibility (A11y)
+
+- **Semantic Icons**: Use `aria-hidden="true"` on all `<i>` icons from Lucide.
+- **Labels**: For inputs without visible labels, use the `.visually-hidden` utility for screen readers.
+- **Focus Rings**: Never remove `:focus` outlines; use `var(--focus-ring)` and `var(--focus-ring-width)` if custom focus styles are required.
+
+## Dark Mode Strategy
+
+- **Design First**: Always design for a light-and-dark compatible palette using tokens (e.g. `var(--foreground)`, `var(--muted)`).
+- **Implementation**: Avoid hardcoded hex codes. If a specific dark mode variant is needed, use `@media (prefers-color-scheme: dark)` inside the relevant module.
 
 ## No Inline Styles
 
@@ -45,9 +63,11 @@ Follow these rules when adding or changing styles. See `docs/FRAMEWORK_REFERENCE
 
 ## Layout for new feature pages
 
-- When you add or update templates/CSS for a feature page, match the layout in [templates/change_management/create.html](../templates/change_management/create.html). Keep:
-  - `body_class` containing `content-top` and content wrapped in `<div class="container page-content-full">`.
-  - Breadcrumb → card header → two-column grid (main column + sidebar) → footer with action buttons.
-  - Responsive collapse at `@media (max-width: 960px)` so the sidebar drops below and actions stack vertically.
-- **Content width**: Must match [static/css/change_management.css](change_management.css) (lines 667–698). Add `body.<feature>-<type>-page .container`, `body.<feature>-<type>-page .container .container` (nested container), and `.<feature>-<type>-page .<feature>-wrapper` rules. See [AGENTS.md](../../AGENTS.md) §8.5 "Feature page CSS pattern". **This is the only standard** — no alternatives for feature pages.
-- Keep your CSS aligned with the `change-mgmt-*` naming rhythm (see `static/css/change_management.css`) and the spacing tokens called out in [AGENTS.md](../../AGENTS.md) §8.5.
+- **Standard Layouts**: Valid feature pages must follow one of these two standard layouts to ensure consistency:
+  1. **CRUD Standard**: The `breadcrumb` → `card header` → `two-column grid` (main + sidebar) pattern from [templates/change_management/create.html](../templates/change_management/create.html). 
+  2. **Settings Standard**: The `breadcrumb` → `page header` → `aside nav pills` + `main content` pattern from [templates/account.html](../templates/account.html).
+- **Layout Requirements**:
+  - `body_class` must contain `content-top` and content wrapped in `<div class="container page-content-full">`.
+  - Responsive collapse must occur at `@media (max-width: 960px)` so sidebars drop below and actions stack vertically.
+- **Content width**: Must match [static/css/change_management.css](change_management.css) (lines 667–698). Add `body.<feature>-<type>-page .container`, `body.<feature>-<type>-page .container .container` (nested container), and `.<feature>-<type>-page .<feature>-wrapper` rules. See [AGENTS.md](../../AGENTS.md) §8.5 "Feature page CSS pattern".
+- Keep your CSS aligned with the `change-mgmt-*` or `account-*` naming rhythm and the spacing tokens called out in [AGENTS.md](../../AGENTS.md) §8.5.
