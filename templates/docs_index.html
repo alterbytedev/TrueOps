@@ -17,16 +17,6 @@
                         {% if current_user_is_auditor %}<span class="text-muted">(view only)</span>{% endif %}
                     </p>
                 </div>
-                <div class="docs-main-hero-meta">
-                    <div class="docs-stat-card">
-                        <span class="docs-stat-label">Documents</span>
-                        <strong class="docs-stat-value">{{ pagination.total }}</strong>
-                    </div>
-                    <div class="docs-stat-card">
-                        <span class="docs-stat-label">Tags</span>
-                        <strong class="docs-stat-value">{{ available_tags|length }}</strong>
-                    </div>
-                </div>
             </section>
 
             <div class="docs-index-meta">

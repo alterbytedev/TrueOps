@@ -14,25 +14,30 @@
             {% endif %}
         </div>
 
-        <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-sidebar-search" aria-label="Search docs">
+        <form method="GET" action="{{ url_for('docs.docs_index') }}" class="docs-sidebar-search" aria-label="Search docs"
+              x-data="{ query: '{{ query or '' }}' }">
             <input type="hidden" name="per_page" value="{{ pagination.per_page if pagination is defined else 12 }}">
             {% for t in active_tags or [] %}
             <input type="hidden" name="tags" value="{{ t }}">
             {% endfor %}
-            <label class="docs-sidebar-search-field">
-                <span class="docs-search-label">Search</span>
-                <input type="text" name="q" value="{{ query or '' }}" placeholder="Search docs..." class="docs-sidebar-search-input">
-            </label>
-            <p class="docs-sidebar-search-help">Find a document by title, slug, or content.</p>
-            <div class="docs-sidebar-search-actions">
+            <div class="docs-sidebar-search-row">
+                <label class="docs-sidebar-search-field">
+                    <span class="docs-search-label">Search documentation</span>
+                    <input type="text" name="q" x-model="query" placeholder="Search docs..." class="docs-sidebar-search-input" autocomplete="off">
+                    <button type="button" class="docs-sidebar-search-clear" x-show="query.length > 0" @click="query = ''; $nextTick(() => $el.previousElementSibling.focus())" aria-label="Clear search">
+                        <i data-lucide="x-circle" style="width: 1rem; height: 1rem;" aria-hidden="true"></i>
+                    </button>
+                </label>
                 <button type="submit" class="docs-btn docs-btn-secondary docs-btn-sm docs-sidebar-search-btn">
                     <i data-lucide="search" class="docs-index-btn-icon" aria-hidden="true"></i>
                     Search
                 </button>
-                {% if query or active_tags %}
-                <a href="{{ url_for('docs.docs_index', per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-sidebar-search-reset">Reset</a>
-                {% endif %}
             </div>
+            {% if query or active_tags %}
+            <div class="docs-sidebar-search-actions">
+                <a href="{{ url_for('docs.docs_index', per_page=pagination.per_page if pagination is defined else 12) }}" class="docs-sidebar-search-reset">Reset</a>
+            </div>
+            {% endif %}
         </form>
 
         {% if available_tags %}
