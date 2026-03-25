@@ -20,6 +20,7 @@ The TrueOps repository is a production-grade application integrating a robust Fl
 - **Raw SQL:** Permitted only for advanced reporting and complex feature helpers (`app_db/*.py`). Executed exclusively via `app_db/engine.py`.
 - **Frontend State / Interactivity:** Alpine.js (local UI state) and HTMX (server communication).
 - **Authentication/Session:** Flask-Login enhanced with strict Flask-WTF CSRF protection.
+- **Python Environment:** Virtual environment managed via the **`.venv/`** directory. ALWAYS activate `.venv` before running any commands.
 
 ## 📖 2. Epistemic Baseline (Sources of Truth)
 
@@ -114,6 +115,7 @@ Do not merge or propose code that fails validation mechanisms:
   - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
 - **Resolution:** Rectify warnings, not merely critical failures. Adjust tests if they rely on brittle assumptions.
 - **Debugging:** Exploit `app.logger` or standard Python `logging`. Stray `print()` and `console.log()` statements are forbidden.
+- **Environment Isolation:** You MUST ensure the virtual environment is active (e.g., `source .venv/bin/activate`) before executing any Python, Pytest, or Ruff commands.
 - **Documentation:** All non-trivial algorithms, business logic, and class files necessitate thorough docstrings and inline commentary.
 
 ## 🚨 9. Common Enterprise Gotchas

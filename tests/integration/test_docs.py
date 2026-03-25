@@ -210,7 +210,7 @@ class TestDocsIndex:
         body = response.data.decode()
         assert "Team Knowledge Base" in body
         assert "Search faster, read more comfortably" in body
-        assert "Find a document by title, slug, or content" in body
+        assert "Search, filter, and jump between pages faster." in body
         assert "Incident Response Runbook" in body
         assert "Updated" in body
         assert "New" in body
