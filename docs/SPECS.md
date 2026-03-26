@@ -2122,3 +2122,78 @@ Profile and password lived on separate pages and the navbar exposed two separate
 - `ruff check .` — clean.
 - `ruff format . --check` — clean.
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` — clean.
+
+## SPEC-ServiceDesk-CommentUX-2026-03-26: Improve Service Desk comment composer UX
+
+### Metadata
+- Owner: 
+- Reviewers: 
+- Status: Draft
+- Priority: P2
+- Target date: 2026-03-26
+- Related files: `templates/service_desk/view.html`, `static/css/service_desk.css`, `static/css/RULE.md`
+
+### Problem Statement
+The “Add Comment” form is rendered as a separate section below the comment stream, which fragments the communication flow and presents two different card styles.
+
+### Goals
+- Nest the composer inside the existing Comments & Activity section so the conversation history and input share the same visual container.
+- Apply design-system tokens (card, spacing, transitions) to the composer for a premium, consistent feel.
+- Preserve form names, CSRF, attachments, and staff-only visibility logic exactly as today.
+
+### Non-Goals
+- Writing new Alpine or HTMX behavior.
+- Changing backend routes or storing logic for comments.
+
+### Constraints
+- Fields `comment_body`, `comment_attachments`, and `is_internal` must stay untouched.
+- Staff-only checkbox must remain hidden when `is_requestor_portal` is true.
+- Styling must reuse tokens from `static/css/RULE.md`.
+
+### Current State Notes
+- Templates render the composer in a detached `<section class="service-desk-section--new-comment">`.
+- CSS block `service-desk-section--new-comment` handles the card but duplicates chrome and adds a heavy top border.
+
+### Proposed Design
+#### UI / Template changes
+- Move the composer markup inside the Comments & Activity section, right after the comment list or empty state.
+- Add a `service-desk-comment-composer` wrapper with heading, helper text, and an option row for the internal note checkbox.
+- Provide a footer that right-aligns the primary button and keeps it responsive on small screens.
+
+### Implementation Plan
+1. Update `templates/service_desk/view.html` to nest the composer and add the new helper structures, keeping the staff-only conditional intact.
+2. Replace the `service-desk-section--new-comment` CSS with the scoped `.service-desk-comment-composer` rules plus option/footer helpers in `static/css/service_desk.css`.
+3. Refresh spec status and note compliance evidence once verification completes.
+
+### Acceptance Criteria
+- [ ] The Comments & Activity section now ends with a card-style composer that shares the same container.
+- [ ] Internal-note checkbox stays available for staff but does not appear for portal requestors.
+- [ ] “Post Comment” remains keyboard-accessible and visually aligned across breakpoints.
+
+### Verification Plan
+- `pytest tests/ -v`
+- `ruff check .`
+- `ruff format . --check`
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual: visit `/service-desk/20` as staff and portal to confirm composer layout and internal-note visibility.
+
+### Risks and Mitigations
+- Risk: New selectors bleed into other sections → selectors scoped under `.service-desk-comment-composer`.
+- Risk: Staff-only checkbox accidentally renders on portal → re-check `is_staff`/`is_requestor_portal` branch during manual validation.
+
+### Rollback Plan
+Revert template and CSS changes, restoring the `service-desk-section--new-comment` block if regressions appear.
+
+### Change Log
+- 2026-03-26: Documented the Service Desk comment composer spec in SPECS.md.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/ -v` passed.
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual test summary:
+  - Pending manual verification on `/service-desk/20` for staff and portal layouts.
+- Open follow-ups:
+  - None.

@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from sqlalchemy import or_
 
 from app_db.models import ChangeRequest, Organization, ServiceDeskTicket
 from app_db.service_desk import ACTIVE_STATUSES
