@@ -1,0 +1,18 @@
+---
+description: TrueOps repo operating guide — read AGENTS.md first
+alwaysApply: true
+---
+
+# AGENTS.md is the source of truth
+
+Before architecture guesses, route lookups, or feature work, align with **[AGENTS.md](AGENTS.md)** at the repository root (same content as workspace “always applied” guide if present).
+
+Use it for:
+
+- What the app is (Flask + Streamlit, PostgreSQL, auth patterns)
+- **Source of truth docs** (`docs/SPECS.md`, `docs/TESTING.md`, `docs/FRAMEWORK_REFERENCE.md`, `static/css/RULE.md`, `docs/ROLES_AND_PERMISSIONS.md`)
+- **Workflow** (spec → implement → test → record evidence)
+- **File map**, blueprints, high-signal routes, UI and security rules
+- **Testing** commands (`pytest`, `ruff`, `compileall`)
+
+If AGENTS.md conflicts with a generic suggestion, follow AGENTS.md for this repo.
