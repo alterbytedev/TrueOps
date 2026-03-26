@@ -418,7 +418,7 @@ Use these instead of inline `style="background: ..."`.
 6. For modals, use `components/modal.html` and `AppModal`.
 7. Layout: match the structure and width tokens from [templates/change_management/create.html](templates/change_management/create.html) (breadcrumb, card header, two-column grid, footer, responsive collapse). See [AGENTS.md](../AGENTS.md) §8.5.
 
-**References:** [AGENTS.md](../AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, showcase, components, docs, utilities, crud, admin, dashboard.
+**References:** [AGENTS.md](../AGENTS.md) — Repo map, routes, and change playbooks. **static/css/** — Modular stylesheets; `base.css` imports variables, reset, inputs, navbar, home, footer, components, docs, utilities, crud, admin, dashboard.
 
 ---
 
@@ -1473,7 +1473,6 @@ See [Part II — Design System](#part-ii--design-system) above for principles, p
 | `navbar.css`     | Navbar, dropdowns, mobile menu          |
 | `home.css`       | Home page styles                        |
 | `footer.css`     | Footer styles                           |
-| `showcase.css`   | Showcase / landing sections             |
 | `components.css` | Buttons, forms, cards, alerts, modals   |
 | `docs.css`       | Docs section styles                     |
 | `utilities.css`  | Flex, spacing, text utilities           |

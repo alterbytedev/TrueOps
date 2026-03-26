@@ -6,6 +6,7 @@
                 <th class="cell-title">Title</th>
                 <th class="cell-severity">Severity</th>
                 <th class="cell-status">Status</th>
+                <th class="cell-scheduled">Scheduled</th>
                 <th class="cell-creator">Created by</th>
                 <th class="cell-updated">Updated</th>
             </tr>
@@ -35,12 +36,13 @@
                         {% endif %}
                     </span>
                 </td>
+                <td class="cell-scheduled">{{ item.execute_at.strftime('%b %d, %Y %H:%M') if item.execute_at else '—' }}</td>
                 <td class="cell-creator">{{ creators.get(item.created_by, 'Unknown') }}</td>
                 <td class="cell-updated">{{ item.updated_at.strftime('%b %d, %Y') if item.updated_at else '—' }}</td>
             </tr>
             {% else %}
             <tr>
-                <td colspan="6" class="change-mgmt-empty-state">
+                <td colspan="7" class="change-mgmt-empty-state">
                     <div class="empty-state-content">
                         <i data-lucide="file-x"></i>
                         <p>No change requests found.</p>

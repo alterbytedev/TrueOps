@@ -1830,9 +1830,23 @@ a.home-news-item:hover {
 .home-work-upcoming-list {
     display: flex;
     flex-direction: column;
-    max-height: 20rem;
+    max-height: 28rem;
     overflow-y: auto;
     border-top: 1px solid var(--border);
+}
+
+.home-work-list-subheader {
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted-foreground);
+    padding: 0.75rem 1.5rem 0.5rem;
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
 .home-work-event-item {
@@ -1863,6 +1877,25 @@ a.home-news-item:hover {
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--muted-foreground);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.home-work-event-time {
+    font-size: 0.625rem;
+    font-weight: 500;
+    opacity: 0.8;
+}
+
+.home-work-event-empty-slim {
+    padding: 1rem 1.5rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    font-style: italic;
+    background: var(--background);
+    border-bottom: 1px solid var(--border);
 }
 
 .home-work-event-content {

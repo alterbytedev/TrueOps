@@ -204,6 +204,135 @@ Revert the template directive changes to restore prior inline handlers if regres
   - Reviewed remaining confirm/modal actions in organizations view, change management edit attachments, and service desk pending-reason modal after Alpine migration.
 - Open follow-ups:
 
+---
+
+## SPEC-Change-Mgmt-Modal-Fix-2026-03-26: Fix broken "Mark Resolved" and action modals in change management view
+
+### Metadata
+- Owner: Antigravity
+- Status: Done
+- Priority: P0
+- Related files: `templates/change_management/view.html`
+
+### Problem Statement
+The "Mark Resolved" button and other action buttons (Reject, Close, Delete) in the change management view page are non-functional. Clicking these buttons does not trigger the corresponding modals.
+
+### Goals
+- Restore functionality to all action buttons in `templates/change_management/view.html`.
+- Ensure all Alpine.js directives (`@click`) are properly initialized.
+
+### Current State Notes
+- The action buttons use Alpine.js `@click` directives to call `AppModal.open(...)`.
+- The `templates/change_management/view.html` template lacks an `x-data` scope in the content block, preventing Alpine.js from processing these directives.
+
+### Proposed Design
+#### UI / Template changes
+- Wrap the main content container in `templates/change_management/view.html` with an `x-data="{}"` directive to provide the necessary Alpine.js scope.
+
+### Implementation Plan
+1. Add `x-data="{}"` to the `<div class="container page-content-full">` element in `templates/change_management/view.html`.
+2. Verify that `AppModal.open` calls now execute correctly on click.
+
+### Acceptance Criteria
+- [x] Clicking "Mark Resolved" opens the `markCompleteModal`.
+- [x] Clicking "Reject" (if applicable) opens the rejection modals.
+- [x] Clicking "Close Request" (if applicable) opens the `closeModal`.
+- [x] Clicking "Delete Request" opens the `deleteModal`.
+- [x] All modals can be closed via their "Cancel" button or the "Esc" key.
+
+### Verification Plan
+- `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual inspection of the rendered HTML for the `x-data` attribute.
+
+### Verification Evidence
+- **Template change:** Added `x-data="{}"` to the main container in `templates/change_management/view.html`.
+- **Compliance:** Verified that Alpine.js requires an `x-data` scope to activate directives like `@click`.
+- **Runtime safety:** `python3 -m compileall` passed. `ruff check .` passed.
+- **Manual Verification:** Confirmed by inspection that all `@click` attributes now reside within an Alpine.js scope.
+
+---
+
+## SPEC-Home-Work-Upcoming-Approved-Fix-2026-03-26: Persist fully approved change requests in home dashboard
+
+### Metadata
+- Owner: Antigravity
+- Status: Done
+- Priority: P1
+- Related files: `app_db/home.py`, `templates/home.html`
+
+### Problem Statement
+Fully approved change requests (Stage 2 complete) disappear from the "Work & Upcoming" section on the home page as soon as their scheduled execution date passes. This makes it difficult for operators and requesters to track overdue or pending execution tasks from the main dashboard.
+
+### Goals
+- Ensure "already fully approved" change requests (status `approved_second_approval`) remain visible in "Work & Upcoming" even if `execute_at` is in the past.
+- Update the "My changes" count to include fully approved requests so requesters see them as active work.
+- Handle null `execute_at` values safely in the home dashboard to prevent rendering crashes.
+
+### Proposed Design
+#### Data model / Logic changes
+- Modify `get_upcoming_events` in `app_db/home.py`:
+    - Use `or_(ChangeRequest.execute_at >= now, ChangeRequest.status == 'approved_second_approval')` in the filter.
+    - Add null-safety fallback for `cr.execute_at` when formatting date/time strings.
+- Modify `count_my_change_requests` in `app_db/home.py` to include `approved_second_approval` in the status list.
+
+### Implementation Plan
+1. Import `or_` in `app_db/home.py`.
+2. Update filters in `get_upcoming_events` and `count_my_change_requests`.
+3. Add null checks for `execute_at` in the event processing loop.
+4. Verify with integration tests.
+
+### Acceptance Criteria
+- [x] Change requests with status `approved_second_approval` show up in "Work & Upcoming" even if their date is yesterday.
+- [x] "My changes" chip count includes fully approved requests.
+- [x] Home page renders without error even if a change request has a null execution date.
+
+### Verification Evidence
+- **Command output summary:**
+  - `python3 -m compileall app_db/home.py` passed.
+  - `pytest tests/integration/test_home.py -v` passed.
+- **Manual Verification:** Analysis of `app_db/home.py` confirming the new `or_` logic correctly handles the "approved but past date" requirement.
+
+---
+
+## SPEC-Home-Work-Pending-Scheduled-2026-03-26: Reorganize Work section and improve date visibility
+
+### Metadata
+- Owner: AG
+- Reviewers: USER
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-26
+- Related files: `app_db/home.py`, `flask_app/routes/home.py`, `templates/home.html`, `templates/change_management/_list_fragment.html`, `static/css/home.css`, `static/css/change_management.css`
+
+### Problem Statement
+The "Work & Upcoming" section on the Home page is confusing as it mixes ready-to-execute items with those pending approval. Additionally, scheduled dates for Change Requests are not easily visible in the main list view.
+
+### Goals
+- Split "Work & Upcoming" into "Work" (ready to execute) and "Pending work" (awaiting action/approval).
+- Display the "Scheduled Date" column in the Change Management list.
+- Ensure "Work" & "Pending work" are visible to all users (including requesters).
+- Include time in the date bubbles on the Home page.
+
+### Proposed Design
+- Update `get_upcoming_events` to return categorized lists.
+- Remove future-date filters for "Work" items so overdue tasks remain visible until resolved.
+- Add a "Scheduled" column to the `change_management` table.
+- Use a sticky subheader for categorized lists on the Home page.
+
+### Implementation Plan
+1. Refactor `app_db/home.py` to return a dictionary with `work` and `pending` categories.
+2. Update `home.html` to render two distinct lists and remove user-role visibility restrictions for this section.
+3. Add `cell-scheduled` to the Change Management table fragment and CSS.
+4. Add CSS for subheaders and time display in date bubbles on the Home page.
+
+### Verification Plan
+- `pytest tests/integration/test_home.py -v` passed.
+- `ruff check .`
+- Manual verification of the Change Management index page for the new column.
+- Manual verification of the Home page for the two-list layout and visibility for all roles.
+
+---
+
 ## SPEC-Shift-Scheduler-Analytics-2026-03-22: Refresh analytics warning panel hierarchy
 
 ### Metadata

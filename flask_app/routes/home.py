@@ -98,7 +98,7 @@ def build_ticket_assignment_district(
 @bp.route("/")
 @login_required
 def index():
-    upcoming_events = get_upcoming_events(limit=10, viewer_user=current_user)
+    events_data = get_upcoming_events(limit=15, viewer_user=current_user)
 
     # Dashboard stats for the current user
     my_open_tickets = count_open_tickets_assigned_to(current_user.id, viewer_user=current_user)
@@ -149,7 +149,8 @@ def index():
 
     return render_template(
         "home.html",
-        upcoming_events=upcoming_events,
+        work_events=events_data["work"],
+        pending_events=events_data["pending"],
         my_open_tickets=my_open_tickets,
         pending_approvals_count=pending_approvals_count,
         pending_approvals_link_status=pending_approvals_link_status,
