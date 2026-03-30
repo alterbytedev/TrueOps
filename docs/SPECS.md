@@ -1993,3 +1993,89 @@ Profile and password lived on separate pages and the navbar exposed two separate
 - `ruff check .` — clean.
 - `ruff format . --check` — clean.
 - `python3 -m compileall -q app_db flask_app flask_server.py scripts` — clean.
+
+## SPEC-AI-DX-UX-Docs-2026-03-30: Repository-grounded AI guidance and UX documentation
+
+### Metadata
+- Owner: agent
+- Reviewers:
+- Status: Done
+- Priority: P2
+- Target date: 2026-03-30
+- Related files:
+  - `.github/copilot-instructions.md`
+  - `.cursorrules`
+  - `docs/architecture.md`
+  - `docs/ai-workflows.md`
+  - `docs/ui-ux-guidelines.md`
+  - `docs/component-patterns.md`
+  - `docs/user-flows.md`
+  - `docs/SPECS.md`
+
+### Problem Statement
+The repository needed explicit AI instruction and workflow documentation that is grounded in existing architecture and UI/UX implementation patterns, so future AI-assisted changes remain consistent and low-risk.
+
+### Goals
+- Provide repository-specific Copilot and Cursor rules aligned with current code conventions and boundaries.
+- Document architecture, UI/UX conventions, reusable component patterns, and key user flows from the current implementation.
+- Define reusable AI workflows and agent roles that preserve existing engineering and UX style.
+
+### Non-Goals
+- No runtime behavior changes.
+- No route, model, schema, CSS, or template refactors.
+
+### Constraints
+- Derive guidance strictly from this repository’s current implementation and docs.
+- Preserve current architecture and interaction style.
+- Keep changes documentation-only and minimal in scope.
+
+### Current State Notes
+- Existing architecture/design/testing references exist (`AGENTS.md`, `docs/FRAMEWORK_REFERENCE.md`, `docs/TESTING.md`, `docs/ROLES_AND_PERMISSIONS.md`, `static/css/RULE.md`), but dedicated AI workflow docs requested by task were missing.
+
+### Proposed Design
+#### Documentation changes
+- Add `.github/copilot-instructions.md` with coding, placement, testing, safety, and UI/UX consistency rules.
+- Add `.cursorrules` with context workflow, edit boundaries, architecture preservation, and UX-aware editing constraints.
+- Add architecture and workflow docs:
+  - `docs/architecture.md`
+  - `docs/ai-workflows.md`
+- Add UI/UX-focused docs:
+  - `docs/ui-ux-guidelines.md`
+  - `docs/component-patterns.md`
+  - `docs/user-flows.md`
+
+### Implementation Plan
+1. Analyze repository structure, route surface, templates/CSS patterns, and test conventions.
+2. Draft new AI guidance and UX documentation files from observed patterns.
+3. Record traceability and verification evidence in this spec.
+
+### Acceptance Criteria
+- [x] Required files are created with repository-specific guidance.
+- [x] Guidance references existing TrueOps architecture and conventions.
+- [x] `docs/SPECS.md` includes traceability and verification evidence.
+
+### Verification Plan
+- Run repository baseline checks before and after documentation changes.
+- Validate links/paths and route/module names referenced in new docs.
+
+### Risks and Mitigations
+- Risk: introducing generic/non-repo guidance -> Mitigation: anchor each section to existing files and patterns.
+- Risk: stale references -> Mitigation: cross-check route/module/template paths directly from repository tree.
+
+### Rollback Plan
+- Remove the added documentation files and revert this spec entry.
+
+### Change Log
+- 2026-03-30: Added repository-grounded AI guidance and UI/UX documentation files.
+
+### Verification Evidence
+- Command output summary:
+  - `pytest tests/ -v` passed (`51 passed, 47 skipped`).
+  - `ruff check .` passed.
+  - `ruff format . --check` passed.
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
+- Manual review summary:
+  - Verified new docs map to existing blueprint modules, templates, CSS modules, and testing structure.
+  - Verified guidance preserves server-rendered + Alpine/HTMX patterns and centralized role/capability model.
+- Open follow-ups:
+
