@@ -1,0 +1,97 @@
+---
+description: Debugging rules for TrueOps. Enforces logging discipline, error visibility, and diagnostic patterns.
+globs: ["**/*.py", "**/*.html"]
+alwaysApply: true
+---
+
+# Debugging Rules
+
+## Logging Standards
+
+Always use structured logging — never `print()`.
+
+```python
+import logging
+logger = logging.getLogger(__name__)
+
+# In route context:
+current_app.logger.info(f"Ticket {ticket.id} status changed to {new_status!r}")
+current_app.logger.warning(f"SLA breach detected for ticket {ticket.id}")
+current_app.logger.error(f"Failed to dispatch notification for ticket {ticket.id}: {e}")
+
+# In app_db helpers (outside request context):
+logger = logging.getLogger(__name__)
+logger.debug(f"Query returned {len(rows)} rows for org_id={org_id}")
+```
+
+### Log Level Guide
+| Level | When to Use |
+|-------|-------------|
+| `DEBUG` | Diagnostic data: query results, parameter values, branch decisions |
+| `INFO` | Significant state changes: ticket created, user role changed, file uploaded |
+| `WARNING` | Unexpected-but-handled states: file not found but gracefully skipped, SLA breach |
+| `ERROR` | Caught exceptions that affect the user or require investigation |
+
+## Error Visibility
+
+Make errors observable and traceable:
+- Log before returning error responses so the error is in the log.
+- Include resource IDs in log messages so you can trace the exact record.
+- Use `flash()` for user-facing error messages; use `logger.warning()` for the log.
+
+```python
+# GOOD — error is both visible to user and logged
+ticket = get_ticket_by_id(ticket_id)
+if ticket is None:
+    current_app.logger.warning(f"Ticket {ticket_id} not found; user={current_user.id}")
+    flash("Ticket not found.")
+    return redirect(url_for("service_desk.index"))
+```
+
+## Audit Trail
+
+For security-relevant mutations, always call `log_audit()`:
+
+```python
+from app_db.audit import log_audit
+
+log_audit(
+    action="ticket.status_change",
+    resource_type="ticket",
+    resource_id=ticket.id,
+    details=f"Status changed from {old_status!r} to {new_status!r}",
+)
+```
+
+Audit events to always log: user create/edit/delete, role change, password change, settings change, file delete.
+
+## Diagnostic Checkpoints in Complex Flows
+
+For multi-step flows (approval workflows, SLA computation, orphan cleanup), add `DEBUG` logs at each decision point:
+
+```python
+logger.debug(f"Approval check: cr_id={cr.id} stage={stage} approver_role={role!r}")
+if not can_approve:
+    logger.debug(f"Approval denied: role {role!r} not in ROLES_CHANGE_APPROVER_{stage}")
+    return False
+logger.debug(f"Approval granted: cr_id={cr.id}")
+```
+
+## Common Debugging Hotspots
+
+| Symptom | Where to Look |
+|---------|--------------|
+| 400 on POST form | Missing `{{ csrf_token() }}` in template |
+| 302 redirect on protected route | `@login_required` / `@role_required` — check user session and role |
+| DB column missing | Add nullable column to `models.py`, restart app |
+| Notification not appearing | Check request context; verify `dispatch_notifications()` call site |
+| HTMX fragment returns full page | Check `hx-target` selector and `hx-swap` value in template |
+| File upload rejected | Check extension allowlist and `MAX_ATTACHMENT_UPLOAD_BYTES` |
+| Streamlit not loading | Check `STREAMLIT_PORT` env var and proxy path (dev vs prod) |
+
+## Debugging Private Helpers
+
+If a private `_helper()` function is complex or hard to trace:
+- Add a one-line docstring describing its contract and return behavior.
+- Add `DEBUG` log at entry with key parameters.
+- This replaces the need for inline comments.

@@ -4,127 +4,237 @@ Shared, structured delivery specs for this repository.
 
 Use this file to plan work before coding, keep team decisions visible, and verify implementation against explicit acceptance criteria.
 
-## 1) How To Use This File
-
-For each meaningful change:
-1. Add a new spec section using the template below.
-2. Keep status updated as work progresses.
-3. Record verification evidence before closing.
-4. If scope changes, update the spec first, then code.
-
-If a change is tiny (docs typo, rename, comment-only), you can skip full spec details but still include a short verification note in PR/commit context.
+Read `AGENTS.md` and `CODEMAP.md` before writing any spec. Every non-trivial change must have a SPEC entry here before any code is written.
 
 ---
 
-## 2) Spec Template
+## 1. How To Use This File
 
-Copy this block for each new initiative.
+### Lifecycle
 
-```md
-## SPEC-<id>: <short title>
+```
+Problem / Feature Request
+        │
+        ▼
+  1. Write SPEC (this file)       ← always first
+        │
+        ▼
+  2. Impact Analysis              ← files, routes, helpers, models, templates, CSS, tests
+        │
+        ▼
+  3. Minimal Implementation Plan  ← ordered steps, no scope creep
+        │
+        ▼
+  4. Risk & Rollback Review       ← what breaks, how to revert
+        │
+        ▼
+  5. Implementation               ← follow spec exactly
+        │
+        ▼
+  6. Validation                   ← run checklist, manual test
+        │
+        ▼
+  7. Spec Update                  ← record evidence, mark Done
+```
+
+### Rules
+- Write the SPEC before touching any code.
+- If scope changes mid-implementation, update the SPEC first.
+- Trivial fixes (typos, comment-only changes) may skip spec creation but must still be minimal.
+- Record verification evidence before marking Done.
+
+---
+
+## 2. Spec Template
+
+Copy this block for each new initiative. Replace everything in `<angle brackets>`.
+
+```markdown
+## SPEC-<id>: <short descriptive title>
 
 ### Metadata
-- Owner:
-- Reviewers:
+- Owner: <GitHub handle or name>
+- Reviewers: <GitHub handles>
 - Status: Draft | In Progress | In Review | Done | Blocked
-- Priority: P0 | P1 | P2 | P3
-- Target date:
-- Related files:
+- Priority: P0 (critical) | P1 (high) | P2 (normal) | P3 (low)
+- Target Date: <YYYY-MM-DD>
+- Related Files:
+  - `flask_app/routes/<feature>.py`
+  - `app_db/<feature>.py`
+  - `templates/<feature>/`
+  - `static/css/<feature>.css`
+  - `tests/unit/test_<feature>.py`
+  - `tests/integration/test_<feature>.py`
+
+---
 
 ### Problem Statement
-What is broken/missing today? Why does it matter?
+<!-- What is broken or missing today? Why does it matter to users or the business? -->
+
+### Business Objective
+<!-- What measurable outcome does this achieve? -->
 
 ### Goals
 - Goal 1
 - Goal 2
 
 ### Non-Goals
-- Explicitly out of scope item 1
-- Explicitly out of scope item 2
+- Out of scope item 1 (explicitly excluded to prevent scope creep)
 
 ### Constraints
-- Technical constraints
-- Security/compliance constraints
-- Backward-compatibility constraints
+- Technical constraints (e.g., "must use existing ORM models", "no new dependencies")
+- Security/compliance constraints (e.g., "all routes must require login", "audit logging required")
+- Backward-compatibility constraints (e.g., "existing API contract must not change")
 
-### Current State Notes
-- Relevant route/DB/template/runtime behavior
-- Existing gotchas or dependencies
+---
+
+### Current State Analysis
+<!-- Describe the relevant existing route/DB/template/runtime behavior. -->
+<!-- List existing gotchas, known bugs, or dependencies that affect this work. -->
 
 ### Proposed Design
-#### API / Route changes
-- New or changed endpoints
-- Auth requirements
 
-#### Data model / SQL changes
-- New tables/columns/indexes
-- Migration/backfill notes
+#### Route / Endpoint Changes
+- New endpoints: `GET /path`, `POST /path`
+- Changed endpoints: describe changes
+- Auth requirements: `@login_required` + `@role_required("role1", "role2")`
+- CSRF: POST forms require `{{ csrf_token() }}`
 
-#### UI / Template changes
-- New pages/forms/actions
-- CSRF and authorization behavior
+#### Data Model / SQL Changes
+- New tables or columns (must be nullable for safe additive migration)
+- Indexes needed
+- Backfill logic (if any)
+- `db.create_all()` handles nullable column additions automatically
 
-#### Streamlit changes (if any)
-- New pages/navigation
+#### UI / Template Changes
+- New pages or fragments: `templates/<feature>/<page>.html`
+- Layout: `{% extends "base.html" %}` with `content-top <feature>-<page>-page` body class
+- Alpine.js state: describe local UI state (modals, toggles)
+- HTMX fragments: describe server-side partial update targets
+- CSS class namespace: `<feature>-*` prefix
+
+#### Notification / Audit Impact
+- Notifications dispatched: describe type, recipients, trigger point
+- Audit events logged: describe `log_audit()` call sites
+
+#### Streamlit Changes (if applicable)
+- New page: `streamlit_pages/<name>.py`
+- Registration in `streamlit_app.py`
 - Data access patterns
 
+---
+
 ### Implementation Plan
-1. Step 1
-2. Step 2
-3. Step 3
+<!-- Ordered steps. Each step is one atomic unit of work. -->
+1. Add DB helper functions to `app_db/<feature>.py`
+2. Add/modify ORM model columns in `app_db/models.py` (nullable only)
+3. Add blueprint route handlers in `flask_app/routes/<feature>.py`
+4. Register blueprint in `flask_app/__init__.py` (if new)
+5. Add templates in `templates/<feature>/`
+6. Add CSS module `static/css/<feature>.css` + register in `base.css` (if new)
+7. Add unit tests in `tests/unit/test_<feature>.py`
+8. Add integration tests in `tests/integration/test_<feature>.py`
+9. Run verification checklist
+
+---
 
 ### Acceptance Criteria
-- [ ] Criterion 1 (observable behavior)
-- [ ] Criterion 2 (security/permission behavior)
-- [ ] Criterion 3 (failure mode or edge case)
+<!-- Each line is a verifiable observable behavior. -->
+- [ ] <Role> can <action> via <route> and sees <expected result>
+- [ ] Unauthorized roles receive 302 redirect
+- [ ] POST forms reject requests without valid CSRF token
+- [ ] Invalid inputs return appropriate error messages
+- [ ] Edge case: <describe edge case and expected behavior>
 
-### Verification Plan
-- Commands to run
-- Manual checks to perform
-- Negative tests (unauthorized/invalid input)
+### Validation & Testing Plan
+- Unit tests: `pytest tests/unit/test_<feature>.py -v`
+- Integration tests: `pytest tests/integration/test_<feature>.py -v`
+- Full suite: `pytest tests/ -v`
+- Linting: `ruff check . && ruff format . --check`
+- Compilation: `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- Manual: describe manual test steps (happy path, error path, permission boundary)
 
-### Risks and Mitigations
-- Risk 1 -> mitigation
-- Risk 2 -> mitigation
+### Performance Expectations
+<!-- Example: "List view must render in under 500ms with 1000 records." -->
+<!-- If no special concern, write "No special performance requirements." -->
+
+### Security Considerations
+- Authentication: which routes require `@login_required`
+- Authorization: which roles are permitted
+- Input validation: what is validated and where
+- File uploads: extension allowlist, size limit enforcement
+- Audit logging: which mutations call `log_audit()`
+
+### Observability / Logging
+- `app.logger.info(...)` at: <describe significant state changes to log>
+- `app.logger.warning(...)` at: <describe unexpected-but-handled conditions>
+- `log_audit()` at: <describe security mutations>
+
+---
+
+### Risk & Rollback Analysis
+
+| Risk | Likelihood | Impact | Mitigation | Rollback |
+|------|-----------|--------|------------|---------|
+| DB schema incompatibility | Low | High | Use nullable columns only | Remove column (safe since nullable) |
+| Route conflict | Low | Medium | Check existing blueprint routes first | Revert `__init__.py` registration |
+| Permission regression | Medium | High | Write permission boundary tests | Revert role checks |
 
 ### Rollback Plan
-How to safely revert if deploy causes issues.
+<!-- How to revert this change safely if it causes production issues. -->
+<!-- Additive changes (new routes, nullable columns) are trivially reversible. -->
+
+---
+
+### Maintainability Notes
+- Patterns followed: <name the existing pattern this mirrors>
+- Future extension points: <what the next developer can add here>
+- Known tech debt introduced (if any): <describe and justify>
+
+### Debugging Strategy
+- How to reproduce the problem locally
+- Key log lines to inspect
+- How to isolate the failure
+
+---
 
 ### Change Log
-- YYYY-MM-DD: <decision or scope update>
+- YYYY-MM-DD: Initial spec created.
 
 ### Verification Evidence
-- Command output summary:
-  - `pytest tests/integration/test_admin.py -v` passed.
-  - `pytest tests/ -v` passed.
-  - `ruff check .` passed.
-  - `ruff format . --check` passed.
-  - `python3 -m compileall -q app_db flask_app flask_server.py scripts` passed.
-- Manual test summary:
-  - Reviewed the refreshed admin dashboard hierarchy, metrics, filters, settings cards, and audit log layout.
-  - Confirmed the user fragment still loads through HTMX and the modal event wiring remains intact.
-- Open follow-ups:
+<!-- Fill in after implementation. Required before marking Done. -->
+- `pytest tests/ -v`: <PASS / summary>
+- `ruff check .`: <PASS / issues fixed>
+- `ruff format . --check`: <PASS>
+- `python3 -m compileall -q ...`: <PASS>
+- Manual test summary: <describe what was verified>
+- Open follow-ups: <any deferred items with ticket/issue reference>
 ```
 
 ---
 
-## 3) Verification Baseline (This Repo)
+## 3. Verification Baseline
 
-Unless the spec defines stricter checks, use at least:
+Run these before marking any spec Done (activate `.venv` first):
 
 ```bash
-python3 -m compileall -q app_db flask_app flask_server.py scripts models.py
+source .venv/bin/activate
+pytest tests/ -v
+ruff check .
+ruff format . --check
+python3 -m compileall -q app_db flask_app flask_server.py scripts
 ```
 
-Add relevant checks based on touched areas:
-- Routes/templates changed: verify route renders, nav link works, form includes CSRF token.
-- Auth/admin changed: verify anonymous/user/admin permission paths.
-- Raw SQL changed: verify query executes with expected columns and error handling.
-- Streamlit changed: verify page registration and app startup.
+Additional checks by area:
+- **New route:** Verify it renders, nav link works, CSRF token present in POST form.
+- **Auth/RBAC change:** Verify anonymous → redirect, low-role → redirect, permitted-role → 200.
+- **Raw SQL change:** Verify query executes, columns match, error handled.
+- **Streamlit change:** Verify page registration and app startup.
+- **File upload change:** Verify extension check, size limit, `secure_filename()` usage.
 
 ---
 
-## 4) Active Specs
+## 4. Active Specs
 
 ## SPEC-Alpine-HTMX-Cleanup-2026-03-22: Replace inline vanilla JS in scheduler/dashboard templates
 

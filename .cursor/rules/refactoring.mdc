@@ -1,0 +1,72 @@
+---
+description: Safe refactoring rules for TrueOps. Enforces minimal-change, spec-backed, rollback-safe refactoring.
+globs: ["**/*.py", "**/*.html", "**/*.css"]
+alwaysApply: true
+---
+
+# Refactoring Rules
+
+## Core Principle: Minimal Safe Change
+
+Change only what is necessary. The safest refactoring is the smallest one.
+
+## When Refactoring is Appropriate
+
+- Removing code that is demonstrably dead (unused routes, models, helpers).
+- Extracting a repeated 3+ occurrence pattern into a shared helper.
+- Renaming a symbol that is clearly misleading (requires updating all call sites atomically).
+- Migrating an anti-pattern (e.g., inline SQL in a route) to the correct layer.
+
+## When Refactoring is NOT Appropriate
+
+- Modernizing code style that already works correctly.
+- Restructuring module organization without a stability benefit.
+- Introducing new abstractions "for future flexibility."
+- Changing stable, tested logic to be "cleaner."
+- Touching adjacent code while implementing a feature (forbidden scope creep).
+
+## Safe Refactoring Process
+
+1. Write a SPEC entry for the refactoring with explicit goals and non-goals.
+2. Identify every call site for the code being changed.
+3. Make the minimal change (rename, extract, move).
+4. Update all call sites in the same commit.
+5. Run the full test suite and verification checklist.
+6. Do not combine a refactoring commit with feature work.
+
+## Rename Safety Rules
+
+- Never rename a blueprint name string (e.g., `Blueprint("change_management", ...)`) — this breaks all `url_for()` calls.
+- Never rename a route endpoint function without updating all `url_for()` references.
+- Never rename a Jinja2 block name (`{% block content %}`) without updating all child templates.
+- Never rename a CSS class used in templates without a global search-and-replace.
+
+## DB Schema Safety Rules
+
+- Never drop a column without: (1) removing all code references first, (2) verifying no live data depends on it, (3) explicit SPEC with rollback plan.
+- Never rename a column in place — add the new column, migrate data, update code, then drop old (three-step process).
+- `db.create_all()` only adds columns — it never drops or renames.
+
+## Extract Helper Rules
+
+Extract a helper only when the logic appears in 3+ places AND has identical semantics.
+The extracted helper must:
+- Be placed in the correct `app_db/<feature>.py` module.
+- Have a clear name describing intent.
+- Be tested if the logic is complex.
+
+## Rollback Plan for Refactoring
+
+- Pure rename/move with no logic change: rollback by reverting the file edits.
+- Logic extraction: rollback by inlining the extracted code back to call sites.
+- DB column change: rollback plan must be explicit in the SPEC before starting.
+
+## After Every Refactoring
+
+```bash
+source .venv/bin/activate
+pytest tests/ -v
+ruff check .
+ruff format . --check
+python3 -m compileall -q app_db flask_app flask_server.py scripts
+```

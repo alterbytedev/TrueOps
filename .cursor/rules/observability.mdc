@@ -1,0 +1,97 @@
+---
+description: Observability rules for TrueOps. Enforces audit logging, structured logging, and error visibility.
+globs: ["flask_app/**/*.py", "app_db/**/*.py"]
+alwaysApply: false
+---
+
+# Observability Rules
+
+## Logging Infrastructure
+
+- Flask routes: use `current_app.logger` (inside request context).
+- `app_db` helpers: use `logging.getLogger(__name__)` (module-level logger).
+- Configuration: `flask_app/logging_config.py`.
+
+```python
+# In app_db helpers
+import logging
+logger = logging.getLogger(__name__)
+
+# In route handlers
+from flask import current_app
+current_app.logger.info("User created a new change request.")
+```
+
+## What to Log
+
+### Always Log
+- Resource created, modified, deleted (with resource ID).
+- Status transitions (old → new, resource ID, actor).
+- Authentication events (login success, failure, logout).
+- Permission denials (role, resource, action attempted).
+- SLA breaches and escalations.
+- File upload success and rejection.
+
+### Log at DEBUG
+- SQL query parameters for complex queries.
+- Branch decisions in multi-step workflows.
+- Intermediate results in auto-assign or SLA computation.
+
+### Log at WARNING
+- SLA breach detected.
+- File found in uploads but not in DB (orphan).
+- Configuration fallback triggered (e.g., missing env var using default).
+
+### Log at ERROR
+- Database connection failure.
+- Unhandled exception in a background task.
+- Notification dispatch failure.
+
+## Audit Logging (Security Events)
+
+Use `log_audit()` from `app_db/audit.py` for:
+
+| Action | `action` string |
+|--------|----------------|
+| User created | `"user.create"` |
+| User edited | `"user.edit"` |
+| User deleted | `"user.delete"` |
+| Role changed | `"user.role_change"` |
+| Password changed | `"user.password_change"` |
+| Settings changed | `"settings.change"` |
+| Change request approved | `"change_request.approve"` |
+| Change request rejected | `"change_request.reject"` |
+| Ticket created | `"ticket.create"` |
+| Ticket status changed | `"ticket.status_change"` |
+
+```python
+log_audit(
+    action="user.role_change",
+    resource_type="user",
+    resource_id=user.id,
+    details=f"Role changed from {old_role!r} to {new_role!r} by {current_user.username!r}",
+)
+```
+
+## What NOT to Log
+
+- Passwords or secrets (even masked).
+- Full request/response bodies (potential PII exposure).
+- Sensitive PII fields (SSN, credit card, etc.).
+- Log lines that would be output on every page load without a meaningful event.
+
+## Debugging Audit Trail
+
+To diagnose a production issue:
+1. Check `audit_logs` table: `SELECT * FROM audit_logs WHERE resource_id = :id ORDER BY created_at DESC`.
+2. Check application logs for `WARNING` and `ERROR` entries around the timestamp.
+3. Check `user_notifications` for notification dispatch evidence.
+4. Use `app.logger.debug(...)` temporarily in the suspect function (remove before merge).
+
+## Observability for New Features
+
+When adding a new feature, include:
+1. `INFO` log on resource created/modified.
+2. `log_audit()` on any security-relevant mutation.
+3. `WARNING` log on unexpected-but-handled state.
+4. Mention explicitly in the SPEC's Observability section what will be logged.

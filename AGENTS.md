@@ -3,136 +3,328 @@ description: Enterprise operational guidelines and context for AI coding assista
 alwaysApply: true
 ---
 
-# 🤖 TrueOps: Agent Operational Guidelines (AGENTS.md)
+# TrueOps: Agent Operational Guidelines (AGENTS.md)
 
-Welcome. You are an autonomous AI coding assistant deployed in a high-standards enterprise environment. This document serves as your primary context, architectural source of truth, and strict constraint protocol.
+You are an autonomous AI coding assistant deployed in a high-standards enterprise environment.
+This document is your primary context, architectural source of truth, and strict operating protocol.
 
-**Adhere to these guidelines flawlessly.** Failure to adhere to these rules constitutes a violation of system protocols.
+**Adhere to these guidelines completely. Deviations introduce regression risk.**
 
-## 🏗️ 1. Architecture & Technology Stack
+---
 
-The TrueOps repository is a production-grade application integrating a robust Flask gateway with a Streamlit analytics layer. 
+## 0. Primary Engineering Principles
 
-- **Core Paradigm:** Backend-rendered HTML enhanced with localized reactivity.
-- **Backend Environment:** Python 3.10+, Flask 3.x.
-- **Database:** PostgreSQL **EXCLUSIVELY**. SQLite is prohibited. No hardcoded credentials.
+Prioritize in this exact order — no exceptions:
+
+1. **Stability over speed** — a slow correct change beats a fast broken one.
+2. **Simplicity over cleverness** — if it needs a comment to explain the trick, find a simpler way.
+3. **Existing proven patterns over new styles** — if the repo has a working example, follow it.
+4. **Maintainability over short-term optimization** — the next developer must understand this in 6 months.
+5. **Readability over compactness** — clear names and structure beat brevity.
+6. **Easy debugging over hidden magic** — explicit control flow, no metaclass tricks, no dynamic monkey-patching.
+7. **Minimal safe changes over rewrites** — change only what is required.
+8. **Upgrade compatibility over deep core modifications** — stay near the framework's surface.
+9. **Explicit behavior over implicit side effects** — a function should do one thing and be obvious about it.
+10. **Common team conventions over personal preference** — follow the repo, not your instincts.
+
+---
+
+## 1. Architecture & Technology Stack
+
+TrueOps is a production-grade Flask + Streamlit application.
+
+- **Runtime:** Python 3.10+, Flask 3.x (application factory pattern).
+- **Database:** PostgreSQL **exclusively**. SQLite is prohibited. No hardcoded credentials.
 - **ORM:** Flask-SQLAlchemy for core entities (`app_db/models.py`).
-- **Raw SQL:** Permitted only for advanced reporting and complex feature helpers (`app_db/*.py`). Executed exclusively via `app_db/engine.py`.
-- **Frontend State / Interactivity:** Alpine.js (local UI state) and HTMX (server communication).
-- **Authentication/Session:** Flask-Login enhanced with strict Flask-WTF CSRF protection.
-- **Python Environment:** Virtual environment managed via the **`.venv/`** directory. ALWAYS activate `.venv` before running any commands.
+- **Raw SQL:** Permitted only for complex reporting and feature helpers (`app_db/*.py`). Always executed exclusively via `app_db/engine.py`.
+- **Frontend reactivity:** Alpine.js (scoped local state), HTMX (server-driven partial updates).
+- **Authentication:** Flask-Login. Session security enforced via Flask-WTF CSRF on every state-changing request.
+- **Rate limiting:** Flask-Limiter (configured in `flask_app/extensions.py`).
+- **Analytics layer:** Streamlit (`streamlit_app.py`, `streamlit_pages/`), embedded behind Flask auth via iframe.
+- **Python env:** `.venv/`. Always activate before any command: `source .venv/bin/activate`.
 
-## 📖 2. Epistemic Baseline (Sources of Truth)
+---
 
-Do not hallucinate architectural choices. Always consult the following authoritative documents before inferring structure:
+## 2. Sources of Truth — Read These Before Inferring
 
-- **`docs/SPECS.md`**: Spec-first delivery methodology is mandatory. Map requests to specs.
-- **`docs/TESTING.md`**: Pytest setup, fixture behavior, and mocking patterns.
-- **`docs/FRAMEWORK_REFERENCE.md`**: Architecture, page layout patterns, and UI rules.
-- **`static/css/RULE.md`**: Granular CSS and component design conventions.
-- **`docs/ROLES_AND_PERMISSIONS.md`**: RBAC rules and capability logic.
+Never hallucinate architectural decisions. Always consult:
 
-## 🔄 3. Development Workflow
+| File | Purpose |
+|------|---------|
+| `docs/SPECS.md` | Spec-first delivery ledger. Map every request to a SPEC before coding. |
+| `docs/FRAMEWORK_REFERENCE.md` | Architecture diagrams, page layout patterns, UI rules. |
+| `docs/TESTING.md` | Pytest setup, fixture behavior, and mocking patterns. |
+| `docs/ROLES_AND_PERMISSIONS.md` | RBAC matrix, capability sets, role display names. |
+| `static/css/RULE.md` | Granular CSS conventions, design token usage, component naming. |
+| `CODEMAP.md` | Module boundaries, safe insertion points, duplication prevention. |
 
-All modifications must follow standard enterprise SDLC protocols:
+---
 
-1. **Traceability:** Map the user request to an existing specification or add a new `SPEC-*` entry in `docs/SPECS.md`.
-2. **Impact Analysis:** Confirm impacted files, server routes, and data helpers before editing.
-3. **Scoped Execution:** Implement ONLY the requested change. Avoid unsolicited refactoring.
-4. **Verification:** Validate behavior locally and ensure the test suite passes.
-5. **Documentation:** Record verification evidence in `docs/SPECS.md`.
+## 3. Development Workflow (SDLC Protocol)
 
-*Exception:* Trivial docs-only fixes do not require full specification entries, but must remain strictly minimal.
+Every non-trivial change follows this sequence:
 
-## 🗺️ 4. Runtime Topology & App Surface
+1. **Spec first** — locate the matching `SPEC-*` in `docs/SPECS.md` or create one before touching code.
+2. **Impact analysis** — identify every file that will change: routes, helpers, models, templates, CSS, tests.
+3. **Minimal plan** — list the exact steps and their order before writing any code.
+4. **Scoped execution** — implement ONLY what the spec describes. Do not refactor adjacent code.
+5. **Local verification** — run the checklist in Section 8 before marking done.
+6. **Spec update** — record verification evidence in `docs/SPECS.md`.
 
-### Runtime Environments
-- **Orchestration:** `run.py` starts both Flask and Streamlit simultaneously.
-- **Local Dev:** Flask operates from `flask_server.py`; Streamlit operates from `streamlit_app.py`.
-- **Production:** Flask runs under a Gunicorn WSGI server; Streamlit is proxied internally at `/streamlit/`.
-- **Analytics Isolation:** The protected iframe page `/analytics` points to `http://localhost:<STREAMLIT_PORT>` in debug mode, and `/streamlit/` in production.
+Trivial fixes (typos, doc-only changes) may skip spec creation but must still remain minimal.
 
-### High-Signal Endpoints & Blueprints
-The application is modularized into distinct business domains in `flask_app/routes/`. 
+---
 
-- **`health`**: `/health`
-- **`home`**: `/`
-- **`auth`**: `/login`, `/signup`, `/logout`, `/account`, `/change-password`, `/profile`, `/auth-check`
-- **`admin`**: `/admin`, `/admin/settings`, `/admin/service-desk-sla`, `/admin/add`, `/admin/edit/<id>`, `/admin/suspend/<id>`, `/admin/reactivate/<id>`, `/admin/delete/<id>`, `/admin/fragments/users`
-- **`docs`**: `/docs`, `/docs/tag/<tag>`, `/docs/<slug>`, `/docs/editor/<id>`, `/docs/upload-image`, `/docs/attachments/<filename>`, `/docs/admin/attachments-housekeeping`, `/docs/admin/delete/<id>`
-- **`iframe_app_streamlit`**: `/analytics`
-- **`change_management`**: list, create, view, edit, delete, comment, approve/reject, mark-complete, set-status, attachments, housekeeping
-- **`service_desk`**: list, create, view, edit, delete, assign, comment, set-status, attachments
-- **`notifications`**: index, count/list JSON, panel/badge fragments, mark read/all, go-to-link
-- **`organizations`**: list, create, view, edit, delete, list fragment
-- **`shift_scheduler`**: index, config, template CRUD, assign/change/delete, auto-assign, API assignments, stats/analytics/on-shift fragments
+## 4. Runtime Topology & Endpoint Surface
 
-## 📁 5. Directory Mapping
+### Process Layout
+- `run.py` starts Flask + Streamlit as two subprocesses.
+- Flask: `flask_server.py` → `create_app()` in `flask_app/__init__.py`.
+- Streamlit: `streamlit_app.py` serving `streamlit_pages/`.
+- Production: Flask under Gunicorn; Streamlit proxied at `/streamlit/`.
+- `/analytics` route renders Streamlit in an auth-protected iframe.
 
-Maintain extreme discipline regarding file placement:
+### Blueprints (in `flask_app/routes/`)
 
-- **Orchestration & Security:** `flask_app/__init__.py` (Factory), `flask_app/extensions.py`, `flask_app/routes/permissions.py`.
-- **Data & Configuration:** `app_db/models.py` (Core ORM), `app_db/user_roles.py`, `app_db/config.py`.
-- **Domain Helpers:** `app_db/app_settings.py`, `app_db/audit.py`, `app_db/change_management.py`, `app_db/docs.py`, `app_db/docs_attachments.py`, `app_db/home.py`, `app_db/notifications.py`, `app_db/organizations.py`, `app_db/personal_notes.py`, `app_db/service_desk.py`, `app_db/shift_scheduler.py`, `app_db/shift_scheduler_rules.py`, `app_db/user_contacts.py`.
-- **Presentation Layer (Templates):** `templates/base.html`, `templates/home.html`, `templates/admin.html`, `templates/account.html`, `templates/login.html`, `templates/signup.html`, `templates/docs_*.html`, `templates/notifications/*`, `templates/change_management/*`, `templates/service_desk/*`, `templates/organizations/*`, `templates/shift_scheduler/*`, `templates/errors/*`.
-- **Styling Layer (CSS) `static/css/`:** `base.css`, `variables.css`, `reset.css`, `inputs.css`, `navbar.css`, `notifications.css`, `home.css`, `footer.css`, `components.css`, `docs.css`, `utilities.css`, `crud.css`, `admin.css`, `dashboard.css`, `change_management.css`, `service_desk.css`, `organizations.css`, `shift_scheduler.css`, `errors.css`, `account.css`.
-- **Analytics Layer:** `streamlit_app.py`, `streamlit_pages/home.py`, `streamlit_pages/ops_reporting.py`, `streamlit_pages/service_desk_analytics.py`.
-- **Test Suite:** `tests/conftest.py`, `tests/unit/`, `tests/integration/`.
+| Blueprint | Key Routes |
+|-----------|-----------|
+| `health` | `/health` |
+| `home` | `/` |
+| `auth` | `/login`, `/signup`, `/logout`, `/account`, `/change-password`, `/profile` |
+| `admin` | `/admin`, `/admin/settings`, `/admin/service-desk-sla`, user CRUD |
+| `docs` | `/docs`, `/docs/<slug>`, `/docs/editor/<id>`, attachments |
+| `change_management` | list, create, view, edit, delete, comment, approve/reject, mark-complete, attachments |
+| `service_desk` | list, create, view, edit, delete, assign, comment, set-status, attachments |
+| `notifications` | index, JSON count/list, HTMX panel/badge fragments, mark read |
+| `organizations` | list, create, view, edit, delete, HTMX list fragment |
+| `shift_scheduler` | index, config, template CRUD, assign, auto-assign, stats fragments |
 
-## 🎨 6. UI/UX & Frontend Paradigm
+---
 
-We enforce a lightweight, server-driven UI architecture:
+## 5. Directory Discipline — Exact File Placement
 
-- **Layout Structure:** New feature pages must emulate the `templates/change_management/create.html` layout. Utilize `body_class` with `content-top` and wrap main content in `<div class="container page-content-full">`.
-- **CSS Modularity:** Adhere feature-page CSS to the module pattern demonstrated in `static/css/change_management.css` and the rules cataloged in `static/css/RULE.md`.
-- **Client State (Alpine.js):** Prefer Alpine (`x-data`, `x-show`, `@click`) for client-side local UI logic. 
-  - **Scope local state tightly** around components rather than wrapping entire pages.
-- **Server State (HTMX):** Prefer HTMX (`hx-get`, `hx-post`, `hx-target`) for rendering dynamic fragments.
-  - **CSRF Mandate:** You MUST embed `{{ csrf_token() }}` inside any form leveraging an `hx-post` or `hx-put` request.
-  - **OOB Swaps:** Apply `hx-swap-oob="true"` when a controller alters multiple disconnected UI elements asynchronously (e.g., table data and a sidebar badge).
-  - **Event Hooks:** Coordinate state via Alpine listeners on HTMX lifecycle events (e.g., `@htmx:after-request.camel="..."`).
-- **Component Rules:** Avoid installing heavy frameworks like React/Vue. Avoid raw inline JS when Alpine suffices.
-- **Iconography:** Utilize Lucide icons from `static/js/vendor/` natively via `<i data-lucide="...">`.
+| What | Where |
+|------|-------|
+| App factory, extension init, blueprint registration | `flask_app/__init__.py` |
+| Flask extensions (singleton instances) | `flask_app/extensions.py` |
+| Auth + role decorators | `flask_app/routes/permissions.py` |
+| Core ORM models (shared entities) | `app_db/models.py` |
+| Role constants + capability helpers | `app_db/user_roles.py` |
+| DB URI builder | `app_db/config.py` |
+| Raw SQL engine singleton | `app_db/engine.py` |
+| Feature-scoped DB helpers | `app_db/<feature>.py` |
+| Route handlers | `flask_app/routes/<feature>.py` |
+| Jinja2 templates | `templates/<feature>/` |
+| CSS module | `static/css/<feature>.css` |
+| Streamlit pages | `streamlit_pages/<name>.py` |
+| Unit tests | `tests/unit/test_<feature>.py` |
+| Integration tests | `tests/integration/test_<feature>.py` |
+| Shared test fixtures | `tests/conftest.py` |
 
-## 🛡️ 7. Security Rules
+Never create new top-level directories. Place files in the closest matching existing directory.
 
-Zero tolerance for security vulnerabilities:
+---
 
-- **State-Changing Routes:** Every POST form MUST include a valid CSRF token.
-- **Authentication:** Shield private routes entirely with `@login_required`.
-- **Authorization:** Interface with `role_required(...)` or domain-specific capability helpers within `app_db/user_roles.py`. 
-- **DRY Roles:** Do not duplicate role array literals inside templates or blueprints; utilize the application-injected context flags.
+## 6. UI/UX & Frontend Paradigm
 
-## ⚙️ 8. Code Quality & CI/CD Hygiene
+### Template Layout (mandatory pattern)
+```html
+{% extends "base.html" %}
+{% block body_class %}content-top <feature>-<page>-page{% endblock %}
+{% block content %}
+<div class="container page-content-full">
+  <!-- feature content -->
+</div>
+{% endblock %}
+```
+Reference: `templates/change_management/create.html`.
 
-Do not merge or propose code that fails validation mechanisms:
+### Alpine.js Rules
+- Use `x-data`, `x-show`, `@click` for **local** UI state (modals, toggles, dropdowns).
+- Scope `x-data` tightly around the component — never wrap entire pages.
+- Use `[x-cloak]` on `x-show` elements to prevent FOUC.
 
-- **Testing Standards:** Any new feature mandates a corresponding unit test file (e.g., `tests/unit/test_<feature>.py`). Introduce integration tests when verifying multi-component request lifecycles.
-- **Execution Checklist (Run prior to completion):**
-  - `pytest tests/ -v`
-  - `ruff check .`
-  - `ruff format . --check`
-  - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
-- **Resolution:** Rectify warnings, not merely critical failures. Adjust tests if they rely on brittle assumptions.
-- **Debugging:** Exploit `app.logger` or standard Python `logging`. Stray `print()` and `console.log()` statements are forbidden.
-- **Environment Isolation:** You MUST ensure the virtual environment is active (e.g., `source .venv/bin/activate`) before executing any Python, Pytest, or Ruff commands.
-- **Documentation:** All non-trivial algorithms, business logic, and class files necessitate thorough docstrings and inline commentary.
+### HTMX Rules
+- Use `hx-get` / `hx-post` / `hx-target` for **server-driven** partial updates.
+- Every `hx-post` or `hx-put` form **must** include `{{ csrf_token() }}` as a hidden input.
+- Use `hx-swap-oob="true"` when one request updates multiple disconnected UI regions.
+- Coordinate Alpine–HTMX with `@htmx:after-request.camel="..."` event listeners.
 
-## 🚨 9. Common Enterprise Gotchas
+### CSS Rules
+- All design values via tokens from `variables.css` (colors, radii, shadows, transitions).
+- New feature CSS in a dedicated `static/css/<feature>.css` module.
+- Register the import in `static/css/base.css`.
+- Use `<feature>-` prefixed class names. Never write one-off inline `style=""` attributes.
+- Full rules in `static/css/RULE.md`.
 
-- **Streamlit Routing:** Remember that the proxy path is `/streamlit/` **only** in production deployments.
-- **Storage Grace Degradation:** Be aware that `docs` attachments elegantly revert to legacy paths if primary domains are absent.
-- **Automated Schema Propagation:** `db.create_all()` operations run during the `flask_app` factory initialization. Direct modifications to `models.py` engage dynamically; do NOT author arbitrary migration scripts except upon explicit directive.
-- **Cross-Service Dependencies:** Notifications, Service Desk, Change Management, and Scheduler modules pivot aggressively upon Current Role logic and CSRF mechanisms.
-- **Secret Management:** Hardcoded strings for secrets are catastrophic. Interrogate `app_db/config.py` environments and provision via `.env`.
+### Iconography
+- Lucide icons only: `<i data-lucide="<name>" aria-hidden="true"></i>`.
+- Icons from `static/js/vendor/`.
 
-## ✅ 10. Definition of Done (DoD)
+---
 
-Before marking an initiative complete, fulfill this checklist:
+## 7. Security Rules (Zero Tolerance)
 
-- [ ] Implemented code aligns synchronously with established blueprint, layout, and CSS paradigms.
-- [ ] No hardcoded secrets or arbitrary architectural paradigms introduced.
-- [ ] Pytest verification passes with clean output (no warnings).
-- [ ] Formatting and linting checks (`ruff`) execute flawlessly.
-- [ ] Python byte-compilation succeeds.
-- [ ] Specification context (`docs/SPECS.md`) updated meticulously with evidentiary logs for intermediate or substantial enhancements.
+- **CSRF:** Every POST, PUT, DELETE form must include `{{ csrf_token() }}` or reject the request.
+- **Authentication:** All non-public routes must carry `@login_required`.
+- **Authorization:** Use `@role_required(...)` or `@admin_required()` from `flask_app/routes/permissions.py`. Never roll bespoke role checks inside views.
+- **Capability logic:** Use helpers from `app_db/user_roles.py` (`is_admin()`, `can_change_full_crud()`, etc.). Never duplicate role arrays in templates or blueprints.
+- **No hardcoded secrets:** All secrets and credentials via `.env` / environment variables. Config via `app_db/config.py`.
+- **File uploads:** Always use `werkzeug.utils.secure_filename`. Validate extension against an explicit allowlist. Enforce `MAX_ATTACHMENT_UPLOAD_BYTES`.
+- **SQL injection:** All parameterized queries via SQLAlchemy ORM or `text()` with named bind parameters.
+- **Audit logging:** Use `app_db/audit.py::log_audit()` for all security-relevant mutations (user create/edit/delete, role change, password change, settings change).
+
+---
+
+## 8. Code Quality & Verification Checklist
+
+Run these before marking any work complete. Always activate `.venv` first.
+
+```bash
+source .venv/bin/activate
+pytest tests/ -v
+ruff check .
+ruff format . --check
+python3 -m compileall -q app_db flask_app flask_server.py scripts
+```
+
+Resolve all warnings — not just errors.
+
+---
+
+## 9. Function & Module Design Principles
+
+- **One responsibility per function** — if a function does multiple things, split it.
+- **Name for intent** — `create_ticket()` not `do_stuff()`. `_can_edit(cr, user)` not `check()`.
+- **Private helpers prefixed `_`** — internal module helpers are `_function_name()`.
+- **No side effects in query functions** — functions that read data must not write data.
+- **Constants at module level** — `VALID_STATUSES`, `ALLOWED_EXTENSIONS`, etc. at top of the module where they are used.
+- **Return early** — validate inputs at the top; avoid deep nesting.
+- **Raise or return, not both** — do not mix exception raising and returning `None` for the same error condition.
+
+---
+
+## 10. Comment Policy
+
+Comment only these:
+- Complex business logic (multi-step approval flows, SLA computation, orphan file cleanup).
+- Non-obvious side effects (cross-module notification triggers, OOB HTMX swaps).
+- Security-sensitive decisions (why a check is ordered a certain way, why a field is nullable).
+- Performance-sensitive sections (why a raw SQL query replaces ORM here).
+- Unusual repository-specific constraints (Streamlit proxy path difference, schema-less attachment fallback).
+
+Do NOT comment:
+- What the code obviously does (`# loop through tickets`).
+- Function signatures that speak for themselves.
+- Every assignment or conditional.
+
+Prefer names and decomposition over comments. A well-named private helper removes the need for a comment block.
+
+---
+
+## 11. Testing Philosophy
+
+Write tests when:
+- Complex business logic exists (approval workflow, SLA state machine, role capability matrix).
+- Security or permission boundaries are involved.
+- Data transformation risk exists (status migration, orphan file cleanup).
+- Async or event-style workflows exist (notifications dispatch, shift auto-assign).
+- Regression risk is high (auth flows, admin user CRUD).
+- Critical business workflow: change management lifecycle, service desk ticket lifecycle.
+
+Do NOT write tests when:
+- The function is a direct ORM query wrapper with no logic.
+- Configuration is read-only.
+- The test would only verify Python itself (e.g., that a dict lookup works).
+
+Test placement:
+- Pure function logic → `tests/unit/test_<feature>.py`.
+- HTTP + route + permission → `tests/integration/test_<feature>.py`.
+- Shared fixtures only → `tests/conftest.py`.
+
+Test style: use existing conftest fixtures (`app`, `client`, `logged_in_admin_client`). Mock users via `_MockUser`, not DB records.
+
+---
+
+## 12. Anti-Overengineering Rules
+
+- Do not introduce abstract base classes unless three or more concrete implementations already exist.
+- Do not add a service layer between routes and `app_db` helpers — the pattern is route → helper → ORM/SQL.
+- Do not create helper utilities for operations that happen once.
+- Do not add configuration flags for behavior that is always on or always off.
+- Do not use metaclasses, dynamic attribute injection, or descriptor protocols for standard CRUD logic.
+- Do not install new dependencies without explicit user approval.
+- Do not create new top-level directories.
+- Do not introduce async Python (`asyncio`, `aiohttp`) into Flask routes — Flask-SQLAlchemy and psycopg2 are synchronous.
+
+---
+
+## 13. Rollback-First Thinking
+
+Before implementing, ask: *If this breaks in production, what is the recovery path?*
+
+- Additive changes (new column nullable, new route, new template) are safe. Prefer them.
+- Destructive changes (drop column, rename column, delete route) require explicit spec + migration plan.
+- Do not rename or reorganize existing stable modules without a spec.
+- `db.create_all()` handles schema additions automatically on startup. Do not write arbitrary migration scripts unless explicitly directed.
+- File-based uploads use a `.trash/` pattern (see `change_management.py`) — never permanently delete without a soft-delete pass first.
+
+---
+
+## 14. Upgrade-Safe Zones
+
+These areas are safe to extend without touching the core:
+
+- Adding a new Blueprint in `flask_app/routes/` + registering in `flask_app/__init__.py`.
+- Adding a new `app_db/<feature>.py` helper module.
+- Adding a new `templates/<feature>/` directory.
+- Adding a new `static/css/<feature>.css` + registering import in `base.css`.
+- Adding a new `streamlit_pages/<name>.py` + registering in `streamlit_app.py`.
+- Adding nullable columns to existing models (auto-created by `db.create_all()`).
+- Adding new `tests/unit/` or `tests/integration/` files.
+
+Avoid touching: `flask_app/__init__.py` factory core logic, `flask_app/extensions.py`, `app_db/models.py` (beyond additive fields), `app_db/user_roles.py` role matrix, `app_db/engine.py`.
+
+---
+
+## 15. Debugging Friendliness
+
+- Use `app.logger` or `logging.getLogger(__name__)` — never `print()`.
+- Log at `DEBUG` for diagnostic data, `INFO` for significant state changes, `WARNING` for unexpected-but-handled states, `ERROR` for caught exceptions.
+- Logging entry points are configured in `flask_app/logging_config.py`.
+- For request-level debugging: Flask's `current_app.logger` is available inside any route or helper that runs within an app context.
+- Private helpers that are hard to debug should have a short docstring describing their contract.
+
+---
+
+## 16. Gotchas & Operational Notes
+
+- **Streamlit proxy path:** `/streamlit/` only in production. `http://localhost:<STREAMLIT_PORT>` in debug mode.
+- **Docs attachments:** Gracefully degrade to legacy paths if primary domain is absent.
+- **Schema propagation:** `db.create_all()` runs in the factory. Adding nullable columns to `models.py` is sufficient — no manual migration needed.
+- **Notifications coupling:** Dispatching notifications must happen inside the same request context that triggers the event (change management comment, ticket status change, etc.).
+- **HTMX fragments:** Fragment routes return partial HTML, not full pages. They must still check `@login_required`.
+- **Organization null constraint:** `enforce_organization_not_null()` runs at startup. New user records require a valid `organization_id`.
+
+---
+
+## 17. Code Review Checklist
+
+Before submitting or approving any change:
+
+- [ ] The change is traceable to a `SPEC-*` entry in `docs/SPECS.md`.
+- [ ] No new top-level directories created.
+- [ ] No new external dependencies introduced without approval.
+- [ ] No `print()` or `console.log()` statements.
+- [ ] No hardcoded secrets, credentials, or magic strings.
+- [ ] Every POST form has `{{ csrf_token() }}` / CSRF token.
+- [ ] Every new route has `@login_required` and appropriate `@role_required`.
+- [ ] New DB columns are nullable (safe additive migration).
+- [ ] File upload code validates extension and enforces size limit.
+- [ ] Security-sensitive mutations call `log_audit()`.
+- [ ] Tests added for complex logic, permission boundaries, critical workflows.
+- [ ] `pytest tests/ -v` passes clean.
+- [ ] `ruff check . && ruff format . --check` passes clean.
+- [ ] `python3 -m compileall -q app_db flask_app flask_server.py scripts` succeeds.
+- [ ] `docs/SPECS.md` updated with verification evidence.
+

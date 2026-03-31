@@ -1,0 +1,117 @@
+---
+description: Testing rules for TrueOps. Defines when to test, what to test, and how to use the test fixtures.
+globs: ["tests/**/*.py"]
+alwaysApply: true
+---
+
+# Testing Rules
+
+## When to Write Tests
+
+### Write Tests For
+- Complex business logic with multiple code paths (approval workflows, SLA state machine, auto-assign rules).
+- Permission and role boundaries (who can access what).
+- Security-sensitive flows (auth, CSRF, file uploads).
+- Data transformation risk (status migrations, orphan file cleanup, notification dispatch).
+- Regression risk areas (auth flows, admin user CRUD, ticket lifecycle).
+- Critical business workflows: change management lifecycle, service desk ticket lifecycle.
+
+### Do NOT Write Tests For
+- Direct ORM query wrappers with no branching logic.
+- Read-only configuration loading.
+- Things that only verify Python stdlib behavior.
+- Template rendering of static content.
+
+## Test Types & Placement
+
+| Type | Tests | Placement |
+|------|-------|-----------|
+| Unit | Pure function logic, no HTTP, no DB | `tests/unit/test_<feature>.py` |
+| Integration | HTTP request → route → permission → response | `tests/integration/test_<feature>.py` |
+| Shared fixtures | App factory, test client, mock users | `tests/conftest.py` (only) |
+
+## Using the Fixtures
+
+```python
+# Available from tests/conftest.py:
+# - app: Flask app in test mode
+# - client: test HTTP client
+# - logged_in_admin_client: client with admin session
+# - _MockUser: mock user object (no DB needed)
+
+def test_admin_page_requires_login(client):
+    response = client.get("/admin")
+    assert response.status_code == 302  # redirect to login
+
+def test_admin_page_accessible_to_admin(logged_in_admin_client):
+    response = logged_in_admin_client.get("/admin")
+    assert response.status_code == 200
+
+def test_admin_page_forbidden_to_viewer(app, client):
+    # Log in as viewer (id=2 in mock_users)
+    with client.session_transaction() as sess:
+        sess["_user_id"] = "2"
+    response = client.get("/admin")
+    assert response.status_code == 302  # redirect (no access)
+```
+
+## Unit Test Pattern
+
+```python
+# tests/unit/test_<feature>.py
+import pytest
+from app_db.<feature> import function_to_test
+
+def test_valid_input_returns_expected():
+    result = function_to_test(valid_input)
+    assert result == expected_value
+
+def test_invalid_input_raises_or_returns_none():
+    result = function_to_test(invalid_input)
+    assert result is None  # or: with pytest.raises(ValueError):
+
+def test_edge_case_boundary():
+    ...
+```
+
+## Integration Test Pattern
+
+```python
+# tests/integration/test_<feature>.py
+def test_create_requires_login(client):
+    response = client.post("/feature/create", data={"title": "test"})
+    assert response.status_code == 302
+
+def test_create_succeeds_for_permitted_role(app, client):
+    with client.session_transaction() as sess:
+        sess["_user_id"] = "1"  # admin
+    response = client.post("/feature/create", data={"title": "test"},
+                           follow_redirects=True)
+    assert response.status_code == 200
+
+def test_create_forbidden_for_viewer(app, client):
+    with client.session_transaction() as sess:
+        sess["_user_id"] = "2"  # viewer
+    response = client.post("/feature/create", data={"title": "test"})
+    assert response.status_code == 302
+```
+
+## Test Quality Rules
+
+- Tests must be deterministic — no random data, no time-dependent behavior without mocking.
+- Each test function tests exactly ONE behavior.
+- Test names must describe the scenario: `test_<action>_<condition>_<expected>`.
+- Use `pytest.mark.skip` with a reason if a test requires a live DB and none is available.
+- Do not mock what you can test directly. Do mock external services and slow I/O.
+- CSRF is disabled in the `app` fixture (`WTF_CSRF_ENABLED = False`) — do not re-enable it in tests.
+
+## Running Tests
+
+```bash
+source .venv/bin/activate
+pytest tests/ -v                          # all tests
+pytest tests/unit/ -v                     # unit only
+pytest tests/integration/ -v              # integration only
+pytest tests/unit/test_user_roles.py -v   # single file
+pytest -k "test_admin" -v                 # name filter
+```
