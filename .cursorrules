@@ -1,0 +1,51 @@
+# TrueOps Cursor Rules
+
+## Context awareness
+- Start with repository truth sources before editing:
+  - `AGENTS.md`
+  - `docs/SPECS.md`
+  - `docs/FRAMEWORK_REFERENCE.md`
+  - `docs/TESTING.md`
+  - `docs/ROLES_AND_PERMISSIONS.md`
+  - `static/css/RULE.md`
+- Preserve the existing Flask + Streamlit split, blueprint boundaries, and PostgreSQL-only assumptions.
+
+## Always-check-related-files workflow
+When changing a feature, inspect all related layers first:
+1. Route file in `flask_app/routes/`
+2. Data helper in `app_db/`
+3. Template(s) in `templates/...`
+4. Feature CSS in `static/css/...`
+5. Relevant tests in `tests/unit` and/or `tests/integration`
+6. Role helpers in `app_db/user_roles.py` if permissions are involved
+
+## Edit boundaries
+- Allowed:
+  - Requested feature files and tightly-coupled tests/docs
+  - Small consistency fixes in directly touched feature files
+- Not allowed:
+  - Cross-feature refactors unrelated to the request
+  - Rewriting architecture patterns (Flask blueprints, app_db helper model, template strategy)
+  - Introducing new frontend frameworks or replacing Alpine/HTMX patterns
+  - Hardcoding role lists in templates/routes
+
+## Architecture preservation rules
+- Keep state-changing routes protected by CSRF and authentication.
+- Keep role/capability checks centralized through existing helpers/decorators.
+- Keep model/query logic in `app_db` helpers; keep route handlers thin.
+- Keep template rendering server-first with HTMX fragments for dynamic sections.
+
+## UX-aware editing rules
+- Before editing UI, inspect sibling templates for the same feature and shared components in `templates/components/`.
+- Preserve established layout structures, spacing rhythm, and button/form patterns.
+- Reuse design tokens from `static/css/variables.css` and rules from `static/css/RULE.md`.
+- Maintain consistency of loading, empty, and error feedback states.
+- Preserve interaction parity (keyboard/aria/focus behavior) when touching Alpine or HTMX code.
+
+## Validation workflow
+- For code changes, run:
+  - `pytest tests/ -v`
+  - `ruff check .`
+  - `ruff format . --check`
+  - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+- For docs-only changes, ensure references and paths are accurate and repository-specific.
