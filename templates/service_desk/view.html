@@ -346,8 +346,8 @@
                         </section>
                         {% endif %}
 
-                        <section class="service-desk-section">
-                            <h2 class="service-desk-section-title">
+                        <section class="service-desk-section" aria-labelledby="comments-heading">
+                            <h2 id="comments-heading" class="service-desk-section-title">
                                 <i data-lucide="message-circle" aria-hidden="true"></i>
                                 Comments &amp; Activity
                             </h2>
@@ -396,37 +396,48 @@
                             {% else %}
                             <p class="text-muted">No comments yet.</p>
                             {% endif %}
-                        </section>
-
-                        <section class="service-desk-section service-desk-section--new-comment" aria-labelledby="new-comment-heading">
-                            <h2 id="new-comment-heading" class="service-desk-section-title service-desk-section-title--new-comment">
-                                <i data-lucide="plus-circle" aria-hidden="true"></i>
-                                Add Comment
-                            </h2>
-                            <form method="POST" action="{{ url_for('service_desk.comment', ticket_id=ticket.id) }}" class="service-desk-comment-form" enctype="multipart/form-data">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="form-group">
-                                    <label class="form-label" for="comment_body">Comment</label>
-                                    <textarea name="comment_body" id="comment_body" rows="3" class="form-control" placeholder="Share an update or note" required></textarea>
+                            <div class="service-desk-comment-composer" role="region" aria-labelledby="comment-composer-heading">
+                                <div class="service-desk-comment-composer-header">
+                                    <h3 id="comment-composer-heading" class="service-desk-comment-composer-heading">
+                                        <i data-lucide="plus-circle" aria-hidden="true"></i>
+                                        Add a comment
+                                    </h3>
+                                    <p class="service-desk-comment-composer-description text-muted">
+                                        Capture updates, decisions, or follow-ups and keep the ticket context current.
+                                    </p>
                                 </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="comment_attachments">Attachments</label>
-                                    <input type="file" name="comment_attachments" id="comment_attachments" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
-                                    <span class="form-text text-muted">Optional. Upload documents, images, or archives to add to the ticket — max 20 MB per file.</span>
-                                </div>
-                                {% if is_staff and not is_requestor_portal %}
-                                <div class="form-group service-desk-checkbox">
-                                    <label>
-                                        <input type="checkbox" name="is_internal" value="1">
-                                        Make this comment as internal note (visible to staff only)
-                                    </label>
-                                </div>
-                                {% endif %}
-                                <button type="submit" class="btn btn-primary">
-                                    <i data-lucide="send" aria-hidden="true"></i>
-                                    Post Comment
-                                </button>
-                            </form>
+                                <form method="POST" action="{{ url_for('service_desk.comment', ticket_id=ticket.id) }}" class="service-desk-comment-form" enctype="multipart/form-data">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <div class="service-desk-comment-composer-body">
+                                        <div class="form-group">
+                                            <label class="form-label" for="comment_body">Comment</label>
+                                            <textarea name="comment_body" id="comment_body" rows="4" class="form-control service-desk-textarea" placeholder="Share an update or note" required></textarea>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="comment_attachments">Attachments</label>
+                                            <input type="file" name="comment_attachments" id="comment_attachments" class="form-control" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.md,.txt,.json,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z,.tar,.gz">
+                                            <span class="form-text text-muted">Optional. Upload documents, images, or archives to add to the ticket — max 20 MB per file.</span>
+                                        </div>
+                                        {% if is_staff and not is_requestor_portal %}
+                                        <div class="service-desk-comment-option">
+                                            <label class="service-desk-comment-option-label">
+                                                <input type="checkbox" name="is_internal" value="1">
+                                                <span>
+                                                    <i data-lucide="shield" aria-hidden="true"></i>
+                                                    Make this an internal comment (visible to staff only)
+                                                </span>
+                                            </label>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="service-desk-comment-composer-footer">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i data-lucide="send" aria-hidden="true"></i>
+                                            Post Comment
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
                         </section>
                     </div>
                 </div>

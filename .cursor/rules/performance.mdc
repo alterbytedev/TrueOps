@@ -1,0 +1,90 @@
+---
+description: Performance rules for TrueOps. Covers query optimization, raw SQL usage, and request latency.
+globs: ["app_db/**/*.py", "flask_app/routes/**/*.py"]
+alwaysApply: false
+---
+
+# Performance Rules
+
+## When to Optimize
+
+Optimize only when:
+- A query is provably slow (observed latency, not assumed).
+- A route has measurable response time regression.
+- A list view loads N+1 queries (each row triggers an additional query).
+
+Do NOT pre-optimize. Premature optimization is a source of bugs.
+
+## ORM vs Raw SQL
+
+Use ORM for:
+- Simple CRUD: `Model.query.get(id)`, `Model.query.filter_by(status="open").all()`
+- Single-table reads/writes with no complex joins.
+
+Use `get_sql_engine()` for:
+- Multi-table joins with aggregations.
+- Reporting queries (dashboards, analytics).
+- Bulk operations where ORM overhead matters.
+- Cases where `EXPLAIN` shows the ORM generates a suboptimal plan.
+
+```python
+# ORM — use for simple lookups
+ticket = ServiceDeskTicket.query.get(ticket_id)
+
+# Raw SQL — use for aggregations and joins
+with get_sql_engine().connect() as conn:
+    rows = conn.execute(text("""
+        SELECT t.id, t.title, COUNT(c.id) AS comment_count
+        FROM service_desk_tickets t
+        LEFT JOIN service_desk_comments c ON c.ticket_id = t.id
+        WHERE t.status = :status
+        GROUP BY t.id, t.title
+        ORDER BY t.created_at DESC
+        LIMIT :limit
+    """), {"status": status, "limit": limit}).mappings().all()
+```
+
+## Pagination
+
+Always paginate list views. Never load unbounded results.
+
+```python
+# Use SQLAlchemy pagination
+page = request.args.get("page", 1, type=int)
+pagination = Ticket.query.order_by(Ticket.created_at.desc()).paginate(
+    page=page, per_page=50, error_out=False
+)
+```
+
+## N+1 Prevention
+
+Use `joinedload` or `subqueryload` when accessing relationships on a list:
+
+```python
+from sqlalchemy.orm import joinedload
+tickets = (
+    ServiceDeskTicket.query
+    .options(joinedload(ServiceDeskTicket.assignee))
+    .filter_by(status="open")
+    .all()
+)
+```
+
+## Index Guidelines
+
+Add DB indexes when:
+- A column is used in `WHERE` clauses on large tables.
+- A column is used for `ORDER BY` on paginated queries.
+- A foreign key column is queried frequently.
+
+Indexes are added via raw SQL `CREATE INDEX IF NOT EXISTS` in the relevant `app_db/<feature>.py` `ensure_*` function.
+
+## Caching
+
+No application-level caching is currently in use. Do not introduce caching (Memcached, Redis) without explicit approval and a SPEC. The current database and query load does not warrant it.
+
+## Streamlit Performance
+
+- Streamlit pages must not make synchronous calls that block the UI thread.
+- Use `@st.cache_data` for expensive data fetches that are called repeatedly.
+- Do not load unbounded datasets — always add a time or row limit to analytics queries.

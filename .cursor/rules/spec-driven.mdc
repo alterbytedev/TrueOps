@@ -1,0 +1,56 @@
+---
+description: Spec-driven development workflow for TrueOps. Enforces writing a SPEC before any non-trivial code change.
+globs: ["**/*.py", "**/*.html", "**/*.css"]
+alwaysApply: true
+---
+
+# Spec-Driven Development
+
+## Rule: Spec Before Code
+
+Every non-trivial change requires a SPEC entry in `docs/SPECS.md` before any code is written.
+
+### What Counts as Non-Trivial
+- New routes or blueprints
+- New DB models or columns
+- New templates or CSS modules
+- Changes to auth/permission logic
+- Changes to notification dispatch
+- Changes to file upload handling
+- Any change touching more than one file
+
+### SPEC Lifecycle
+1. Write SPEC in `docs/SPECS.md` using the template in Section 2.
+2. Perform impact analysis (list every file that will change).
+3. Write an ordered implementation plan.
+4. Implement exactly what the spec describes — no more.
+5. Run the verification checklist.
+6. Record evidence in the spec's Verification Evidence section.
+7. Mark status as Done.
+
+### SPEC Metadata Required Fields
+- Owner
+- Status (Draft → In Progress → In Review → Done)
+- Related Files (exhaustive list)
+- Problem Statement
+- Goals and Non-Goals
+- Acceptance Criteria (observable, testable)
+
+## Rule: Plan Before Code
+
+When asked to implement anything, generate the ordered plan first:
+```
+1. <file to modify> — <what changes>
+2. <file to add> — <why>
+3. <test to write> — <what it verifies>
+```
+
+Do not write code until the plan is confirmed or implied by the user's intent.
+
+## Rule: Scope Discipline
+
+- Implement ONLY what the spec describes.
+- Do not refactor adjacent code.
+- Do not rename stable modules.
+- Do not add features not mentioned in the spec.
+- If scope creep is discovered, update the spec first.

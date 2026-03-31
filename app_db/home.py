@@ -22,37 +22,33 @@ def _customer_scope_org_id(user) -> str | None:
     return None
 
 
-def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
+def get_upcoming_events(limit: int = 15, *, viewer_user=None) -> dict[str, list[dict]]:
     """
-    Returns merged upcoming events from Change Management and Service Desk.
-    Each dict: date_str, title, meta, id, source_type ('change' | 'service_request'), date
+    Returns categorized events from Change Management and Service Desk.
+    'work': Ready to execute (Fully approved CRs, active SD tickets).
+    'pending': Awaiting action (Pending approval CRs).
     """
     now = datetime.now(timezone.utc)
-
     scope_org_id = _customer_scope_org_id(viewer_user)
-
     viewer_role = getattr(viewer_user, "role", None) or "viewer"
     viewer_can_stage1 = can_approve_change_stage1(viewer_role)
     viewer_can_stage2 = can_approve_change_stage2(viewer_role)
 
     # 1. Change Requests
-    # Filters: execute_at >= now, status in ('open', 'approved_first_approval', 'approved_second_approval')
+    # status in ('open', 'approved_first_approval', 'approved_second_approval')
     changes_q = ChangeRequest.query.filter(
-        ChangeRequest.execute_at >= now,
-        ChangeRequest.status.in_(["open", "approved_first_approval", "approved_second_approval"]),
+        ChangeRequest.status.in_(["open", "approved_first_approval", "approved_second_approval"])
     )
     if scope_org_id:
         changes_q = changes_q.filter(
             ChangeRequest.organization_id == scope_org_id,
             ChangeRequest.is_customer_visible.is_(True),
         )
-    changes = changes_q.order_by(ChangeRequest.execute_at.asc()).limit(limit).all()
+    changes = changes_q.order_by(ChangeRequest.execute_at.asc()).limit(20).all()
 
-    # 2. Service Desk Requests
-    # Filters: type == 'request', due_at >= now, status not in ('closed', 'resolved')
+    # 2. Service Desk Tickets (Requests only, not closed/resolved)
     requests_q = ServiceDeskTicket.query.filter(
         ServiceDeskTicket.type == "request",
-        ServiceDeskTicket.due_at >= now,
         ~ServiceDeskTicket.status.in_(["closed", "resolved"]),
     )
     if scope_org_id:
@@ -60,65 +56,68 @@ def get_upcoming_events(limit: int = 10, *, viewer_user=None) -> list[dict]:
             ServiceDeskTicket.organization_id == scope_org_id,
             ServiceDeskTicket.is_customer_visible.is_(True),
         )
-    requests = requests_q.order_by(ServiceDeskTicket.due_at.asc()).limit(limit).all()
+    requests = requests_q.order_by(ServiceDeskTicket.due_at.asc()).limit(20).all()
 
-    events = []
+    work_events = []
+    pending_events = []
 
     for cr in changes:
-        # Human-friendly approval wording for the dashboard.
         if cr.status == "open":
             stage = 1
             needs_your = viewer_can_stage1
-            approval_phrase = (
-                f"The ticket {cr.display_id} needs your approval (Stage {stage})"
-                if needs_your
-                else f"The ticket {cr.display_id} needs approval (Stage {stage})"
-            )
+            phrase = f"Needs Stage {stage} approval"
+            if needs_your:
+                phrase = f"Awaiting your Stage {stage} approval"
+            category = "pending"
         elif cr.status == "approved_first_approval":
             stage = 2
             needs_your = viewer_can_stage2
-            approval_phrase = (
-                f"The ticket {cr.display_id} needs your approval (Stage {stage})"
-                if needs_your
-                else f"The ticket {cr.display_id} needs approval (Stage {stage})"
-            )
+            phrase = f"Needs Stage {stage} approval"
+            if needs_your:
+                phrase = f"Awaiting your Stage {stage} approval"
+            category = "pending"
         else:
-            # approved_second_approval: approvals done; awaiting completion/close.
-            approval_phrase = (
-                f"The ticket {cr.display_id} approvals are complete; awaiting completion"
-            )
+            # approved_second_approval
+            phrase = "Approvals done; implement now"
+            category = "work"
 
-        events.append(
-            {
-                "date": cr.execute_at,
-                "date_str": cr.execute_at.strftime("%b %d"),
-                "time_str": cr.execute_at.strftime("%H:%M"),
-                "title": cr.title,
-                "meta": f"{cr.execute_at.strftime('%H:%M')} · {approval_phrase}",
-                "id": cr.id,
-                "source_type": "change",
-            }
-        )
+        exec_dt = cr.execute_at
+        e = {
+            "date": exec_dt or now,
+            "date_str": exec_dt.strftime("%b %d") if exec_dt else "TBD",
+            "time_str": exec_dt.strftime("%H:%M") if exec_dt else "",
+            "title": f"{cr.display_id}: {cr.title}",
+            "meta": phrase,
+            "id": cr.id,
+            "source_type": "change",
+        }
+        if category == "work":
+            work_events.append(e)
+        else:
+            pending_events.append(e)
 
     for sd in requests:
-        events.append(
+        due_dt = sd.due_at
+        work_events.append(
             {
-                "date": sd.due_at,
-                "date_str": sd.due_at.strftime("%b %d"),
-                "time_str": sd.due_at.strftime("%H:%M"),
-                "title": sd.title,
-                "meta": f"{sd.due_at.strftime('%H:%M')} · {sd.category or 'Service Request'}",
+                "date": due_dt or now,
+                "date_str": due_dt.strftime("%b %d") if due_dt else "TBD",
+                "time_str": due_dt.strftime("%H:%M") if due_dt else "",
+                "title": f"{sd.display_number}: {sd.title}",
+                "meta": f"Status: {sd.status}",
                 "id": sd.id,
-                "source_type": "service_request",
+                "source_type": "ticket",
             }
         )
 
-    # Merge and sort by date
-    events.sort(key=lambda x: x["date"])
+    # Sort each list by date
+    work_events.sort(key=lambda x: x["date"])
+    pending_events.sort(key=lambda x: x["date"])
 
-    result = events[:limit]
-
-    return result
+    return {
+        "work": work_events[:limit],
+        "pending": pending_events[:limit],
+    }
 
 
 def count_changes_for_status_board(*, viewer_user=None) -> dict:
@@ -232,7 +231,7 @@ def count_my_change_requests(user_id: int, *, viewer_user=None) -> int:
     """Count in-progress change requests created by the user."""
     q = ChangeRequest.query.filter(
         ChangeRequest.created_by == user_id,
-        ChangeRequest.status.in_(["open", "approved_first_approval"]),
+        ChangeRequest.status.in_(["open", "approved_first_approval", "approved_second_approval"]),
     )
     scope_org_id = _customer_scope_org_id(viewer_user)
     if scope_org_id:

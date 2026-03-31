@@ -1,0 +1,187 @@
+---
+description: Full feature development workflow for TrueOps. Step-by-step guide for adding a new business feature.
+globs: ["flask_app/**/*.py", "app_db/**/*.py", "templates/**/*.html", "static/css/**/*.css"]
+alwaysApply: false
+---
+
+# Feature Development Rules
+
+## The Canonical 10-Step Feature Insertion Path
+
+Follow this exact order. Never skip a step.
+
+1. **Write SPEC** in `docs/SPECS.md` — problem, goals, constraints, implementation plan, acceptance criteria.
+2. **Write DB helper** in `app_db/<feature>.py` — pure data functions, no Flask imports.
+3. **Update ORM model** in `app_db/models.py` — nullable columns only.
+4. **Write blueprint** in `flask_app/routes/<feature>.py` — `@login_required`, `@role_required`.
+5. **Register blueprint** in `flask_app/__init__.py`.
+6. **Write templates** in `templates/<feature>/` — extend `base.html`, use feature-prefixed classes.
+7. **Write CSS module** in `static/css/<feature>.css` — import in `base.css`.
+8. **Write tests** in `tests/unit/` and/or `tests/integration/`.
+9. **Run verification checklist.**
+10. **Update SPEC** with verification evidence, mark Done.
+
+## Template for a New Blueprint
+
+```python
+"""<Feature> blueprint — <one-line description>."""
+from __future__ import annotations
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from app_db.<feature> import (
+    VALID_STATUSES,
+    create_item,
+    get_item_by_id,
+    list_items,
+    update_item,
+    delete_item,
+)
+from flask_app.routes.permissions import role_required
+
+bp = Blueprint("<feature>", __name__)
+
+ALLOWED_ROLES_READ = ("viewer", "operator", "editor", "admin")
+ALLOWED_ROLES_WRITE = ("editor", "admin")
+
+
+@bp.route("/<feature>")
+@login_required
+@role_required(*ALLOWED_ROLES_READ)
+def index():
+    items = list_items()
+    return render_template("<feature>/index.html", items=items)
+
+
+@bp.route("/<feature>/create", methods=["GET"])
+@login_required
+@role_required(*ALLOWED_ROLES_WRITE)
+def create_form():
+    return render_template("<feature>/create.html")
+
+
+@bp.route("/<feature>/create", methods=["POST"])
+@login_required
+@role_required(*ALLOWED_ROLES_WRITE)
+def create():
+    title = request.form.get("title", "").strip()
+    if not title:
+        flash("Title is required.")
+        return redirect(url_for("<feature>.create_form"))
+    create_item(title=title, user_id=current_user.id)
+    flash("Item created.")
+    return redirect(url_for("<feature>.index"))
+```
+
+## Template for a New Page Template
+
+```html
+{% extends "base.html" %}
+{% block title %}<Feature> — TrueOps{% endblock %}
+{% block body_class %}content-top <feature>-index-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+  <div class="crud-panel">
+    <div class="crud-panel-header">
+      <h1 class="crud-panel-title">
+        <i data-lucide="list" aria-hidden="true"></i>
+        <Feature> Items
+      </h1>
+      <a href="{{ url_for('<feature>.create_form') }}" class="btn btn-primary">
+        <i data-lucide="plus" aria-hidden="true"></i>
+        New Item
+      </a>
+    </div>
+    <div class="crud-panel-body">
+      {% for item in items %}
+      <div class="<feature>-item">{{ item.title }}</div>
+      {% else %}
+      <p class="crud-panel-empty">No items yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+```
+
+## Template for a New CSS Module
+
+```css
+/* static/css/<feature>.css
+ * Styles for the <Feature> pages.
+ * Classes are namespaced with `<feature>-` prefix.
+ */
+
+/* --- Layout ------------------------------------------------------------ */
+.<feature>-index-page .container { ... }
+
+/* --- Item card --------------------------------------------------------- */
+.<feature>-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  transition: var(--transition);
+}
+
+.<feature>-item:hover {
+  background: var(--accent-hover);
+}
+
+/* --- Responsive -------------------------------------------------------- */
+@media (max-width: 768px) {
+  .<feature>-item { padding: 0.75rem; }
+}
+```
+
+Then register in `static/css/base.css`:
+```css
+@import url('./<feature>.css');
+```
+
+## HTMX Fragment Pattern
+
+For server-driven partial updates (e.g., refreshing a list without full page reload):
+
+```html
+<!-- In the parent template -->
+<div id="<feature>-list"
+     hx-get="{{ url_for('<feature>.list_fragment') }}"
+     hx-trigger="load"
+     hx-target="#<feature>-list"
+     hx-swap="innerHTML">
+  Loading...
+</div>
+```
+
+```python
+@bp.route("/<feature>/fragments/list")
+@login_required
+@role_required(*ALLOWED_ROLES_READ)
+def list_fragment():
+    items = list_items()
+    return render_template("<feature>/_fragment_list.html", items=items)
+```
+
+## Alpine.js Modal Pattern
+
+```html
+<div x-data="{ open: false }">
+  <button @click="open = true" class="btn btn-primary">Open Modal</button>
+  <div x-show="open" x-cloak class="modal-overlay" @click.self="open = false">
+    <div class="modal-card">
+      <h2>Confirm Action</h2>
+      <p>Are you sure?</p>
+      <div class="modal-actions">
+        <button @click="open = false" class="btn btn-secondary">Cancel</button>
+        <form method="POST" action="{{ url_for('<feature>.delete', id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+```

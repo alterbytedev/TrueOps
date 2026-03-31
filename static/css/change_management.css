@@ -1079,6 +1079,13 @@ body.change-mgmt-edit-page .container .container {
     overflow: hidden;
 }
 
+.cell-scheduled {
+    width: 160px;
+    min-width: 160px;
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+
 .change-mgmt-index-table .cell-status .change-mgmt-status {
     max-width: 100%;
     box-sizing: border-box;

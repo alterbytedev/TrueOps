@@ -1,102 +1,139 @@
-# TrueOps Copilot Instructions
+# GitHub Copilot Instructions — TrueOps
 
-These instructions are repository-specific. Follow them before generating or editing code.
+## Context Files to Read First
 
-## 1) Required context before editing
-- Read `AGENTS.md` first for architecture/security constraints.
-- Use these as source of truth for implementation style:
-  - `docs/SPECS.md`
-  - `docs/FRAMEWORK_REFERENCE.md`
-  - `docs/TESTING.md`
-  - `docs/ROLES_AND_PERMISSIONS.md`
-  - `static/css/RULE.md`
-- Prefer existing patterns over introducing new abstractions.
+Before writing any code, always read:
+1. `AGENTS.md` — engineering principles, security rules, verification checklist
+2. `CODEMAP.md` — module boundaries, safe extension points, duplication prevention
+3. `docs/SPECS.md` — spec template, active specs, example SPEC
 
-## 2) Stack and architecture constraints
-- Backend: Flask app-factory (`flask_app/__init__.py`) with blueprint routes in `flask_app/routes/`.
-- Data layer: PostgreSQL + Flask-SQLAlchemy models in `app_db/models.py`; domain helpers in `app_db/*.py`.
-- Frontend: Server-rendered Jinja templates + Alpine.js for local state + HTMX for server-driven fragments.
-- Analytics: Streamlit pages under `streamlit_pages/`, embedded via `/analytics` iframe route.
-- Security controls must remain active: Flask-Login, Flask-WTF CSRF, rate limiting, audit logs.
+## Core Behavior Rules
 
-## 3) Naming and coding conventions
-- Python: `snake_case` functions/variables, `PascalCase` classes, type hints on public functions.
-- Routes: keep existing route style and blueprint organization (no route dumping into unrelated files).
-- Templates/CSS: kebab-case class names with feature prefixes (`change-mgmt-*`, `service-desk-*`, `docs-*`, `home-*`).
-- Roles: never hardcode role arrays in templates/routes; use helpers from `app_db/user_roles.py` and injected template flags.
+### Always
+- Begin every non-trivial change by identifying or creating a SPEC entry in `docs/SPECS.md`.
+- Generate an ordered implementation plan before writing any code.
+- Reuse the dominant proven pattern already in existence in this file or a closely related file.
+- Choose the simplest viable implementation that solves the stated problem.
+- Keep logic easy to trace: prefer explicit conditionals over clever one-liners.
+- Preserve backward compatibility — prefer additive changes over modifications.
+- Optimize for future debugging: name things clearly, log state changes, make errors visible.
+- Use `app.logger` or `logging.getLogger(__name__)` — never `print()`.
 
-## 4) File placement rules
-- Route handlers: `flask_app/routes/<feature>.py`
-- Domain data logic/query helpers: `app_db/<feature>.py`
-- ORM entities/columns: `app_db/models.py`
-- Shared template macros/components: `templates/components/`
-- Feature templates: `templates/<feature>/...` or established top-level template files already used by that feature
-- Feature styles: `static/css/<feature>.css` and import in `static/css/base.css` when adding a new module
-- Tests:
-  - Unit logic: `tests/unit/test_<module>.py`
-  - Route/permission integration: `tests/integration/test_<feature>.py`
+### Architecture Pattern to Follow
+Every feature follows: Route → `app_db` helper → ORM/SQL → Template
 
-## 5) Preferred abstractions and reuse
-- Use existing permission decorators/helpers:
-  - `@login_required`
-  - `role_required(...)` / `admin_required(...)`
-  - `can_*` / `is_*` helpers from `app_db.user_roles`
-- Reuse existing UI primitives:
-  - buttons: `btn`, `btn-primary`, `btn-secondary`, `btn-ghost`, `btn-danger`
-  - forms: `form-group`, `form-label`, `form-control`
-  - panels/cards: `crud-panel`, `card`, feature card classes
-  - macros: `templates/components/modal.html`, `templates/components/combobox.html`
-- Reuse design tokens from `static/css/variables.css`; avoid one-off style values.
+```python
+# Route pattern (flask_app/routes/<feature>.py)
+@bp.route("/path")
+@login_required
+@role_required("role1", "role2")
+def my_view():
+    data = feature_helper_function(...)  # from app_db/<feature>.py
+    return render_template("feature/page.html", data=data)
 
-## 6) Forbidden anti-patterns
-- Do not introduce SQLite paths or SQLite-specific assumptions.
-- Do not bypass CSRF for state-changing forms.
-- Do not bypass authorization checks on protected routes.
-- Do not add inline `style="..."` blocks or duplicate CSS utilities already in `static/css/`.
-- Do not add React/Vue or other heavy frontend frameworks.
-- Do not use `print()`/`console.log()` for production behavior.
-- Do not write unparameterized raw SQL.
+# POST form pattern
+@bp.route("/path", methods=["POST"])
+@login_required
+@role_required("role1")
+def my_create():
+    # validate input early, return error fast
+    title = request.form.get("title", "").strip()
+    if not title:
+        flash("Title is required.")
+        return redirect(url_for("feature.create"))
+    create_thing(title=title, user_id=current_user.id)
+    flash("Created successfully.")
+    return redirect(url_for("feature.index"))
+```
 
-## 7) Testing expectations
-- Follow `docs/TESTING.md` fixture patterns (`client`, `logged_in_admin_client`, etc.).
-- Add tests for behavior changes:
-  - unit tests for pure helper logic
-  - integration tests for route/view/permission behavior
-- Baseline verification commands when code changes:
-  - `pytest tests/ -v`
-  - `ruff check .`
-  - `ruff format . --check`
-  - `python3 -m compileall -q app_db flask_app flask_server.py scripts`
+### Security Rules (Never Violate)
+- Every POST/PUT/DELETE form must include `{{ csrf_token() }}` as a hidden input.
+- Every non-public route must have `@login_required`.
+- Every restricted route must have `@role_required(...)` from `flask_app/routes/permissions.py`.
+- Use `werkzeug.utils.secure_filename` for all file upload names.
+- Validate file extensions against an explicit frozenset allowlist.
+- All parameterized SQL via SQLAlchemy ORM or `text()` with named bind params — never f-string SQL.
+- Call `log_audit()` from `app_db/audit.py` on all security-sensitive mutations.
+- All secrets via environment variables — never hardcoded strings.
 
-## 8) Safe refactor rules
-- Keep route contracts, template names, and endpoint names stable unless explicitly requested.
-- Preserve status enums, role semantics, and workflow transitions already encoded in `app_db` helpers.
-- Refactor one layer at a time (route, helper, template) and verify after each meaningful step.
-- When editing a feature, inspect adjacent files first (route + helper + template + CSS + tests).
+### Comment Policy
+Comment only:
+- Complex business logic (multi-step approval flows, SLA computation, orphan cleanup).
+- Non-obvious side effects (notification triggers, OOB HTMX swaps).
+- Security-sensitive ordering decisions.
+- Performance-sensitive raw SQL sections.
+- Unusual repo-specific constraints.
 
-## 9) UI/UX consistency rules
+Do NOT comment what the code obviously does.
 
-### Design consistency
-- Match existing page structures:
-  - CRUD standard: breadcrumb → header card → main/sidebar grid (`templates/change_management/create.html`)
-  - Settings standard: breadcrumb → header → aside nav + main (`templates/account.html`)
-- Keep `body_class` and container structure consistent (`content-top`, `container page-content-full`).
+### Testing Policy
+Write tests when:
+- Complex business logic or state machine exists.
+- Security or permission boundaries are involved.
+- Data transformation risk exists.
+- Regression risk is high (auth flows, user CRUD, ticket lifecycle).
 
-### Component reuse
-- Reuse existing component and utility classes before adding new ones.
-- If a UI pattern appears repeatedly, adapt existing feature patterns instead of inventing new markup structure.
+Do NOT write tests for:
+- Direct ORM query wrappers with no logic.
+- Read-only configuration.
+- Things that only verify Python stdlib behavior.
 
-### Form UX standards
-- Always show clear labels and preserve existing hint/error phrasing style.
-- Keep server-side validation feedback via flash/toast patterns already used in `base.html`.
-- Preserve current post-submit loops: redirect + success feedback for successful writes.
+Test structure:
+- Pure logic → `tests/unit/test_<feature>.py`
+- HTTP + routing + permissions → `tests/integration/test_<feature>.py`
+- Use `_MockUser` and `logged_in_admin_client` fixtures from `tests/conftest.py`
 
-### Accessibility
-- Keep semantic structure (`nav`, `main`, `section`, `aside`) and ARIA labels used in templates.
-- Keep icon semantics: decorative Lucide icons should be `aria-hidden="true"`.
-- Preserve focus-visible behavior and avoid removing keyboard interactions for Alpine/HTMX components.
+### File Placement (Never Deviate)
+| What | Where |
+|------|-------|
+| Route handlers | `flask_app/routes/<feature>.py` |
+| DB helpers | `app_db/<feature>.py` |
+| ORM models | `app_db/models.py` |
+| Role/capability constants | `app_db/user_roles.py` |
+| Auth decorators | `flask_app/routes/permissions.py` |
+| Templates | `templates/<feature>/` |
+| CSS module | `static/css/<feature>.css` |
+| Tests | `tests/unit/` or `tests/integration/` |
 
-### UI state handling
-- For async/fragments, follow existing HTMX patterns (`hx-get`, `hx-post`, `hx-target`, `hx-swap`, `hx-trigger`).
-- Preserve loading/empty/error states already used in list fragments and panel components.
-- For Alpine state, scope `x-data` narrowly to the interactive component.
+### CSS & UI Rules
+- All CSS values via `var(--token)` from `variables.css` — never hardcoded hex/px.
+- New feature CSS in `static/css/<feature>.css`, registered in `base.css`.
+- Class names prefixed with feature name: `change-mgmt-*`, `service-desk-*`.
+- Use `x-data` / `x-show` / `@click` for local UI state (Alpine.js).
+- Use `hx-get` / `hx-post` / `hx-target` for server-driven updates (HTMX).
+- Lucide icons: `<i data-lucide="name" aria-hidden="true"></i>` only.
+- Never inline `style=""` attributes.
+
+### Anti-Patterns — Never Do These
+- Do not add a service layer between routes and `app_db` helpers.
+- Do not introduce abstract base classes for one-time patterns.
+- Do not add configuration flags for always-on behavior.
+- Do not use metaclasses, dynamic injection, or descriptors for CRUD logic.
+- Do not install new dependencies without explicit user approval.
+- Do not create new top-level directories.
+- Do not introduce `asyncio`/`aiohttp` into Flask routes.
+- Do not refactor code adjacent to your target change.
+- Do not rename stable modules without a spec.
+
+## Verification Checklist
+
+Run these before considering any work complete:
+
+```bash
+source .venv/bin/activate
+pytest tests/ -v
+ruff check .
+ruff format . --check
+python3 -m compileall -q app_db flask_app flask_server.py scripts
+```
+
+## Context7 Policy
+
+When implementing against an external library, SDK, or framework:
+- Use Context7 to retrieve version-specific official documentation.
+- Prefer Context7 over model training memory for API signatures.
+- Verify against the installed package version in `requirements.txt`.
+- Do not suggest deprecated APIs.
+- Use repository-native wrappers if they exist (e.g., `get_sql_engine()` over raw `create_engine()`).
+
+Trigger Context7 especially for: Flask extensions, SQLAlchemy, Alpine.js, HTMX, Streamlit, werkzeug, psycopg2.

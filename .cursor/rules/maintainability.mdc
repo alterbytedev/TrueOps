@@ -1,0 +1,84 @@
+---
+description: Maintainability rules for TrueOps. Enforces naming, function design, and anti-overengineering principles.
+globs: ["**/*.py"]
+alwaysApply: true
+---
+
+# Maintainability Rules
+
+## Function Design
+
+### One Responsibility
+Each function does exactly one thing. If it takes more than 10-15 lines, look for a natural split.
+
+```python
+# BAD — does two things
+def create_ticket_and_notify(title, user_id):
+    ticket = Ticket(title=title, created_by=user_id)
+    db.session.add(ticket)
+    db.session.commit()
+    send_notification(user_id, ticket.id)  # side effect in create function
+    return ticket
+
+# GOOD — separate concerns
+def create_ticket(title: str, user_id: int) -> Ticket:
+    ticket = Ticket(title=title, created_by=user_id)
+    db.session.add(ticket)
+    db.session.commit()
+    return ticket
+
+def dispatch_ticket_created_notification(ticket_id: int, user_id: int) -> None:
+    ...
+```
+
+### Naming for Intent
+- Functions: verb + noun → `create_ticket()`, `list_open_requests()`, `mark_escalated()`.
+- Private helpers: `_can_edit(cr, user)`, `_parse_execute_at(raw)`.
+- Constants: `VALID_STATUSES`, `ALLOWED_EXTENSIONS`, `MAX_UPLOAD_BYTES`.
+- Avoid: `do_stuff()`, `process()`, `handle()`, `check()`.
+
+### Return Early
+Validate inputs at the top. Don't nest happy-path logic.
+
+```python
+# GOOD — guard clauses first
+def update_ticket(ticket_id: int, title: str, user_id: int):
+    if not title or not title.strip():
+        raise ValueError("Title is required.")
+    ticket = get_ticket_by_id(ticket_id)
+    if ticket is None:
+        raise ValueError("Ticket not found.")
+    ticket.title = title.strip()
+    db.session.commit()
+    return ticket
+```
+
+## Module Design
+
+- Constants at module top level — never inside functions unless dynamically computed.
+- No cross-module mutation: module A should not mutate module B's model directly.
+- Import only what you use — avoid `from module import *`.
+- Keep `__init__.py` thin — re-export only what external code needs.
+
+## Anti-Overengineering
+
+Do NOT introduce:
+- Abstract base classes unless 3+ concrete implementations exist.
+- A service layer between routes and `app_db` helpers.
+- Factories, registries, or plugin systems for one-time patterns.
+- Configuration flags for behavior that is always on.
+- Metaclasses or descriptor protocols for standard CRUD.
+- Generic utilities for operations that happen once.
+
+## Code Reuse
+
+Before writing new code, check `CODEMAP.md` Section 7 (Reusable Utilities).
+If a utility already exists, use it. If the same logic appears twice, extract it to the relevant `app_db/<feature>.py`.
+
+## Backward Compatibility
+
+- Prefer adding new functions over changing existing signatures.
+- If you must change a signature, update all call sites in the same commit.
+- New DB columns must be nullable.
+- New route paths must not shadow existing ones.
+- New template blocks must not remove existing blocks used by other templates.
