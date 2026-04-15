@@ -1,0 +1,2 @@
+- [Admin User Creation Form Fix](admin_user_creation_fix.md) — Fixed Alpine.js context issues in Add User modal
+- [Claude Code Documentation](claude_code_docs.md) — Comprehensive guide synced from .cursor/rules

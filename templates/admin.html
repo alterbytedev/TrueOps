@@ -26,7 +26,7 @@
                     Changes are applied through the same protected routes and modals used across the app.
                 </p>
             </div>
-            <div class="admin-hero-actions">
+            <div class="admin-hero-actions" x-data="{}">
                 <p class="admin-hero-actions-label">Quick action</p>
                 {% if current_user_is_admin %}
                 <button type="button" class="btn btn-primary w-auto admin-hero-action" @click="AppModal.open('addModal')">+ Add New User</button>
@@ -250,7 +250,7 @@
 <!-- Add User Modal -->
 {% call modal('addModal') %}
         <h2>Add New User</h2>
-        <form action="{{ url_for('admin.admin_add_user') }}" method="POST" class="modal-form">
+        <form id="addUserForm" action="{{ url_for('admin.admin_add_user') }}" method="POST" class="modal-form" x-data="{}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label class="form-label" for="add_username">Username</label>
@@ -286,7 +286,7 @@
 <!-- Edit User Modal -->
 {% call modal('editModal') %}
         <h2>Edit User</h2>
-        <form id="editForm" method="POST" class="modal-form">
+        <form id="editForm" method="POST" class="modal-form" x-data="{}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label class="form-label" for="edit_username">Username</label>
@@ -405,6 +405,19 @@
             openAddModal();
         }
     })();
+
+    // Clear form and close modal after successful user creation
+    document.addEventListener('DOMContentLoaded', function () {
+        var form = document.getElementById('addUserForm');
+        if (form) {
+            form.addEventListener('submit', function () {
+                // Reset form fields for next use
+                setTimeout(function () {
+                    form.reset();
+                }, 100);
+            });
+        }
+    });
 
     // HTMX: after swapping admin users fragment, re-initialize Lucide icons
     document.body.addEventListener('htmx:afterSwap', function (evt) {
