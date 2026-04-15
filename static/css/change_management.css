@@ -2810,6 +2810,7 @@ body.change-mgmt-edit-page .container .container {
 /* Vertical Stepper in Sidebar */
 .change-mgmt-sidebar-card--stepper .change-mgmt-sidebar-card-body {
     padding: 1.25rem 1.5rem;
+    overflow: visible;
 }
 
 .change-mgmt-approval-stepper--vertical .change-mgmt-stepper-steps {
@@ -2817,6 +2818,7 @@ body.change-mgmt-edit-page .container .container {
     align-items: flex-start;
     gap: 0;
     position: relative;
+    overflow: visible;
 }
 
 .change-mgmt-approval-stepper--vertical .change-mgmt-stepper-steps::before {

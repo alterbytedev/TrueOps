@@ -774,6 +774,58 @@ else:
         st.dataframe(rest_df, use_container_width=True, hide_index=True)
     st.caption("Full table with all metrics is in **Combined team view** below.")
 
+# ----- Section 3: Combined team KPI table -----
+st.subheader("Performance Table")
+st.caption("Service Desk + Change Management + Docs per staff member. Sorted by contribution rank.")
+with st.expander("How to read this section"):
+    st.markdown("""
+    **What this shows:** One table per staff member combining Service Desk, Change Management, and Documentation activity for the selected period. **Rank** is by contribution score (same as the leaderboard). **Score** and **Vs team avg** let you compare members.
+
+    **How the scoring works:** Delivery uses **priority/severity weights** for fair KPI: SD resolved × priority (low=1, medium=2, high=3, critical=4), CR completed/created × severity (low=1, medium=2, high=3). Score = (SD weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05. Tie-break: weighted SD resolved, then weighted CR completed, then Docs created.
+
+    **Columns (all for the selected period unless noted):**
+    - **Rank** — Contribution rank (#1 = top contributor).
+    - **Member** — Username.
+    - **Score** — Weighted contribution score (see formula above).
+    - **Vs team avg** — Comparison to team average (e.g. +20%, At avg).
+    - **SD open** — Service Desk tickets currently assigned (current snapshot).
+    - **SD closed** / **SD comments** / **SD actions** — Service Desk activity in the period.
+    - **CR created** / **CR approved L1** / **CR approved L2** / **CR completed** — Change Management activity in the period.
+    - **Docs created** — Documentation pages created in the period.
+    - **Total impact** — SD closed + CR completed + Docs created in the period.
+    """)
+if not combined_ranked:
+    st.caption("No staff users.")
+else:
+    combined_df = pd.DataFrame(combined_ranked)
+    display_cols = [
+        "Rank display",
+        "Member",
+        "Score",
+        "Vs team avg",
+        "SD open",
+        "SD closed",
+        "SD comments",
+        "SD actions",
+        "CR created",
+        "CR approved L1",
+        "CR approved L2",
+        "CR completed",
+        "Docs created",
+        "Total impact",
+    ]
+    combined_display = combined_df[display_cols].rename(columns={"Rank display": "Rank"})
+    st.dataframe(combined_display, use_container_width=True, hide_index=True)
+    buf2 = io.StringIO()
+    combined_display.to_csv(buf2, index=False)
+    st.download_button(
+        "Download combined KPIs (CSV)",
+        buf2.getvalue(),
+        file_name="combined_kpis.csv",
+        mime="text/csv",
+        key="dl_combined",
+    )
+
 st.divider()
 
 # ----- Section 1: Service Desk -----
@@ -805,6 +857,7 @@ else:
     # Operational summary
     open_active = len(sd_tickets[sd_tickets["status"].isin(["open", "in_progress", "pending"])])
     unassigned = len(sd_tickets[sd_tickets["assignee_id"].isna()])
+    # SLA metrics: count all tickets (any status) with SLA breach/at-risk
     breached = (
         len(sd_tickets[sd_tickets["sla_status"] == "Breached"])
         if "sla_status" in sd_tickets.columns
@@ -1296,60 +1349,7 @@ else:
 
 st.divider()
 
-# ----- Section 3: Combined team KPI table -----
-st.subheader("Combined team view")
-st.caption("Service Desk + Change Management per staff member. Sorted by contribution rank.")
-with st.expander("How to read this section"):
-    st.markdown("""
-    **What this shows:** One table per staff member combining Service Desk, Change Management, and Documentation activity for the selected period. **Rank** is by contribution score (same as the leaderboard). **Score** and **Vs team avg** let you compare members.
 
-    **How the scoring works:** Delivery uses **priority/severity weights** for fair KPI: SD resolved × priority (low=1, medium=2, high=3, critical=4), CR completed/created × severity (low=1, medium=2, high=3). Score = (SD weighted + CR completed weighted + Docs created) × 1.0 + (SD comments + SD actions) × 0.2 + CR created weighted × 0.15 + (L1 + L2) × 0.05. Tie-break: weighted SD resolved, then weighted CR completed, then Docs created.
-
-    **Columns (all for the selected period unless noted):**
-    - **Rank** — Contribution rank (#1 = top contributor).
-    - **Member** — Username.
-    - **Score** — Weighted contribution score (see formula above).
-    - **Vs team avg** — Comparison to team average (e.g. +20%, At avg).
-    - **SD open** — Service Desk tickets currently assigned (current snapshot).
-    - **SD closed** / **SD comments** / **SD actions** — Service Desk activity in the period.
-    - **CR created** / **CR approved L1** / **CR approved L2** / **CR completed** — Change Management activity in the period.
-    - **Docs created** — Documentation pages created in the period.
-    - **Total impact** — SD closed + CR completed + Docs created in the period.
-    """)
-if not combined_ranked:
-    st.caption("No staff users.")
-else:
-    combined_df = pd.DataFrame(combined_ranked)
-    display_cols = [
-        "Rank display",
-        "Member",
-        "Score",
-        "Vs team avg",
-        "SD open",
-        "SD closed",
-        "SD comments",
-        "SD actions",
-        "CR created",
-        "CR approved L1",
-        "CR approved L2",
-        "CR completed",
-        "Docs created",
-        "Total impact",
-    ]
-    combined_display = combined_df[display_cols].rename(columns={"Rank display": "Rank"})
-    st.dataframe(combined_display, use_container_width=True, hide_index=True)
-    buf2 = io.StringIO()
-    combined_display.to_csv(buf2, index=False)
-    st.download_button(
-        "Download combined KPIs (CSV)",
-        buf2.getvalue(),
-        file_name="combined_kpis.csv",
-        mime="text/csv",
-        key="dl_combined",
-    )
-
-
-st.divider()
 
 # ----- Section 4: Organizations -----
 st.subheader("Organizations")

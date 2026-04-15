@@ -26,8 +26,9 @@
      @keydown.escape="open = false; search = ''"
      style="position: relative;">
      
-    <button type="button" 
-            class="combobox-btn" 
+    <button type="button"
+            class="combobox-btn"
+            id="{{ id }}-combobox-btn"
             @click="open = !open; if(open) $nextTick(() => { $refs.searchInput.focus(); setTimeout(() => { if(typeof lucide !== 'undefined') lucide.createIcons({nodes: [$el.parentElement]})}, 50) })"
             :aria-expanded="open"
             aria-haspopup="listbox">
