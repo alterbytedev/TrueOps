@@ -50,7 +50,7 @@
                             </div>
                             <div class="notifications-page-item-content">
                                 <h3 class="notifications-page-item-title">{{ n.title }}</h3>
-                                <p class="notifications-page-item-meta">{{ n.type_label }} · {{ n.created_at_formatted }}</p>
+                                <p class="notifications-page-item-meta">{{ n.type_label }} · <span data-datetime="{{ n.created_at }}">{{ n.created_at }}</span></p>
                             </div>
                             {% if not n.is_read %}
                             <div class="notifications-page-item-unread-dot" aria-hidden="true"></div>

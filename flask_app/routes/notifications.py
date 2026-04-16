@@ -27,17 +27,19 @@ PANEL_LIST_LIMIT = 8
 
 
 def _format_notification_dates(notifications):
-    """Add created_at_formatted to each notification for display."""
+    """Ensure created_at is in ISO format (handled client-side for local timezone)."""
     for notif in notifications:
         _dt = notif.get("created_at")
-        if hasattr(_dt, "strftime"):
-            notif["created_at_formatted"] = _dt.strftime("%b %d, %Y at %I:%M %p")
-        else:
-            try:
-                dt = datetime.fromisoformat(str(_dt).replace("Z", "+00:00"))
-                notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
-            except (ValueError, TypeError):
-                notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+        if not isinstance(_dt, str):
+            # Convert datetime objects to ISO format string
+            if hasattr(_dt, "isoformat"):
+                notif["created_at"] = _dt.isoformat()
+            else:
+                try:
+                    dt = datetime.fromisoformat(str(_dt).replace("Z", "+00:00"))
+                    notif["created_at"] = dt.isoformat()
+                except (ValueError, TypeError):
+                    notif["created_at"] = str(_dt) if _dt else ""
 
 
 _CR_DISPLAY_RE = re.compile(r"\bCR-(\d+)\b", re.IGNORECASE)
@@ -429,16 +431,7 @@ def index():
         notif["type_label"] = NOTIFICATION_TYPE_LABELS.get(
             notif["notification_type"], notif["notification_type"]
         )
-        # Format created_at for display (date and time)
-        _dt = notif.get("created_at")
-        if hasattr(_dt, "strftime"):
-            notif["created_at_formatted"] = _dt.strftime("%b %d, %Y at %I:%M %p")
-        else:
-            try:
-                dt = datetime.fromisoformat(str(_dt).replace("Z", "+00:00"))
-                notif["created_at_formatted"] = dt.strftime("%b %d, %Y at %I:%M %p")
-            except (ValueError, TypeError):
-                notif["created_at_formatted"] = str(_dt)[:16] if _dt else ""
+    _format_notification_dates(notifications)
     _humanize_notification_copy(notifications, getattr(current_user, "role", None))
     unread_count = count_unread(current_user.id)
     return render_template(

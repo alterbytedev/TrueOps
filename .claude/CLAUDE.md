@@ -544,4 +544,28 @@ Key sections in AGENTS.md:
 
 ---
 
+## Implemented Features
+
+### Client-Side DateTime Formatting for Notifications
+
+**Location:** `docs/features/client-datetime-notifications/`
+
+Notifications now display dates and times in the user's local browser timezone instead of server timezone.
+
+**Key Changes:**
+- `flask_app/routes/notifications.py` - Modified `_format_notification_dates()` to output ISO format
+- `static/js/utils.js` - NEW client-side datetime formatting utility
+- `templates/base.html` - Added utils.js include
+- `templates/notifications/_panel_list.html` - Updated to use `data-datetime` attribute
+- `templates/notifications/index.html` - Updated to use `data-datetime` attribute
+
+**How to Use in New Code:**
+```html
+<span data-datetime="{{ timestamp_iso }}">{{ timestamp_iso }}</span>
+```
+
+**Documentation:** See `docs/features/client-datetime-notifications/README.md` for complete reference.
+
+---
+
 Last Updated: 2026-04-15

@@ -8,7 +8,7 @@
     </div>
     <div class="navbar-notifications-item-content">
       <h3 class="navbar-notifications-item-title">{{ n.title }}</h3>
-      <p class="navbar-notifications-item-time">{{ n.created_at_formatted }}</p>
+      <p class="navbar-notifications-item-time" data-datetime="{{ n.created_at }}">{{ n.created_at }}</p>
     </div>
     {% if not n.is_read %}
     <div class="navbar-notifications-item-unread-dot" aria-hidden="true"></div>
