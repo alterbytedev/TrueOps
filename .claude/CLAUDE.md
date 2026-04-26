@@ -566,6 +566,45 @@ Notifications now display dates and times in the user's local browser timezone i
 
 **Documentation:** See `docs/features/client-datetime-notifications/README.md` for complete reference.
 
+### Dynamic RBAC System (Role-Based Access Control)
+
+**Location:** See SPEC-RBAC-001 in `docs/SPECS.md`
+
+Administrators can now manage role permissions dynamically through a web UI without code deployments.
+
+**Architecture:**
+- **Database Layer** (`app_db/rbac.py`) — 11 system capabilities, custom role support, atomic updates
+- **ORM Models** (`app_db/models.py`) — `RBACCapability` and `RBACRoleCapability` tables
+- **Admin Routes** (`flask_app/routes/admin_rbac.py`) — 4 endpoints: view matrix, create/delete roles, update capabilities
+- **User Roles Integration** (`app_db/user_roles.py`) — All 11 permission helpers delegate to DB with frozenset fallback
+
+**Key Features:**
+- Admin role is indestructible and unrestricted
+- Custom roles can be created and deleted (with user count guards)
+- Capabilities are atomic per-role updates
+- All changes are audit-logged
+- Backward compatible: DB failures fall back to hardcoded frozensets
+- Responsive UI matrix with Alpine.js modals
+
+**How to Use in New Code:**
+```python
+# Query role capabilities
+from app_db.rbac import get_role_capabilities
+caps = get_role_capabilities("editor")  # Returns frozenset of capability keys
+
+# Check if role has capability (in routes/templates)
+if can_manage_docs(role):  # Already delegates to DB
+    # ...
+
+# Admin UI: navigate to /admin/rbac to manage permissions
+```
+
+**Files:**
+- Core: `app_db/rbac.py`, `flask_app/routes/admin_rbac.py`
+- UI: `templates/admin/rbac.html`, `static/css/rbac.css`
+- Tests: `tests/unit/test_rbac.py`, `tests/integration/test_admin_rbac.py`
+- Spec: SPEC-RBAC-001 in `docs/SPECS.md`
+
 ---
 
-Last Updated: 2026-04-15
+Last Updated: 2026-04-16

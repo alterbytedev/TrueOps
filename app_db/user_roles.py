@@ -89,12 +89,28 @@ def normalize_role(value: str | None) -> str:
 
 def can_manage_docs(role: str) -> bool:
     """True if this role can create and edit documentation."""
-    return normalize_role(role) in ROLES_CAN_MANAGE_DOCS
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "can_manage_docs" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CAN_MANAGE_DOCS
 
 
 def is_service_desk_staff(role: str) -> bool:
     """True if this role can assign/resolve/close tickets and see staff features."""
-    return normalize_role(role) in ROLES_SERVICE_DESK_STAFF
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "service_desk_staff" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_SERVICE_DESK_STAFF
 
 
 # NOTE: The example/demo feature visibility helper was removed as the
@@ -103,47 +119,115 @@ def is_service_desk_staff(role: str) -> bool:
 
 def can_change_full_crud(role: str) -> bool:
     """True if this role can edit any change request and perform approvals."""
-    return normalize_role(role) in ROLES_CHANGE_FULL_CRUD
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "change_full_crud" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CHANGE_FULL_CRUD
 
 
 def can_approve_change_stage1(role: str) -> bool:
     """True if this role can approve at change approval stage 1."""
-    return normalize_role(role) in ROLES_CHANGE_APPROVER_1
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "change_approve_stage1" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CHANGE_APPROVER_1
 
 
 def can_approve_change_stage2(role: str) -> bool:
     """True if this role can approve at change approval stage 2."""
-    return normalize_role(role) in ROLES_CHANGE_APPROVER_2
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "change_approve_stage2" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CHANGE_APPROVER_2
 
 
 def can_mark_change_complete(role: str) -> bool:
     """True if this role can mark approved change requests as complete."""
-    return normalize_role(role) in ROLES_CAN_MARK_CHANGE_COMPLETE
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "can_mark_change_complete" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CAN_MARK_CHANGE_COMPLETE
 
 
 def is_admin(role: str) -> bool:
     """True if this role is administrator."""
-    return normalize_role(role) in ROLES_ADMIN
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "admin_access" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_ADMIN
 
 
 def is_requestor(role: str) -> bool:
     """True if this role is requestor (limited to own tickets; limited nav)."""
-    return normalize_role(role) in ROLES_REQUESTOR
+    r = normalize_role(role)
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "requestor_access" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_REQUESTOR
 
 
 def can_view_admin(role: str) -> bool:
     """True if this role can view the admin panel (read-only for auditor)."""
-    return normalize_role(role) in ROLES_CAN_VIEW_ADMIN
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "can_view_admin" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_CAN_VIEW_ADMIN
 
 
 def is_auditor(role: str) -> bool:
     """True if this role is auditor (view-only admin access)."""
-    return normalize_role(role) in ROLES_AUDITOR
+    r = normalize_role(role)
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "auditor_access" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_AUDITOR
 
 
 def can_manage_shifts(role: str) -> bool:
     """True if this role can assign/change shifts and configure work hours."""
-    return normalize_role(role) in ROLES_SHIFT_MANAGE
+    r = normalize_role(role)
+    if r == "admin":
+        return True
+    try:
+        from app_db.rbac import get_role_capabilities
+
+        return "shift_manage" in get_role_capabilities(r)
+    except Exception:
+        return r in ROLES_SHIFT_MANAGE
 
 
 def can_view_shifts(role: str) -> bool:

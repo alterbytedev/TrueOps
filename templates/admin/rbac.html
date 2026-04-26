@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}RBAC Management — Admin Panel — TrueOps{% endblock %}
+{% block body_class %}content-top admin-rbac-page{% endblock %}
+
+{% block content %}
+<div class="container page-content-full">
+  <div class="admin-panel">
+    <!-- Header -->
+    <div class="admin-panel-header">
+      <h1 class="admin-panel-title">Role-Based Access Control (RBAC)</h1>
+      <p class="admin-panel-subtitle">Manage role capabilities dynamically. Changes take effect immediately.</p>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="rbac-actions" style="margin-bottom: 1.5rem;">
+      <button @click="openAddRoleModal()" class="btn btn-primary" style="margin-bottom: 0;">
+        + Create Custom Role
+      </button>
+    </div>
+
+    <!-- Capability Matrix Table -->
+    <div class="rbac-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+      <table class="rbac-matrix-table" style="min-width: max-content;">
+        <thead>
+          <tr>
+            <th class="rbac-role-column">Role</th>
+            {% for cap in capabilities %}
+            <th class="rbac-cap-header" title="{{ cap.description or '' }}">
+              <span class="rbac-cap-label">{{ cap.label }}</span>
+            </th>
+            {% endfor %}
+            <th class="rbac-actions-column">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for role in role_data %}
+          <tr class="rbac-role-row {% if role.name == 'admin' %}rbac-admin-row{% endif %}">
+            <!-- Role name column -->
+            <td class="rbac-role-name">
+              <strong>{{ role.name }}</strong>
+              {% if role.user_count > 0 %}
+              <span class="rbac-user-badge" title="{{ role.user_count }} user(s) assigned">
+                {{ role.user_count }} user{{ 's' if role.user_count != 1 else '' }}
+              </span>
+              {% endif %}
+            </td>
+
+            <!-- Capability checkboxes -->
+            {% for cap in capabilities %}
+            <td class="rbac-capability-cell">
+              {% if role.name == 'admin' %}
+                <input type="checkbox" disabled="disabled" checked="checked" class="rbac-checkbox" title="Admin role is unrestricted">
+              {% else %}
+                <input type="checkbox" {% if cap.key in role.capabilities %}checked="checked"{% endif %}
+                       class="rbac-checkbox"
+                       data-role="{{ role.name }}"
+                       data-capability="{{ cap.key }}"
+                       onchange="markRoleModified('{{ role.name }}')">
+              {% endif %}
+            </td>
+            {% endfor %}
+
+            <!-- Actions column -->
+            <td class="rbac-actions-cell">
+              <!-- Save button (only for modified rows) -->
+              <button class="btn btn-sm btn-secondary rbac-save-btn"
+                      id="save-btn-{{ role.name }}"
+                      onclick="saveRoleCapabilities('{{ role.name }}')"
+                      style="display: none;">
+                Save
+              </button>
+
+              <!-- Delete button (only for custom roles) -->
+              {% if not role.is_system %}
+                {% if role.user_count > 0 %}
+                  <button class="btn btn-sm btn-danger" disabled="disabled" title="{{ role.user_count }} user(s) assigned">
+                    Delete
+                  </button>
+                {% else %}
+                  <form action="{{ url_for('admin_rbac.rbac_delete_role', role_name=role.name) }}"
+                        method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-danger"
+                            onclick="return confirm('Delete role {{ role.name }}? This cannot be undone.');">
+                      Delete
+                    </button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Capability Legend -->
+    <div class="rbac-legend" style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #e5e7eb;">
+      <h3 style="font-size: 0.875rem; font-weight: 600; color: #374151; margin-bottom: 0.5rem;">
+        Capability Descriptions
+      </h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1rem;">
+        {% for cap in capabilities %}
+        <div class="rbac-legend-item">
+          <strong>{{ cap.label }}</strong> (<code>{{ cap.key }}</code>)
+          {% if cap.description %}
+            <p style="margin: 0.25rem 0 0 0; font-size: 0.875rem; color: #6b7280;">{{ cap.description }}</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Custom Role Modal -->
+<div id="addRoleModal" x-data="{ open: {{ 'true' if request.args.get('open') == 'addRoleModal' else 'false' }} }" class="app-modal">
+  <div class="modal-overlay" @click="open = false; close();" style="display: none;" :style="{ display: open ? 'block' : 'none' }"></div>
+  <div class="modal-dialog" style="display: none;" :style="{ display: open ? 'block' : 'none' }">
+    <div class="modal-header">
+      <h2 class="modal-title">Create Custom Role</h2>
+      <button type="button" class="modal-close" @click="open = false;">×</button>
+    </div>
+    <form action="{{ url_for('admin_rbac.rbac_create_role') }}" method="POST" class="modal-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="role_name" class="form-label">Role Name</label>
+        <input type="text" id="role_name" name="role_name" class="form-input"
+               placeholder="e.g., viewer_plus" required>
+        <p style="margin-top: 0.25rem; font-size: 0.875rem; color: #6b7280;">
+          Use lowercase letters, numbers, and underscores only.
+        </p>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" @click="open = false;">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Role</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Inline script to handle checkbox changes and save -->
+<script>
+const modifiedRoles = new Set();
+
+function openAddRoleModal() {
+  const modal = document.getElementById('addRoleModal');
+  if (modal.__alpine) {
+    modal.__alpine.data.open = true;
+  }
+}
+
+function markRoleModified(roleName) {
+  modifiedRoles.add(roleName);
+  const saveBtn = document.getElementById(`save-btn-${roleName}`);
+  if (saveBtn) {
+    saveBtn.style.display = 'inline-block';
+  }
+}
+
+function saveRoleCapabilities(roleName) {
+  const checkboxes = document.querySelectorAll(`input.rbac-checkbox[data-role="${roleName}"]`);
+  const formData = new FormData();
+  formData.append('csrf_token', document.querySelector('input[name="csrf_token"]').value);
+
+  checkboxes.forEach(checkbox => {
+    if (checkbox.checked) {
+      formData.append(`capability_${checkbox.dataset.capability}`, 'on');
+    }
+  });
+
+  const url = `{{ url_for('admin_rbac.rbac_update_role_capabilities', role_name='') }}${roleName}/capabilities`;
+
+  fetch(url, {
+    method: 'POST',
+    body: formData
+  })
+  .then(response => {
+    if (response.ok) {
+      location.reload();
+    } else {
+      alert('Error saving capabilities. Please try again.');
+    }
+  })
+  .catch(error => {
+    alert(`Error: ${error.message}`);
+  });
+}
+</script>
+
+<style>
+/* RBAC page specific styles imported from static/css/rbac.css */
+</style>
+{% endblock %}

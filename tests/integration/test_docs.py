@@ -74,6 +74,7 @@ def _docs_app() -> Flask:
     register_stub_blueprint("change_management", [("/change-management", "index")])
     register_stub_blueprint("organizations", [("/organizations", "organizations_index")])
     register_stub_blueprint("admin", [("/admin", "admin")])
+    register_stub_blueprint("admin_rbac", [("/admin/rbac", "rbac_index")])
     register_stub_blueprint("iframe_app_streamlit", [("/analytics", "iframe_app_streamlit")])
     register_stub_blueprint(
         "notifications",

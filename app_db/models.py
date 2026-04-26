@@ -672,3 +672,56 @@ class ShiftAssignment(db.Model):
 
     def __repr__(self) -> str:
         return f"<ShiftAssignment id={self.id} user_id={self.user_id} date={self.date}>"
+
+
+class RBACCapability(db.Model):
+    """Named capability (permission) in the RBAC system.
+
+    System capabilities are seeded at startup from existing role definitions.
+    Administrators can create custom capabilities (future extension).
+    """
+
+    __tablename__ = "rbac_capabilities"
+    __table_args__ = (db.UniqueConstraint("key", name="uq_rbac_capabilities_key"),)
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    key: str = db.Column(db.String(64), unique=True, nullable=False)
+    label: str = db.Column(db.String(120), nullable=False)
+    description: str | None = db.Column(db.Text, nullable=True)
+    sort_order: int = db.Column(db.Integer, nullable=False, default=0)
+    is_system: bool = db.Column(db.Boolean, nullable=False, default=False)
+
+    role_capabilities = db.relationship(
+        "RBACRoleCapability",
+        back_populates="capability",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self) -> str:
+        return f"<RBACCapability key={self.key!r}>"
+
+
+class RBACRoleCapability(db.Model):
+    """Association of a capability to a role.
+
+    Many-to-many link: role_name (string, not FK) to capability (FK).
+    Allows custom roles not in the user.role enum.
+    """
+
+    __tablename__ = "rbac_role_capabilities"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "role_name", "capability_key", name="uq_rbac_role_capabilities_role_cap"
+        ),
+    )
+
+    id: int = db.Column(db.Integer, primary_key=True)
+    role_name: str = db.Column(db.String(64), nullable=False, index=True)
+    capability_key: str = db.Column(
+        db.String(64), db.ForeignKey("rbac_capabilities.key"), nullable=False, index=True
+    )
+
+    capability = db.relationship("RBACCapability", back_populates="role_capabilities")
+
+    def __repr__(self) -> str:
+        return f"<RBACRoleCapability role={self.role_name!r} cap={self.capability_key!r}>"

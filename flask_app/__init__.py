@@ -59,11 +59,13 @@ from app_db.change_management import (
     ensure_change_request_status_migration,
 )
 from app_db.personal_notes import ensure_personal_notes_tables
+from app_db.rbac import ensure_rbac_tables
 from app_db.service_desk import ensure_service_desk_tables
 from app_db.shift_scheduler import _ensure_config_row, ensure_shift_scheduler_tables
 from flask_app.extensions import csrf, limiter, login_manager
 from flask_app.logging_config import configure_logging
 from flask_app.routes.admin import bp as admin_bp
+from flask_app.routes.admin_rbac import bp as admin_rbac_bp
 from flask_app.routes.auth import bp as auth_bp
 from flask_app.routes.change_management import bp as change_management_bp
 from flask_app.routes.docs import bp as docs_bp
@@ -255,6 +257,7 @@ def create_app() -> Flask:
     app.register_blueprint(home_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(admin_rbac_bp)
     app.register_blueprint(docs_bp)
     app.register_blueprint(iframe_app_streamlit_bp)
     app.register_blueprint(change_management_bp)
@@ -289,6 +292,7 @@ def create_app() -> Flask:
         ensure_personal_notes_tables()
         ensure_notifications_table()
         ensure_shift_scheduler_tables()
+        ensure_rbac_tables()
         _ensure_config_row()
 
     return app

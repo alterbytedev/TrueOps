@@ -30,6 +30,9 @@
                 <p class="admin-hero-actions-label">Quick action</p>
                 {% if current_user_is_admin %}
                 <button type="button" class="btn btn-primary w-auto admin-hero-action" @click="AppModal.open('addModal')">+ Add New User</button>
+                <a href="{{ url_for('admin_rbac.rbac_index') }}" class="btn btn-secondary w-auto admin-hero-action">
+                  Role Permissions (RBAC)
+                </a>
                 {% endif %}
                 <div class="admin-hero-access">
                     <span class="admin-hero-access-label">Current access</span>

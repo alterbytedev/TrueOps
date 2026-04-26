@@ -11,6 +11,7 @@ from app_db.app_settings import (
     set_sla_target_hours,
 )
 from app_db.audit import get_recent_audit_logs, log_audit
+from app_db.rbac import get_known_roles
 from flask_app.routes.permissions import role_required
 
 bp = Blueprint("admin", __name__)
@@ -33,7 +34,7 @@ def admin():
     return render_template(
         "admin.html",
         users=users,
-        roles=ROLE_CHOICES,
+        roles=get_known_roles(),
         organizations=Organization.query.order_by(
             Organization.org_type.asc(), Organization.org_id_display.asc()
         ).all(),
